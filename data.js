@@ -223,6 +223,14 @@ const growAuto = (a, k) => { const v = +a[k] || 0, L = 98; return { hp: Math.rou
 const growMax = (a, k) => { const g = a.g || {}; return g[k] != null && g[k] !== '' ? +g[k] : growAuto(a, k); };
 const growVal = (a, k, lv) => { const v1 = +a[k] || 0, x = Math.max(0, Math.min(1, (lv - 1) / 98)), p = GSHAPE[(a.g || {}).type] || 1; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * x ** p)); };
 const expNeed = (a, lv) => lv <= 1 ? 0 : Math.round((8 * (lv - 1) ** 2 + 6 * (lv - 1)) * (EXPK[((a && a.g) || {}).exp] || 1));
+// 敵の レベル: 入力した つよさ = 敵の レベル(e.lv) の ときの つよさ。ほかの レベルでは 伸び方(e.gr)で 増減
+const ERATE = { low: 0.05, normal: 0.1, high: 0.18 };
+const EGR = [['low', 'ゆっくり'], ['normal', 'ふつう'], ['high', 'ぐんぐん']];
+const DIFFS = { easy: { n: 'かんたん', hp: 0.75, atk: 0.8, exp: 1.25, gold: 1.25 }, normal: { n: 'ふつう', hp: 1, atk: 1, exp: 1, gold: 1 }, hard: { n: 'むずかしい', hp: 1.4, atk: 1.25, exp: 1, gold: 1 } };
+const enemyAt = (e, lv, diff) => {
+  const base = Math.max(1, e.lv || 1), L = Math.max(1, Math.min(99, lv || base)), r = ERATE[e.gr] || 0.1, k = (1 + r * (L - 1)) / (1 + r * (base - 1)), ks = (1 + r * 0.5 * (L - 1)) / (1 + r * 0.5 * (base - 1)), d = DIFFS[diff] || DIFFS.normal;
+  return { ...e, lv: L, hp: Math.max(1, Math.round((e.hp || 1) * k * d.hp)), mp: Math.round((e.mp || 0) * k), atk: Math.round((e.atk || 0) * k * d.atk), def: Math.round((e.def || 0) * k), spd: Math.round((e.spd || 0) * ks), exp: Math.round((e.exp || 0) * k * d.exp), gold: Math.round((e.gold || 0) * k * d.gold) };
+};
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
 const defaultDB = () => ({

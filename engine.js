@@ -99,7 +99,7 @@ const ENG = (() => {
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
     gold: async c => { st.gold = Math.max(0, st.gold + (c.n || 0)); if (c.n > 0 && c.show !== false) { AU.se('item'); await message(`${c.n}ゴールドを てにいれた！`); } },
     move: c => transfer(c.map, c.x, c.y, c.dir != null && c.dir !== '' ? +c.dir : pl.dir),
-    battle: async c => { const r = await battle(c.en || [], { esc: !c.noEsc, boss: c.boss, bg: c.bg || map.bbg }); if (r === 'lose') { if (c.cont) { st.party.forEach(m => (m.hp = Math.max(1, m.hp))); return; } await gameOver(); return 'stop'; } },
+    battle: async c => { const r = await battle(c.en || [], { esc: !c.noEsc, boss: c.boss, bg: c.bg || map.bbg, lv: c.lv | 0, fixed: true }); if (r === 'lose') { if (c.cont) { st.party.forEach(m => (m.hp = Math.max(1, m.hp))); return; } await gameOver(); return 'stop'; } },
     shop: c => shop(c.items || []),
     inn: c => inn(c.price || 0),
     sw: c => { st.sw[c.n] = !!c.on; refresh(); },
@@ -230,10 +230,11 @@ const ENG = (() => {
 
   /* ---------- たたかい ---------- */
   const battle = async (ids, o = {}) => {
+    const lvOf = e => o.lv > 0 ? o.lv : (map && map.enc && map.enc.lv > 0 && !o.fixed ? map.enc.lv : e.lv || 1);
     const prev = AU.cur(); AU.se('enc');
     for (let i = 0; i < 6; i++) { flashA = i % 2 ? 0 : 0.8; await sleep(70); } flashA = 0;
     const cnt = {}; ids.forEach(id => (cnt[id] = (cnt[id] || 0) + 1)); const seen = {};
-    B = { en: ids.map(id => EN(id)).filter(Boolean).map(e => { seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1 };
+    B = { en: ids.map(id => EN(id)).filter(Boolean).map(e0 => { const e = enemyAt(e0, lvOf(e0), P.diff); seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1 };
     if (!B.en.length) { B = null; return 'win'; }
     const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = 118 - w / 2; xx += w + 4; });
     mode = 'battle'; AU.bgm(o.boss ? 'boss' : 'battle');

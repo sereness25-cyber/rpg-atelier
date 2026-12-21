@@ -240,3 +240,12 @@ body.solo #playX { display: none; }
 .gtab b { font-size: 16px; }
 .gmax { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .gmax label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--tx2); }
+
+.etab { grid-template-columns: repeat(3, 1fr); }
+.bchk { display: flex; flex-direction: column; gap: 6px; }
+.bc { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; background: var(--bg3); border-radius: 10px; padding: 8px 10px; border-left: 5px solid var(--bc); font-size: 12px; position: relative; }
+.bc > b { grid-column: 1 / -1; font-size: 14px; }
+.bc > b small { color: var(--tx2); font-weight: 400; }
+.bc span b { font-size: 16px; }
+.bc em { position: absolute; right: 10px; top: 8px; font-style: normal; font-weight: 700; color: var(--bc); }
+.bc.easy { --bc: #4aa8ff; } .bc.ok { --bc: #5ad06a; } .bc.hard { --bc: #ffc23a; } .bc.vhard { --bc: #ff5a5a; }

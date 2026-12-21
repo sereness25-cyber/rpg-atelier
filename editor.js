@@ -71,6 +71,30 @@ const Form = (o, spec, P, onCh) => {
           cv.onpointerdown = cv.onpointermove = e => { if (e.type === 'pointermove' && !e.buttons) return; const r = cv.getBoundingClientRect(); lv = Math.max(1, Math.min(99, Math.round(1 + 98 * ((e.clientX - r.left) / r.width * cv.width - 52) / (cv.width - 66)))); one('input[type=range]').value = lv; upd(); };
           setTimeout(() => { const root = row.parentNode; if (root) root.addEventListener('input', e => { if (!inp.contains(e.target)) upd(); }); upd(); }, 50);
           upd(); break; }
+        case 'ebal': { row.classList.add('wide'); let plv = Math.max(1, ...P.party.map(id => (P.actors.find(a => a.id === id) || {}).lv || 1)), elv = 0, lastB = 0;
+          inp = h(`<div class="ebal">
+            <div class="glv"><span>敵の レベル</span><input type="range" class="er" min="1" max="99"><b class="ern"></b></div>
+            <div class="gtab etab"></div>
+            <div class="gsub">バランス チェック <small>(仲間の レベルを うごかしてみよう)</small></div>
+            <div class="glv"><span>仲間の レベル</span><input type="range" class="pr" min="1" max="99" value="${plv}"><b class="prn"></b></div>
+            <div class="bchk"></div></div>`);
+          const one = q => inp.querySelector(q);
+          const upd = () => {
+            const base = Math.max(1, o.lv || 1); if (!elv || base !== lastB) elv = base; lastB = base; const e = enemyAt(o, elv, P.diff);
+            one('.er').value = elv; one('.ern').textContent = elv + (elv === base ? '' : ''); one('.prn').textContent = plv;
+            one('.etab').innerHTML = [['HP', e.hp, '#5ad06a'], ['こうげき', e.atk, '#ff6a5a'], ['ぼうぎょ', e.def, '#ffc23a'], ['すばやさ', e.spd, '#c07aff'], ['けいけんち', e.exp, '#4aa8ff'], ['お金', e.gold, '#ffd84a']].map(([n, v, c]) => `<span style="--c:${c}"><small>${n}</small><b>${v}</b></span>`).join('');
+            const L = (P.party.length ? P.party : P.actors.slice(0, 1).map(a => a.id)).map(id => P.actors.find(a => a.id === id)).filter(Boolean);
+            one('.bchk').innerHTML = L.map(a => {
+              const atk = growVal(a, 'atk', plv), def = growVal(a, 'def', plv), hp = growVal(a, 'hp', plv), spd = growVal(a, 'spd', plv);
+              const give = Math.max(1, Math.round(atk - e.def * 0.5)), take = Math.max(1, Math.round(e.atk - def * 0.5)), nk = Math.ceil(e.hp / give), nd = Math.ceil(hp / take);
+              const ratio = nd / nk, [cl, word] = ratio >= 6 ? ['easy', 'らくしょう'] : ratio >= 2.5 ? ['ok', 'ちょうどいい'] : ratio >= 1.2 ? ['hard', 'てごわい'] : ['vhard', 'きけん！'];
+              return `<div class="bc ${cl}"><b>${esc(a.name)} <small>Lv${plv}</small></b><span>⚔️ <b>${nk}</b>回で たおせる</span><span>🛡 <b>${nd}</b>回 たえられる</span><span>${spd >= e.spd ? '先に うごく' : 'あとで うごく'}</span><em>${word}</em></div>`;
+            }).join('') + `<p class="note">1たいで たたかった時の めやすです。${P.diff && P.diff !== 'normal' ? `むずかしさ「${DIFFS[P.diff].n}」で 計算しています。` : ''}</p>`;
+          };
+          one('.er').oninput = e => { elv = +e.target.value; upd(); };
+          one('.pr').oninput = e => { plv = +e.target.value; upd(); };
+          setTimeout(() => { const root = row.parentNode; if (root) root.addEventListener('input', e => { if (!inp.contains(e.target)) upd(); }); root && root.addEventListener('change', () => upd()); upd(); }, 50);
+          upd(); break; }
         case 'hdr': row.classList.add('wide', 'hdr'); break;
         case 'face': { row.classList.add('wide'); inp = h(`<button class="btn faceb"><span class="fbox"></span><span class="ftx"><b>${v ? '顔を かえる' : '顔を えらぶ'}</b><small>タップして 画像を えらぶ</small></span></button>`); drawFace($('.fbox', inp), o, P); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v); if (r != null) set(r, 1); }; break; }
         case 'spr': { inp = h(`<button class="btn sprb"><canvas width="32" height="32"></canvas><span>${esc(spriteName(v || 'none'))}</span></button>`); drawSpr($('canvas', inp), v); inp.onclick = async e => { e.preventDefault(); const r = await pickSprite(P, v, f.chars); if (r != null) set(r, 1); }; break; }
@@ -158,7 +182,7 @@ const CMDS = {
   item: { n: 'アイテム', i: '🎁', f: [{ k: 'id', t: 'item', l: 'アイテム' }, { k: 'n', t: 'num', l: 'かず (マイナスで へらす)' }], d: P => ({ id: (P.items[0] || {}).id, n: 1 }), s: (c, P) => `${nm(P.items, c.id)} ${c.n >= 0 ? '+' : ''}${c.n}` },
   gold: { n: 'お金', i: '💰', f: [{ k: 'n', t: 'num', l: 'ゴールド (マイナスで へらす)' }], d: () => ({ n: 50 }), s: c => `${c.n >= 0 ? '+' : ''}${c.n} G` },
   move: { n: '場所移動', i: '🚪', f: [{ k: 'pos', t: 'pos', l: 'いく場所' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], d: P => ({ map: P.maps[0].id, x: 0, y: 0, dir: '' }), s: (c, P) => `${nm(P.maps, c.map)} (${c.x}, ${c.y})` },
-  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'sel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
+  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'sel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }, { k: 'lv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99 }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
   shop: { n: 'お店', i: '🏪', f: [{ k: 'items', t: 'itemsM', l: '売るもの' }], d: P => ({ items: P.items.filter(i => i.kind !== 'key').slice(0, 4).map(i => i.id) }), s: (c, P) => (c.items || []).map(id => nm(P.items, id)).join('・') },
   inn: { n: '宿屋', i: '🛏', f: [{ k: 'price', t: 'num', l: 'ねだん', min: 0 }], d: () => ({ price: 10 }), s: c => `${c.price}G` },
   sw: { n: 'スイッチ', i: '🔘', f: [{ k: 'n', t: 'sw', l: 'スイッチ', none: '(えらぶ)' }, { k: 'on', t: 'bool', l: 'ONにする (チェックなしで OFF)' }], d: () => ({ n: 1, on: true }), s: (c, P) => `${swName(P, c.n)} を ${c.on ? 'ON' : 'OFF'}`, note: 'スイッチは「イベントのページ」の条件に つかえます。' },
@@ -434,17 +458,18 @@ const Editor = {
     $('#nmOk', s).onclick = () => { const m = newMap(o.name || 'マップ', Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.fill); if (o.fill === 17) { m.bgm = 'dungeon'; m.bbg = 'cave'; } if (o.fill === 9 || o.fill === 10) m.bgm = 'town'; Editor.P.maps.push(m); Editor.m = m; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
   },
   mapSettings() {
-    const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice() };
+    const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0 };
     const body = h('<div></div>');
     body.append(Form(o, [
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
       { k: 'bgm', t: 'sel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'sel', l: '戦闘の背景', opts: BBGS },
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
       { k: 'list', t: 'enemies', l: '出てくる敵', max: 8, when: x => x.rate > 0 },
+      { k: 'elv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99, when: x => x.rate > 0 },
     ], Editor.P));
     const s = sheet({ title: 'マップの設定', body, foot: `<button class="btn danger sm" id="msDel">🗑 けす</button><button class="btn sm" id="msDup">⧉ コピー</button><button class="btn pri" id="msOk">OK</button>` });
     $('#msOk', s).onclick = () => {
-      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list };
+      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0 };
       const W2 = Math.max(10, Math.min(100, o.w)), H2 = Math.max(8, Math.min(100, o.h));
       if (W2 !== m.w || H2 !== m.h) { const L0 = Array(W2 * H2).fill(m.L0[m.L0.length - 1] || 1), L1 = Array(W2 * H2).fill(0); for (let y = 0; y < Math.min(H2, m.h); y++) for (let x = 0; x < Math.min(W2, m.w); x++) { L0[y * W2 + x] = m.L0[y * m.w + x]; L1[y * W2 + x] = m.L1[y * m.w + x]; } m.L0 = L0; m.L1 = L1; m.w = W2; m.h = H2; m.events = m.events.filter(e => e.x < W2 && e.y < H2); }
       Editor.maps(); Editor.fit(true); Editor.save(); s.close();
@@ -475,7 +500,7 @@ const Editor = {
     });
     const add = h(`<button class="btn wide">＋ 追加する</button>`); add.onclick = () => {
       const id = { actors: 'a', enemies: 'e', items: 'i', skills: 's' }[k] + uid();
-      const o = { actors: { id, name: 'あたらしい仲間', spr: 'c:boy', lv: 1, hp: 30, mp: 5, atk: 10, def: 8, spd: 8, skills: [] }, enemies: { id, name: 'あたらしい敵', art: 'slime', col: '#e0a03a', hp: 20, mp: 0, atk: 10, def: 5, spd: 5, exp: 5, gold: 5, drop: '', rate: 0, skills: [] }, items: { id, name: 'あたらしいアイテム', kind: 'heal', val: 20, price: 10, desc: '' }, skills: { id, name: 'あたらしいわざ', mp: 3, kind: 'atk', power: 15, desc: '' } }[k];
+      const o = { actors: { id, name: 'あたらしい仲間', spr: 'c:boy', lv: 1, hp: 30, mp: 5, atk: 10, def: 8, spd: 8, skills: [] }, enemies: { id, name: 'あたらしい敵', art: 'slime', col: '#e0a03a', hp: 20, mp: 0, atk: 10, def: 5, spd: 5, exp: 5, gold: 5, drop: '', rate: 0, skills: [], lv: 1, gr: 'normal' }, items: { id, name: 'あたらしいアイテム', kind: 'heal', val: 20, price: 10, desc: '' }, skills: { id, name: 'あたらしいわざ', mp: 3, kind: 'atk', power: 15, desc: '' } }[k];
       L.push(o); Editor.save(); Editor.editData(k, o, true);
     };
     box.append(add);
@@ -484,7 +509,7 @@ const Editor = {
     const P = Editor.P, w = clone(o); let done = false;
     const spec = {
       actors: [{ k: 'face', t: 'face', l: '顔' }, { k: 'name', t: 'text', l: '名前', wide: true }, { k: 'lv', t: 'num', l: 'はじめのレベル', min: 1, max: 99 }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 9999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { t: 'hdr', l: '成長曲線' }, { k: 'g', t: 'grow' }, { t: 'hdr', l: 'わざ' }, { k: 'skills', t: 'skillLv', l: 'おぼえる わざ' }, { t: 'hdr', l: 'マップで 歩く すがた' }, { k: 'spr', t: 'spr', l: 'フィールドや 町を 歩くときの すがた', chars: true, wide: true }],
-      enemies: [{ k: 'name', t: 'text', l: '名前' }, { k: 'art', t: 'art', l: '見た目' }, { k: 'big', t: 'bool', l: '大きく 表示する (ボス用)' }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 99999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'exp', t: 'num', l: 'けいけんち', min: 0, max: 99999 }, { k: 'gold', t: 'num', l: 'お金', min: 0, max: 99999 }, { k: 'drop', t: 'item', l: 'おとすアイテム' }, { k: 'rate', t: 'num', l: 'おとす確率(%)', min: 0, max: 100, when: x => x.drop }, { k: 'skills', t: 'skillsM', l: 'つかう わざ' }],
+      enemies: [{ k: 'name', t: 'text', l: '名前' }, { k: 'art', t: 'art', l: '見た目' }, { k: 'big', t: 'bool', l: '大きく 表示する (ボス用)' }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 99999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'exp', t: 'num', l: 'けいけんち', min: 0, max: 99999 }, { k: 'gold', t: 'num', l: 'お金', min: 0, max: 99999 }, { k: 'drop', t: 'item', l: 'おとすアイテム' }, { k: 'rate', t: 'num', l: 'おとす確率(%)', min: 0, max: 100, when: x => x.drop }, { k: 'skills', t: 'skillsM', l: 'つかう わざ' }, { t: 'hdr', l: 'レベルと バランス' }, { k: 'lv', t: 'num', l: 'この敵の レベル', min: 1, max: 99 }, { k: 'gr', t: 'sel', l: 'レベルでの 伸び方', opts: EGR }, { k: '_b', t: 'ebal' }],
       items: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: ITEM_KINDS }, { k: 'val', t: 'num', l: o => ({ heal: 'かいふくする HP', mp: 'かいふくする MP', revive: 'いきかえった時の HP(%)', weapon: 'こうげき +', armor: 'ぼうぎょ +', key: '(つかわない)' }[o.kind]), min: 0, max: 9999 }, { k: 'price', t: 'num', l: 'ねだん', min: 0, max: 99999 }, { k: 'desc', t: 'text', l: 'せつめい' }],
       skills: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: SKILL_KINDS }, { k: 'mp', t: 'num', l: 'つかう MP', min: 0, max: 999 }, { k: 'power', t: 'num', l: 'いりょく', min: 0, max: 9999 }, { k: 'phys', t: 'bool', l: 'こうげき力で ダメージが かわる (剣わざ)', when: x => x.kind === 'atk' || x.kind === 'all' }, { k: 'desc', t: 'text', l: 'せつめい' }],
     }[k];
@@ -507,8 +532,8 @@ const Editor = {
     if (P.title.img) $$('button', ib)[1].onclick = () => { delete P.images[P.title.img]; P.title.img = ''; Editor.save(); Editor.settings(); };
     const lt = h(`<button class="btn sm">🔊 BGMを きく</button>`); lt.onclick = () => { AU.unlock(); if (AU.cur() === P.title.bgm) { AU.stop(); lt.textContent = '🔊 BGMを きく'; } else { AU.bgm(P.title.bgm); lt.textContent = '⏹ とめる'; } }; box.append(lt);
     box.append(h('<div class="sgrp">はじまり</div>'));
-    const st = { pos: 1, map: P.start.map, x: P.start.x, y: P.start.y, gold: P.gold };
-    box.append(Form(st, [{ k: 'pos', t: 'pos', l: 'スタート地点' }, { k: 'gold', t: 'num', l: 'はじめの お金', min: 0, max: 999999 }], P, k => { if (k === 'pos') P.start = { map: st.map, x: st.x, y: st.y }; P.gold = st.gold; Editor.save(); Editor.draw(); }));
+    const st = { pos: 1, map: P.start.map, x: P.start.x, y: P.start.y, gold: P.gold, diff: P.diff || 'normal' };
+    box.append(Form(st, [{ k: 'pos', t: 'pos', l: 'スタート地点' }, { k: 'gold', t: 'num', l: 'はじめの お金', min: 0, max: 999999 }, { k: 'diff', t: 'sel', l: 'むずかしさ', opts: Object.entries(DIFFS).map(([k, d]) => [k, d.n + (k === 'easy' ? ' (敵が よわい・けいけんち 多め)' : k === 'hard' ? ' (敵が つよい)' : '')]) }], P, k => { if (k === 'pos') P.start = { map: st.map, x: st.x, y: st.y }; P.gold = st.gold; P.diff = st.diff; Editor.save(); Editor.draw(); }));
     box.append(h(`<p class="note">さいしょの仲間: ${esc(P.party.map(id => nm(P.actors, id)).join('、'))}　(「データ」→「仲間」で かえられます)</p>`));
     box.append(h('<div class="sgrp">スイッチの名前 <small>(わかりやすく メモ)</small></div>'));
     const used = new Set(); const scan = L => (L || []).forEach(c => { if ((c.c === 'sw' || (c.c === 'if' && c.k === 'sw')) && c.n) used.add(c.n); (c.br || []).forEach(scan); }); P.maps.forEach(m => m.events.forEach(e => e.pages.forEach(p => { scan(p.cmds); if (p.cond && p.cond.sw) used.add(p.cond.sw); })));

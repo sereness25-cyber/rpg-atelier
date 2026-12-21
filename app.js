@@ -71,6 +71,7 @@ const fixProject = p => {   // ふるい・こわれたデータでも うごく
   p.maps.forEach(m => { m.L0 = m.L0 || Array(m.w * m.h).fill(1); m.L1 = m.L1 || Array(m.w * m.h).fill(0); m.events = m.events || []; m.enc = m.enc || { rate: 0, list: [] }; });
   if (!p.start || !p.maps.some(m => m.id === p.start.map)) p.start = { map: p.maps[0].id, x: 0, y: 0 };
   p.party = (p.party || []).filter(id => p.actors.some(a => a.id === id)); if (!p.party.length && p.actors[0]) p.party = [p.actors[0].id];
+  p.enemies.forEach(e => { if (!e.lv) e.lv = 1; if (!e.gr) e.gr = 'normal'; }); if (!p.diff) p.diff = 'normal';
   if (p.gold == null) p.gold = 0; return p;
 };
 
