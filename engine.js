@@ -28,6 +28,14 @@ const ENG = (() => {
   };
   const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
   const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '' }; m.exp = expFor(m.lv); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
+  // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
+  const faceOf = c => {
+    const img = k => (k && P.images[k] && IMGS.get(P.images[k])) || null;
+    if (c.face === '-') return null; if (c.face) return img(c.face);
+    if (!c.name) return null;
+    if (/\{主人公\}/.test(c.name) && st.party[0]) return img((A(st.party[0].a) || {}).face);
+    const nm = fill(c.name), a = P.actors.find(a => a.name === nm); return a ? img(a.face) : null;
+  };
   const leader = () => st.party[0] ? stat(st.party[0]).name : '';
   const fill = s => String(s || '').replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -83,7 +91,7 @@ const ENG = (() => {
   /* ---------- イベントの動き ---------- */
   const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop') return 'stop'; } };
   const CMD = {
-    msg: c => message(fill(c.text), c.name ? fill(c.name) : ''),
+    msg: c => message(fill(c.text), c.name ? fill(c.name) : '', faceOf(c)),
     choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose(c.opts || ['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
     gold: async c => { st.gold = Math.max(0, st.gold + (c.n || 0)); if (c.n > 0 && c.show !== false) { AU.se('item'); await message(`${c.n}ゴールドを てにいれた！`); } },
@@ -115,23 +123,24 @@ const ENG = (() => {
   const winBox = (c, x, y, w, h) => { c.fillStyle = 'rgba(8,12,40,.92)'; rr(c, x, y, w, h, 3); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.1; rr(c, x + 1.2, y + 1.2, w - 2.4, h - 2.4, 2.4); c.stroke(); };
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const tx = (c, s, x, y, col = '#ffffff', size = 10, al = 'left') => { c.font = FONT(size); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'top'; c.fillText(s, x, y); };
-  const wrap = (s, maxW, size = 10) => { cx.font = FONT(size); const out = []; String(s).split('\n').forEach(par => { let line = ''; for (const ch of par) { if (cx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; } else line += ch; } out.push(line); }); return out; };
-  const showMsg = (text, name, waitless) => {
-    const lines = wrap(text, W - 28), pages = []; for (let i = 0; i < lines.length; i += 3) pages.push(lines.slice(i, i + 3));
-    const u = { type: 'msg', name, pages, pg: 0, t0: performance.now(), full: !!waitless, waitless: !!waitless };
+  const wrap = (s, maxW, size = 10) => { cx.font = FONT(size); const out = []; String(s).split('\n').forEach(par => { let line = ''; for (const ch of par) { if (cx.measureText(line + ch).width > maxW && line && !'、。，．！？!?」』）)ー…っゃゅょぁぃぅぇぉ'.includes(ch)) { out.push(line); line = ch; } else line += ch; } out.push(line); }); return out; };
+  const showMsg = (text, name, waitless, face) => {
+    const fi = face || null, lines = wrap(text, fi ? W - 74 : W - 28), pages = []; for (let i = 0; i < lines.length; i += 3) pages.push(lines.slice(i, i + 3));
+    const u = { type: 'msg', name, fi, pages, pg: 0, t0: performance.now(), full: !!waitless, waitless: !!waitless };
     u.draw = c => {
       const y = H - 54; winBox(c, 4, y, W - 8, 50);
       if (u.name) { c.font = FONT(9); const w = c.measureText(u.name).width + 12; winBox(c, 8, y - 15, w, 16); tx(c, u.name, 14, y - 12, '#ffe680', 9); }
       const p = u.pages[u.pg] || [], all = p.join(''); let n = u.full ? 1e9 : Math.floor((performance.now() - u.t0) / 28);
       if (n >= all.length) u.full = true;
-      p.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length; tx(c, s, 12, y + 7 + i * 13); });
+      const ox = u.fi ? 58 : 12; if (u.fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(u.fi, 9, y + 4, 42, 42); c.restore(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.strokeRect(9.5, y + 4.5, 41, 41); }
+      p.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length; tx(c, s, ox, y + 7 + i * 13); });
       if (u.full && !u.waitless && Math.floor(t * 3) % 2) tx(c, '▼', W - 18, y + 38, '#ffffff', 8);
     };
     UI.push(u);
     u.done = waitless ? Promise.resolve() : (async () => { for (;;) { const k = await key(); if (k !== 'a' && k !== 'b') continue; if (!u.full) { u.full = true; continue; } if (u.pg < u.pages.length - 1) { u.pg++; u.full = false; u.t0 = performance.now(); AU.se('cursor'); continue; } return; } })();
     return u;
   };
-  const message = async (text, name) => { const u = showMsg(text, name); await u.done; rmUI(u); };
+  const message = async (text, name, face) => { const u = showMsg(text, name, false, face); await u.done; rmUI(u); };
   // 選ぶまど
   const choose = async (items, o = {}) => {
     const its = items.map(x => (typeof x === 'string' ? { t: x } : x)), cols = o.cols || 1, rows = Math.min(Math.ceil(its.length / cols), o.rows || 7);
