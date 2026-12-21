@@ -1,0 +1,220 @@
+'use strict';
+/* RPGアトリエ: ドット絵(タイル・キャラ・敵)をすべてプログラムで描く */
+const TS = 16;
+const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const rndS = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+const speck = (c, cols, n, seed) => { const r = rndS(seed); for (let i = 0; i < n; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect((r() * 16) | 0, (r() * 16) | 0, 1, 1); } };
+const disc = (c, cx, cy, r, col, sy = 1) => { c.fillStyle = col; for (let y = Math.floor(cy - r * sy); y <= cy + r * sy; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sy; if (dx * dx + dy * dy <= r * r) c.fillRect(x, y, 1, 1); } };
+const grass = (c, s = 7) => { R(c, 0, 0, 16, 16, '#5cab3e'); speck(c, ['#4c9832', '#72c250', '#4c9832'], 26, s); };
+const bricks = (c, base, dark, hi) => { R(c, 0, 0, 16, 16, base); for (let y = 0; y < 16; y += 4) { R(c, 0, y + 3, 16, 1, dark); R(c, 0, y, 16, 1, hi); const o = (y / 4) % 2 ? 4 : 0; for (let x = o; x < 16; x += 8) R(c, x, y, 1, 3, dark); } };
+const roof = (c, base, dark) => { R(c, 0, 0, 16, 16, base); for (let y = 2; y < 16; y += 4) { R(c, 0, y + 1, 16, 1, dark); const o = (y / 4) % 2 ? 0 : 4; for (let x = o; x < 16; x += 8) R(c, x, y - 2, 1, 3, dark); } };
+const water = (c, f, base, hi) => { R(c, 0, 0, 16, 16, base); for (let y = 2; y < 16; y += 5) { const o = (y * 3 + f * 4) % 16; R(c, o, y, 4, 1, hi); R(c, (o + 9) % 16, y + 2, 3, 1, hi); } };
+
+const TILES = {};
+const T = (id, n, p, draw, o = {}) => (TILES[id] = { id, n, p, draw, up: id >= 30, ...o });
+T(1, '草', 1, c => grass(c));
+T(2, '花畑', 1, c => { grass(c, 3); [[3, 4, '#ff6b8a'], [10, 3, '#ffd84a'], [6, 10, '#ffffff'], [12, 11, '#ff6b8a'], [2, 13, '#ffd84a']].forEach(([x, y, k]) => { R(c, x, y, 2, 2, k); R(c, x, y + 2, 1, 1, '#3e7f2a'); }); });
+T(3, '土の道', 1, c => { R(c, 0, 0, 16, 16, '#c89a5a'); speck(c, ['#b3884c', '#d8ad70'], 22, 5); });
+T(4, '砂', 1, c => { R(c, 0, 0, 16, 16, '#e8d28e'); speck(c, ['#d6bd76', '#f4e2a6'], 20, 9); });
+T(5, '水', 0, (c, f = 0) => water(c, f, '#3a7bd5', '#6ea6ee'), { anim: 4 });
+T(6, '深い水', 0, (c, f = 0) => water(c, f, '#2650a0', '#3d6cc0'), { anim: 4 });
+T(7, '森', 0, c => { grass(c, 11); R(c, 7, 11, 2, 4, '#6b4423'); disc(c, 8, 7, 6, '#2f7a2a'); disc(c, 7, 6, 3.5, '#45963a'); R(c, 5, 4, 2, 1, '#5cb04a'); });
+T(8, '岩山', 0, c => { grass(c, 13); for (let y = 2; y < 16; y++) { const w = Math.round((y - 1) * 0.55); R(c, 8 - w, y, w, 1, '#a6a6ae'); R(c, 8, y, w, 1, '#82828c'); } R(c, 7, 2, 2, 3, '#ffffff'); R(c, 6, 4, 4, 1, '#ffffff'); });
+T(9, '石の床', 1, c => { R(c, 0, 0, 16, 16, '#9b9ba6'); R(c, 0, 0, 16, 1, '#85858f'); R(c, 0, 8, 16, 1, '#85858f'); R(c, 0, 0, 1, 8, '#85858f'); R(c, 8, 8, 1, 8, '#85858f'); speck(c, ['#a8a8b2'], 8, 4); });
+T(10, '木の床', 1, c => { R(c, 0, 0, 16, 16, '#b47b45'); for (let y = 3; y < 16; y += 4) R(c, 0, y, 16, 1, '#946032'); R(c, 5, 0, 1, 3, '#946032'); R(c, 12, 4, 1, 3, '#946032'); R(c, 3, 8, 1, 3, '#946032'); R(c, 10, 12, 1, 3, '#946032'); });
+T(11, '石の壁', 0, c => bricks(c, '#6f6f7c', '#4f4f5a', '#8a8a96'));
+T(12, 'レンガの壁', 0, c => bricks(c, '#b25a3c', '#83402a', '#c8704f'));
+T(13, '赤い屋根', 0, c => roof(c, '#c23b2e', '#8e2a20'));
+T(14, '青い屋根', 0, c => roof(c, '#2f62b0', '#1f4888'));
+T(15, '橋', 1, (c, f = 0) => { water(c, f, '#3a7bd5', '#6ea6ee'); R(c, 0, 2, 16, 12, '#a8743e'); for (let x = 3; x < 16; x += 4) R(c, x, 2, 1, 12, '#7e5428'); R(c, 0, 2, 16, 1, '#6a4420'); R(c, 0, 13, 16, 1, '#6a4420'); }, { anim: 4 });
+T(16, '雪', 1, c => { R(c, 0, 0, 16, 16, '#eef3f9'); speck(c, ['#d6e2ee', '#ffffff'], 18, 21); });
+T(17, '洞くつの床', 1, c => { R(c, 0, 0, 16, 16, '#6b5848'); speck(c, ['#5a493b', '#7c6858'], 24, 17); });
+T(18, '洞くつの壁', 0, c => { R(c, 0, 0, 16, 16, '#3d322a'); disc(c, 4, 5, 3, '#54463a'); disc(c, 11, 11, 4, '#54463a'); disc(c, 12, 3, 2, '#4a3d32'); R(c, 3, 3, 2, 1, '#6a5a4a'); R(c, 10, 8, 2, 1, '#6a5a4a'); });
+T(19, 'じゅうたん', 1, c => { R(c, 0, 0, 16, 16, '#a52a3c'); R(c, 0, 0, 16, 1, '#e0b84a'); R(c, 0, 15, 16, 1, '#e0b84a'); R(c, 7, 6, 2, 4, '#e0b84a'); R(c, 6, 7, 4, 2, '#e0b84a'); });
+T(20, 'やみ', 0, c => R(c, 0, 0, 16, 16, '#000000'));
+T(21, '毒の沼', 1, c => { R(c, 0, 0, 16, 16, '#6b3a8c'); speck(c, ['#8a50b0', '#5a2e78'], 22, 31); disc(c, 10, 6, 1.5, '#a070c8'); });
+T(22, '溶岩', 0, (c, f = 0) => { R(c, 0, 0, 16, 16, '#d8461c'); disc(c, (4 + f * 3) % 16, 5, 2.5, '#ff9a30'); disc(c, (11 + f * 2) % 16, 11, 2, '#ffc040'); }, { anim: 4 });
+T(23, '城の床', 1, c => { R(c, 0, 0, 16, 16, '#c8c0b0'); R(c, 0, 0, 8, 8, '#b0a898'); R(c, 8, 8, 8, 8, '#b0a898'); });
+T(24, '畑', 1, c => { R(c, 0, 0, 16, 16, '#8a5a32'); for (let y = 1; y < 16; y += 4) { R(c, 0, y, 16, 1, '#6e4426'); for (let x = 1; x < 16; x += 4) R(c, x, y - 1, 2, 2, '#4caa3a'); } });
+// 上の層(すきとおる)
+T(30, '花', 1, c => { [[3, 4, '#ff6b8a'], [11, 6, '#ffd84a'], [6, 11, '#ffffff'], [12, 12, '#b48cff']].forEach(([x, y, k]) => { R(c, x - 1, y, 3, 1, k); R(c, x, y - 1, 1, 3, k); R(c, x, y, 1, 1, '#ffe680'); R(c, x, y + 2, 1, 2, '#3e7f2a'); }); });
+T(31, '草むら', 1, c => { [[2, 9], [8, 5], [11, 12], [5, 13]].forEach(([x, y]) => { R(c, x, y, 1, 3, '#2f7a2a'); R(c, x + 2, y - 1, 1, 4, '#3e8f32'); R(c, x + 4, y + 1, 1, 2, '#2f7a2a'); }); });
+T(32, 'たる', 0, c => { R(c, 3, 2, 10, 13, '#9a6232'); R(c, 2, 4, 12, 9, '#9a6232'); R(c, 2, 5, 12, 1, '#55555f'); R(c, 2, 11, 12, 1, '#55555f'); R(c, 4, 2, 8, 2, '#c0843f'); R(c, 4, 6, 1, 5, '#b8783a'); });
+T(33, 'つぼ', 0, c => { disc(c, 8, 10, 5, '#5a7ab8'); R(c, 6, 2, 4, 4, '#5a7ab8'); R(c, 5, 2, 6, 1, '#3f5a90'); R(c, 6, 8, 2, 3, '#8aa8e0'); });
+T(34, 'つくえ', 0, c => { R(c, 1, 5, 14, 6, '#a0662e'); R(c, 1, 5, 14, 1, '#c08040'); R(c, 2, 11, 2, 4, '#7a4c22'); R(c, 12, 11, 2, 4, '#7a4c22'); });
+T(35, '本だな', 0, c => { R(c, 1, 1, 14, 15, '#7a4c22'); for (let y = 3; y < 15; y += 4) { R(c, 2, y - 1, 12, 3, '#3a2412'); ['#c33', '#36c', '#3a3', '#cc3', '#a3c', '#c63'].forEach((k, i) => R(c, 2 + i * 2, y - 1, 1, 3, k)); } });
+T(36, 'ベッド', 0, c => { R(c, 2, 1, 12, 14, '#8a5a2e'); R(c, 3, 2, 10, 4, '#ffffff'); R(c, 3, 6, 10, 8, '#4a7ad0'); R(c, 3, 6, 10, 1, '#6a9af0'); });
+T(37, 'さく', 0, c => { R(c, 0, 6, 16, 2, '#c8a070'); R(c, 0, 11, 16, 2, '#c8a070'); for (let x = 1; x < 16; x += 5) R(c, x, 3, 2, 12, '#a07848'); });
+T(38, '石ぞう', 0, c => { R(c, 4, 12, 8, 3, '#7c7c88'); disc(c, 8, 5, 3, '#a8a8b4'); R(c, 6, 8, 4, 4, '#a8a8b4'); R(c, 7, 4, 1, 1, '#6c6c78'); });
+T(39, '木の上(くぐれる)', 1, c => { disc(c, 8, 8, 7, '#2f7a2a'); disc(c, 6, 6, 4, '#45963a'); }, { over: 1 });
+T(40, 'まど', 0, c => { R(c, 3, 3, 10, 9, '#5a3a1c'); R(c, 4, 4, 8, 7, '#9ad0f0'); R(c, 7, 4, 1, 7, '#5a3a1c'); R(c, 4, 7, 8, 1, '#5a3a1c'); });
+T(41, 'かがり火', 0, (c, f = 0) => { R(c, 7, 7, 2, 8, '#6b4423'); R(c, 5, 7, 6, 2, '#55555f'); disc(c, 8, 4, 2.5 + (f % 2) * 0.5, '#ff8a20'); disc(c, 8, 4.5, 1.2, '#ffe060'); }, { anim: 4 });
+T(42, 'しげみ', 0, c => { disc(c, 8, 9, 6, '#2f7a2a'); disc(c, 6, 7, 3, '#45963a'); });
+const TILE_IDS = Object.keys(TILES).map(Number);
+const TC = new Map();
+const tileCv = (id, f = 0) => {
+  const t = TILES[id]; if (!t) return null; f = t.anim ? f % t.anim : 0;
+  const k = id + ':' + f; let c = TC.get(k); if (c) return c;
+  c = mkc(TS, TS); t.draw(c.getContext('2d'), f); TC.set(k, c); return c;
+};
+
+/* ---------- キャラ ---------- */
+const outline = (c, col = '#18161f') => {
+  const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), w = c.width, h = c.height, a = i => d.data[i * 4 + 3] > 40;
+  const add = [];
+  for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) { const i = y * w + X; if (a(i)) continue; if ((X > 0 && a(i - 1)) || (X < w - 1 && a(i + 1)) || (y > 0 && a(i - w)) || (y < h - 1 && a(i + w))) add.push([X, y]); }
+  x.fillStyle = col; add.forEach(([X, y]) => x.fillRect(X, y, 1, 1));
+};
+const human = (c, s, d, f) => {
+  const sk = s.skin || '#f2c79a', hr = s.hair || '#5a3a1c', bd = s.body || '#4a7ad0', lg = s.legs || '#3b3b4f', ey = '#222';
+  // 足
+  if (s.robe) { R(c, 4, 11, 8, 4, bd); R(c, f ? 4 : 9, 15, 3, 1, '#2a2a2a'); R(c, f ? 9 : 4, 14, 3, 1, bd); }
+  else if (d === 0 || d === 3) { R(c, 5, 12, 2, f ? 2 : 3, lg); R(c, 9, 12, 2, f ? 3 : 2, lg); R(c, 5, f ? 14 : 15, 2, 1, '#2a2a2a'); R(c, 9, f ? 15 : 14, 2, 1, '#2a2a2a'); }
+  else { R(c, f ? 5 : 6, 12, 2, 3, lg); R(c, f ? 9 : 8, 12, 2, 3, lg); R(c, f ? 5 : 6, 15, 2, 1, '#2a2a2a'); R(c, f ? 9 : 8, 15, 2, 1, '#2a2a2a'); }
+  // マント(うしろ)
+  if (s.cape && d !== 0) R(c, d === 3 ? 3 : 9, 8, d === 3 ? 10 : 4, 6, s.cape);
+  // からだ・うで
+  R(c, 4, 8, 8, 5, bd); if (s.belt) R(c, 4, 11, 8, 1, s.belt);
+  if (d === 0 || d === 3) { R(c, 3, 8, 1, 4, bd); R(c, 12, 8, 1, 4, bd); R(c, 3, 12, 1, 1, sk); R(c, 12, 12, 1, 1, sk); if (s.cape && d === 0) { R(c, 3, 8, 1, 5, s.cape); R(c, 12, 8, 1, 5, s.cape); } }
+  else { R(c, 6, 9, 2, 3, s.arm || bd); R(c, 6, 12, 2, 1, sk); }
+  // 頭
+  if (d === 0) { R(c, 4, 2, 8, 7, sk); R(c, 4, 1, 8, 3, hr); R(c, 3, 2, 1, s.long ? 8 : 4, hr); R(c, 12, 2, 1, s.long ? 8 : 4, hr); R(c, 6, 5, 1, 2, ey); R(c, 9, 5, 1, 2, ey); if (s.beard) R(c, 5, 7, 6, 3, s.beardC || '#e8e8e8'); else R(c, 7, 7, 2, 1, '#d89a7a'); }
+  else if (d === 3) { R(c, 4, 1, 8, 8, hr); R(c, 3, 2, 1, s.long ? 8 : 5, hr); R(c, 12, 2, 1, s.long ? 8 : 5, hr); if (s.long) R(c, 4, 9, 8, 2, hr); }
+  else { R(c, 4, 2, 8, 7, sk); R(c, 4, 1, 9, 3, hr); R(c, 9, 3, 4, 5, hr); if (s.long) R(c, 10, 3, 3, 8, hr); R(c, 5, 5, 1, 2, ey); if (s.beard) R(c, 4, 7, 5, 3, s.beardC || '#e8e8e8'); }
+  // ぼうし
+  if (s.hat === 'crown') { R(c, 5, 0, 6, 2, '#ffd23a'); R(c, 5, -1, 1, 1, '#ffd23a'); R(c, 8, -1, 1, 1, '#ffd23a'); R(c, 7, 0, 2, 1, '#e33'); }
+  if (s.hat === 'helm') { R(c, 3, 0, 10, 4, s.hatC || '#a0a6b0'); R(c, 3, 4, 1, 3, s.hatC || '#a0a6b0'); R(c, 12, 4, 1, 3, s.hatC || '#a0a6b0'); if (d !== 3) R(c, d === 0 ? 4 : 4, 3, d === 0 ? 8 : 5, 1, '#6a707a'); }
+  if (s.hat === 'wizard') { const k = s.hatC || '#5a3a9a'; R(c, 2, 2, 12, 2, k); R(c, 4, 0, 8, 2, k); R(c, 6, -2, 4, 2, k); R(c, 7, -4, 3, 2, k); }
+  if (s.hat === 'hood') { const k = s.hatC || '#2a2a34'; R(c, 3, 1, 10, 3, k); R(c, 3, 1, 1, 7, k); R(c, 12, 1, 1, 7, k); if (d === 3) R(c, 4, 1, 8, 8, k); }
+  if (s.hat === 'ribbon') { R(c, 9, 0, 4, 2, s.hatC || '#ff4a7a'); R(c, 10, 1, 2, 1, '#ffffff'); }
+};
+const CHARS = {
+  hero: ['ゆうしゃ', { hair: '#6a3d1e', body: '#2f6fd6', legs: '#3a3a50', cape: '#c8352e', belt: '#8a5a2a' }],
+  heroine: ['せんし(女)', { hair: '#e8b13a', long: 1, body: '#d6457a', legs: '#5a2a3a', belt: '#ffd23a', hat: 'ribbon' }],
+  mage: ['まほうつかい', { hair: '#dddddd', robe: 1, body: '#5a3a9a', hat: 'wizard' }],
+  knight: ['きし', { body: '#8a8fa0', legs: '#555560', hat: 'helm', cape: '#2a5ab0' }],
+  priest: ['そうりょ', { hair: '#3a6ad0', robe: 1, body: '#eeeef4', belt: '#ffd23a' }],
+  thief: ['とうぞく', { hair: '#222222', body: '#3a3a44', legs: '#22222a', hat: 'hood' }],
+  man: ['むらびと(男)', { hair: '#3b2a1a', body: '#6aa05a', legs: '#6b4a2a' }],
+  woman: ['むらびと(女)', { hair: '#8a4a2a', long: 1, robe: 1, body: '#c8823a' }],
+  oldman: ['おじいさん', { hair: '#dddddd', beard: 1, robe: 1, body: '#7a6a5a' }],
+  oldwoman: ['おばあさん', { hair: '#cccccc', robe: 1, body: '#8a5a8a' }],
+  boy: ['男の子', { hair: '#222222', body: '#e0a020', legs: '#2a4a8a' }],
+  girl: ['女の子', { hair: '#c05a2a', long: 1, robe: 1, body: '#ff8ab0', hat: 'ribbon', hatC: '#ffffff' }],
+  soldier: ['へいし', { body: '#3a6a9a', legs: '#33333d', hat: 'helm', belt: '#8a5a2a' }],
+  king: ['おうさま', { hair: '#dddddd', beard: 1, robe: 1, body: '#a02a3a', hat: 'crown', cape: '#a02a3a' }],
+  princess: ['おひめさま', { hair: '#f0c040', long: 1, robe: 1, body: '#f08ab0', hat: 'crown' }],
+  merchant: ['しょうにん', { hair: '#55442a', body: '#2e8a5a', legs: '#4a3a2a', belt: '#eeeeee' }],
+  innkeeper: ['やどや', { hair: '#7a3a1a', long: 1, robe: 1, body: '#4a8ad0', belt: '#ffffff' }],
+  ghostc: ['なぞの人', { hair: '#222222', robe: 1, body: '#2a2a34', hat: 'hood', hatC: '#4a2a5a' }],
+};
+const OBJS = {
+  chest: ['たからばこ', c => { R(c, 2, 6, 12, 9, '#a8682a'); R(c, 2, 4, 12, 4, '#c8843a'); R(c, 2, 8, 12, 1, '#6a4018'); R(c, 7, 7, 2, 3, '#ffd23a'); R(c, 2, 6, 1, 9, '#ffd23a'); R(c, 13, 6, 1, 9, '#ffd23a'); }],
+  chest_open: ['あいた たからばこ', c => { R(c, 2, 8, 12, 7, '#a8682a'); R(c, 2, 3, 12, 4, '#c8843a'); R(c, 3, 7, 10, 2, '#2a1a0a'); R(c, 2, 8, 1, 7, '#ffd23a'); R(c, 13, 8, 1, 7, '#ffd23a'); }],
+  door: ['とびら', c => { R(c, 2, 1, 12, 15, '#7a4a20'); R(c, 3, 2, 10, 14, '#a8682a'); R(c, 7, 2, 1, 14, '#7a4a20'); R(c, 10, 9, 1, 2, '#ffd23a'); }],
+  stairs_down: ['くだり階段', c => { for (let i = 0; i < 5; i++) R(c, 2 + i, 2 + i * 3, 12 - i * 2, 3, i % 2 ? '#55555f' : '#6f6f7c'); R(c, 6, 14, 4, 2, '#000'); }],
+  stairs_up: ['のぼり階段', c => { for (let i = 0; i < 5; i++) R(c, 2, 2 + i * 3, 12, 3, i % 2 ? '#9b9ba6' : '#b8b8c2'); }],
+  sign: ['かんばん', c => { R(c, 7, 9, 2, 7, '#6b4423'); R(c, 2, 3, 12, 7, '#c8a070'); R(c, 2, 3, 12, 1, '#a07848'); R(c, 4, 5, 8, 1, '#6b4423'); R(c, 4, 7, 6, 1, '#6b4423'); }],
+  crystal: ['ひかる石', (c, f) => { const k = f ? '#7ae0ff' : '#4ab8f0'; R(c, 6, 2, 4, 12, k); R(c, 4, 5, 8, 6, k); R(c, 7, 3, 1, 6, '#ffffff'); R(c, 5, 14, 6, 2, '#55555f'); }],
+  grave: ['おはか', c => { R(c, 4, 4, 8, 11, '#8a8a96'); R(c, 5, 3, 6, 1, '#8a8a96'); R(c, 7, 6, 2, 5, '#5a5a66'); R(c, 6, 7, 4, 1, '#5a5a66'); R(c, 2, 14, 12, 2, '#4a7a32'); }],
+  warp: ['ひかり', (c, f) => { const k = f ? '#ffffff' : '#ffe680'; R(c, 7, 3, 2, 10, k); R(c, 3, 7, 10, 2, k); R(c, 5, 5, 6, 6, f ? '#ffe680' : '#fff4b0'); }],
+  rock: ['いわ', c => { disc(c, 8, 10, 6, '#8a8a92'); disc(c, 6, 8, 3, '#a6a6ae'); }],
+};
+const SC = new Map();
+// スプライト: 'c:hero' 'o:chest' 'img:<id>' 'none'  → 16x16 を 2コマ×4方向(下・左・右・上)
+const spriteSheet = (id, P) => {
+  let c = SC.get(id); if (c) return c;
+  c = mkc(32, 64); const x = c.getContext('2d');
+  if (id.startsWith('c:') && CHARS[id.slice(2)]) {
+    const s = CHARS[id.slice(2)][1];
+    for (const d of [0, 1, 3]) for (const f of [0, 1]) { const t = mkc(16, 16), tx = t.getContext('2d'); human(tx, s, d, f); outline(t); x.drawImage(t, f * 16, (d === 3 ? 3 : d) * 16); }
+    for (const f of [0, 1]) { x.save(); x.translate(f * 16 + 16, 32); x.scale(-1, 1); x.drawImage(c, f * 16, 16, 16, 16, 0, 0, 16, 16); x.restore(); }
+  } else if (id.startsWith('o:') && OBJS[id.slice(2)]) {
+    for (const f of [0, 1]) { const t = mkc(16, 16); OBJS[id.slice(2)][1](t.getContext('2d'), f); outline(t); for (let d = 0; d < 4; d++) x.drawImage(t, f * 16, d * 16); }
+  } else if (id.startsWith('img:') && P && P.images && IMGS.get(P.images[id.slice(4)])) {
+    const im = IMGS.get(P.images[id.slice(4)]); for (let f = 0; f < 2; f++) for (let d = 0; d < 4; d++) x.drawImage(im, f * 16, d * 16 + (f ? 1 : 0), 16, 16 - (f ? 1 : 0));
+  } else return null;
+  SC.set(id, c); return c;
+};
+const IMGS = new Map();   // dataURL → Image
+const loadImgs = P => Promise.all(Object.values((P && P.images) || {}).map(u => IMGS.has(u) ? 0 : new Promise(ok => { const im = new Image(); im.onload = () => { IMGS.set(u, im); ok(); }; im.onerror = ok; im.src = u; })));
+const drawSprite = (ctx, id, x, y, dir = 0, f = 0, P) => { if (!id || id === 'none') return; const s = spriteSheet(id, P); if (s) ctx.drawImage(s, (f % 2) * 16, (dir % 4) * 16, 16, 16, Math.round(x), Math.round(y), 16, 16); };
+const spriteName = id => id === 'none' ? 'なし(見えない)' : id.startsWith('c:') ? (CHARS[id.slice(2)] || ['?'])[0] : id.startsWith('o:') ? (OBJS[id.slice(2)] || ['?'])[0] : id.startsWith('img:') ? '自分の絵' : '?';
+
+/* ---------- 敵の絵(32x32) ---------- */
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); };
+const eyes = (c, x1, x2, y, col = '#ffffff', p = '#18161f') => { R(c, x1, y, 3, 3, col); R(c, x2, y, 3, 3, col); R(c, x1 + 1, y + 1, 2, 2, p); R(c, x2 + 1, y + 1, 2, 2, p); };
+const ENEMY_ART = {
+  slime: ['スライム', (c, k) => { disc(c, 16, 21, 11, k, 0.75); disc(c, 16, 14, 5, k); R(c, 15, 6, 2, 4, k); disc(c, 11, 17, 2.5, shade(k, 1.35)); eyes(c, 10, 19, 18); R(c, 13, 24, 6, 1, '#18161f'); }],
+  bat: ['コウモリ', (c, k) => { for (let i = 0; i < 12; i++) { R(c, 4 + i, 10 + Math.abs(i - 6) / 2 | 0, 1, 10 - i / 2 | 0, k); R(c, 27 - i, 10 + Math.abs(i - 6) / 2 | 0, 1, 10 - i / 2 | 0, k); } disc(c, 16, 15, 6, shade(k, 0.8)); R(c, 11, 7, 2, 4, shade(k, 0.8)); R(c, 19, 7, 2, 4, shade(k, 0.8)); eyes(c, 12, 17, 13, '#ffe040', '#c02020'); R(c, 14, 19, 1, 2, '#ffffff'); R(c, 17, 19, 1, 2, '#ffffff'); }],
+  ghost: ['おばけ', (c, k) => { disc(c, 16, 13, 10, k); R(c, 6, 13, 20, 12, k); for (let i = 0; i < 4; i++) disc(c, 8.5 + i * 5, 25, 2.5, k); R(c, 11, 11, 3, 5, '#18161f'); R(c, 18, 11, 3, 5, '#18161f'); disc(c, 16, 20, 2, '#18161f'); disc(c, 10, 8, 2, shade(k, 1.2)); }],
+  snake: ['ヘビ', (c, k) => { for (let i = 0; i < 20; i++) disc(c, 6 + i, 24 - Math.sin(i / 3) * 4, 3, i % 4 < 2 ? k : shade(k, 0.8)); disc(c, 24, 10, 6, k); R(c, 21, 8, 2, 2, '#ffe040'); R(c, 26, 8, 2, 2, '#ffe040'); R(c, 24, 15, 1, 4, '#e03050'); }],
+  goblin: ['ゴブリン', (c, k) => { R(c, 10, 18, 12, 9, '#7a5a3a'); R(c, 11, 27, 3, 4, k); R(c, 18, 27, 3, 4, k); disc(c, 16, 12, 7, k); R(c, 6, 9, 4, 3, k); R(c, 22, 9, 4, 3, k); eyes(c, 11, 18, 10, '#ffe040', '#18161f'); R(c, 13, 16, 6, 1, '#18161f'); R(c, 14, 16, 1, 2, '#fff'); R(c, 23, 14, 2, 14, '#8a6a42'); R(c, 22, 13, 4, 3, '#a0a0a8'); R(c, 8, 19, 2, 6, k); }],
+  skeleton: ['ほね戦士', (c, k) => { disc(c, 16, 9, 6, '#ececec'); R(c, 12, 7, 3, 3, '#18161f'); R(c, 17, 7, 3, 3, '#18161f'); R(c, 13, 13, 6, 2, '#ececec'); R(c, 15, 15, 2, 10, '#ececec'); for (let y = 16; y < 23; y += 2) R(c, 11, y, 10, 1, '#ececec'); R(c, 12, 25, 2, 6, '#ececec'); R(c, 18, 25, 2, 6, '#ececec'); R(c, 24, 6, 2, 18, k); R(c, 22, 20, 6, 2, '#8a6a42'); }],
+  wolf: ['オオカミ', (c, k) => { disc(c, 14, 19, 8, k, 0.7); disc(c, 23, 13, 5, k); R(c, 21, 6, 2, 4, k); R(c, 25, 6, 2, 4, k); R(c, 26, 14, 4, 3, k); R(c, 8, 22, 3, 8, k); R(c, 18, 22, 3, 8, k); R(c, 3, 14, 6, 2, k); R(c, 22, 11, 2, 2, '#ffe040'); R(c, 28, 16, 2, 1, '#18161f'); disc(c, 13, 17, 3, shade(k, 1.25), 0.6); }],
+  golem: ['ゴーレム', (c, k) => { R(c, 8, 10, 16, 14, k); R(c, 11, 3, 10, 8, shade(k, 1.15)); R(c, 3, 11, 5, 12, k); R(c, 24, 11, 5, 12, k); R(c, 9, 24, 5, 7, shade(k, 0.85)); R(c, 18, 24, 5, 7, shade(k, 0.85)); R(c, 13, 6, 2, 2, '#ff5050'); R(c, 17, 6, 2, 2, '#ff5050'); R(c, 12, 14, 8, 1, shade(k, 0.7)); R(c, 15, 17, 1, 5, shade(k, 0.7)); }],
+  mage: ['やみの魔法使い', (c, k) => { R(c, 9, 13, 14, 16, k); R(c, 7, 24, 18, 6, k); disc(c, 16, 10, 5, '#18161f'); R(c, 13, 9, 2, 2, '#ff4040'); R(c, 17, 9, 2, 2, '#ff4040'); R(c, 8, 1, 16, 7, k); R(c, 11, -1, 10, 3, k); R(c, 25, 6, 2, 22, '#8a6a42'); disc(c, 26, 5, 3, '#c060ff'); }],
+  dragon: ['ドラゴン', (c, k) => { disc(c, 14, 20, 9, k, 0.8); R(c, 18, 6, 6, 14, k); disc(c, 24, 7, 5, k); R(c, 27, 8, 4, 3, k); R(c, 22, 1, 2, 4, '#eeeeee'); R(c, 26, 1, 2, 4, '#eeeeee'); R(c, 25, 5, 2, 2, '#ffe040'); for (let i = 0; i < 9; i++) R(c, 1 + i, 4 + i, 1, 12 - i, shade(k, 0.75)); R(c, 6, 26, 3, 5, k); R(c, 17, 26, 3, 5, k); disc(c, 12, 22, 4, shade(k, 1.3), 0.7); for (let i = 0; i < 6; i++) R(c, 2 + i, 22 + i / 2 | 0, 2, 2, k); }],
+  plant: ['人くい草', (c, k) => { R(c, 15, 18, 2, 12, '#3a8a2a'); disc(c, 10, 25, 4, '#3a8a2a', 0.5); disc(c, 22, 25, 4, '#3a8a2a', 0.5); disc(c, 16, 11, 9, k); disc(c, 16, 13, 6, '#18161f', 0.6); for (let i = 0; i < 5; i++) R(c, 12 + i * 2, 9, 1, 2, '#ffffff'); disc(c, 11, 6, 2, shade(k, 1.3)); }],
+  eye: ['目玉', (c, k) => { disc(c, 16, 16, 11, '#f4f0f0'); disc(c, 16, 16, 6, k); disc(c, 16, 16, 3, '#18161f'); R(c, 13, 13, 2, 2, '#ffffff'); for (let i = 0; i < 4; i++) R(c, 4 + i * 7, 27, 2, 5, shade(k, 0.8)); }],
+};
+const EC = new Map();
+const enemyCv = (e, P) => {
+  if (e.img && P && P.images && IMGS.get(P.images[e.img])) return IMGS.get(P.images[e.img]);
+  const k = (e.art || 'slime') + e.col; let c = EC.get(k); if (c) return c;
+  c = mkc(32, 32); (ENEMY_ART[e.art] || ENEMY_ART.slime)[1](c.getContext('2d'), e.col || '#4ab0e0'); outline(c); EC.set(k, c); return c;
+};
+
+/* ---------- 写真 → ドット絵 ---------- */
+const pixelize = (img, size, cut) => {
+  const s = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height), sx = ((img.naturalWidth || img.width) - s) / 2, sy = ((img.naturalHeight || img.height) - s) / 2;
+  const c = mkc(size, size), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+  const d = x.getImageData(0, 0, size, size), p = d.data;
+  // 色を少なくして、ドット絵らしく
+  for (let i = 0; i < p.length; i += 4) for (let j = 0; j < 3; j++) p[i + j] = Math.round(p[i + j] / 36) * 36;
+  if (cut) {   // まわりとにた色を、すみからたどって消す
+    const W = size, seen = new Uint8Array(W * W), st = [0, W - 1, W * W - 1, W * (W - 1)], base = st.map(i => [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]);
+    const near = i => base.some(b => Math.abs(p[i * 4] - b[0]) + Math.abs(p[i * 4 + 1] - b[1]) + Math.abs(p[i * 4 + 2] - b[2]) < 90);
+    while (st.length) { const i = st.pop(); if (seen[i] || !near(i)) continue; seen[i] = 1; p[i * 4 + 3] = 0; const X = i % W, Y = (i / W) | 0; if (X > 0) st.push(i - 1); if (X < W - 1) st.push(i + 1); if (Y > 0) st.push(i - W); if (Y < W - 1) st.push(i + W); }
+  }
+  x.putImageData(d, 0, 0); if (cut) outline(c); return c.toDataURL('image/png');
+};
+
+/* ---------- はじめのデータ ---------- */
+const uid = () => Math.random().toString(36).slice(2, 9);
+const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
+const defaultDB = () => ({
+  actors: [
+    { id: 'a1', name: 'アレン', spr: 'c:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
+    { id: 'a2', name: 'ミナ', spr: 'c:mage', lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
+    { id: 'a3', name: 'ガルド', spr: 'c:knight', lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
+  ],
+  enemies: [
+    { id: 'e1', name: 'あおスライム', art: 'slime', col: '#3fa8e8', hp: 10, mp: 0, atk: 7, def: 3, spd: 4, exp: 3, gold: 4, drop: 'i1', rate: 20, skills: [] },
+    { id: 'e2', name: 'ちびコウモリ', art: 'bat', col: '#7a4ab0', hp: 13, mp: 0, atk: 9, def: 4, spd: 10, exp: 5, gold: 6, drop: '', rate: 0, skills: [] },
+    { id: 'e3', name: 'いたずらゴブリン', art: 'goblin', col: '#6ab04a', hp: 22, mp: 0, atk: 12, def: 6, spd: 6, exp: 9, gold: 12, drop: 'i1', rate: 25, skills: [] },
+    { id: 'e4', name: 'さまようおばけ', art: 'ghost', col: '#c8d0f0', hp: 18, mp: 6, atk: 10, def: 8, spd: 7, exp: 8, gold: 10, drop: 'i2', rate: 15, skills: ['s1'] },
+    { id: 'e5', name: 'いわゴーレム', art: 'golem', col: '#8a8a92', hp: 40, mp: 0, atk: 15, def: 14, spd: 2, exp: 16, gold: 20, drop: '', rate: 0, skills: [] },
+    { id: 'e6', name: 'ほのおドラゴン', art: 'dragon', col: '#d84a3a', hp: 160, mp: 40, atk: 20, def: 12, spd: 9, exp: 120, gold: 200, drop: '', rate: 0, skills: ['s5'], big: 1 },
+  ],
+  items: [
+    { id: 'i1', name: 'やくそう', kind: 'heal', val: 30, price: 8, desc: 'HPを30かいふく' },
+    { id: 'i2', name: 'まほうの水', kind: 'mp', val: 15, price: 20, desc: 'MPを15かいふく' },
+    { id: 'i3', name: 'いのちの葉', kind: 'revive', val: 50, price: 60, desc: 'たおれた仲間をいきかえらせる' },
+    { id: 'i4', name: 'どうのつるぎ', kind: 'weapon', val: 6, price: 60, desc: 'こうげき+6' },
+    { id: 'i5', name: 'はがねのつるぎ', kind: 'weapon', val: 14, price: 200, desc: 'こうげき+14' },
+    { id: 'i6', name: 'かわのよろい', kind: 'armor', val: 5, price: 50, desc: 'ぼうぎょ+5' },
+    { id: 'i7', name: 'くさりかたびら', kind: 'armor', val: 11, price: 180, desc: 'ぼうぎょ+11' },
+    { id: 'i8', name: 'ふるいカギ', kind: 'key', val: 0, price: 0, desc: 'どこかのとびらのカギ' },
+  ],
+  skills: [
+    { id: 's1', name: 'ファイア', mp: 3, kind: 'atk', power: 16, desc: 'てき1体に ほのおのこうげき' },
+    { id: 's2', name: 'ヒール', mp: 3, kind: 'heal', power: 30, desc: '仲間1人のHPをかいふく' },
+    { id: 's3', name: 'つよぎり', mp: 2, kind: 'atk', power: 12, desc: 'ちからをこめて きりつける', phys: 1 },
+    { id: 's4', name: 'サンダー', mp: 7, kind: 'all', power: 18, desc: 'てき全体に いなずま' },
+    { id: 's5', name: 'ほのおのいき', mp: 5, kind: 'all', power: 14, desc: '全体に ほのおをはく' },
+  ],
+});
+const BGMS = [['title', 'タイトル'], ['town', '町'], ['field', 'フィールド'], ['dungeon', 'ダンジョン'], ['castle', 'お城'], ['battle', 'たたかい'], ['boss', 'ボス戦'], ['sad', 'しんみり'], ['none', 'なし']];
+const BBGS = [['field', '草原'], ['forest', '森'], ['cave', '洞くつ'], ['castle', 'お城'], ['night', '夜'], ['sea', '海'], ['lava', '火山']];

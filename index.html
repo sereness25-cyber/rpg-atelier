@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b1c2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RPGアトリエ">
+<title>RPGアトリエ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="home" class="scr">
+  <header class="hbar"><div class="logo"><span>⚔️</span>RPGアトリエ</div></header>
+  <main class="hmain">
+    <button id="newBtn" class="btn pri big">＋ あたらしく作る</button>
+    <div id="plist"></div>
+    <p class="foot">作ったゲームは この端末の中に 保存されます。<br>「…」→「遊べるファイルで書き出す」で 家族に 送れます。</p>
+  </main>
+</div>
+
+<div id="edit" class="scr hide">
+  <header class="ebar"><button id="eBack" class="ib" aria-label="もどる">‹</button><input id="eName" class="ename" aria-label="ゲームの名前"><button id="eTest" class="btn pri sm">▶ テスト</button></header>
+  <main class="emain">
+    <section id="tabMap" class="tab">
+      <div class="mapbar"><select id="mapSel" class="inp"></select><button id="mapAdd" class="ib" aria-label="マップを追加">＋</button><button id="mapSet" class="ib" aria-label="マップの設定">⚙︎</button><span class="sp"></span><button id="undo" class="ib" aria-label="もどす">↶</button><button id="redo" class="ib" aria-label="やりなおす">↷</button></div>
+      <div id="mapWrap"><canvas id="mapCv"></canvas><div id="zoomBtns"><button id="zin" aria-label="大きく">＋</button><button id="zout" aria-label="小さく">−</button></div><div id="hint"></div></div>
+      <div id="tools">
+        <div id="layers" class="seg"><button data-l="0">下</button><button data-l="1">上</button></div>
+        <button data-t="pen"><span>✏️</span>ペン</button>
+        <button data-t="rect"><span>⬛</span>四角</button>
+        <button data-t="fill"><span>🪣</span>ぬる</button>
+        <button data-t="erase"><span>🧽</span>けす</button>
+        <button data-t="pick"><span>💧</span>スポイト</button>
+        <button data-t="event"><span>⭐</span>イベント</button>
+        <button data-t="hand"><span>✋</span>手</button>
+      </div>
+      <div id="palette"></div>
+    </section>
+    <section id="tabData" class="tab hide">
+      <div id="dseg" class="seg wide"><button data-d="actors">仲間</button><button data-d="enemies">敵</button><button data-d="items">アイテム</button><button data-d="skills">わざ</button></div>
+      <div id="dlist" class="scroll"></div>
+    </section>
+    <section id="tabSet" class="tab hide"><div id="setBody" class="scroll"></div></section>
+  </main>
+  <nav class="etabs"><button data-tab="Map"><span>🗺</span>マップ</button><button data-tab="Data"><span>📖</span>データ</button><button data-tab="Set"><span>⚙︎</span>設定</button></nav>
+</div>
+
+<div id="sheets"></div>
+<div id="toast"></div>
+<script src="data.js"></script>
+<script src="audio.js"></script>
+<script src="engine.js"></script>
+<script src="editor.js"></script>
+<script src="sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
