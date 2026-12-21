@@ -110,7 +110,7 @@ namespace RPGAtelier.Tools
             if (pending.Count == 0) return;
             var p = pending.ToList(); pending.Clear(); foreach (var a in p) a(); dirty = true; Repaint(); if (editWin != null) editWin.Repaint();
         }
-        void Set(JV o, string k, JV v) => pending.Add(() => { o[k] = v; dirty = true; });
+        void Set(JV o, string k, JV v) => Do(() => { o[k] = v; dirty = true; });
 
         static string Uid() { const string c = "abcdefghijklmnopqrstuvwxyz0123456789"; var r = new System.Random(); return new string(Enumerable.Range(0, 7).Select(_ => c[r.Next(c.Length)]).ToArray()); }
         static JV NewMap(string name, int w, int h, int fill)

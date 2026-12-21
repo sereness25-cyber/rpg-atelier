@@ -112,18 +112,20 @@ namespace RPGAtelier.Tools
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.PrefixLabel(label);
             SpritePreview(o[k].S, 40);
-            if (GUILayout.Button(SprName(o[k].S) + " ▾", GUILayout.Height(22)))
-            {
-                var m = new GenericMenu();
-                m.AddItem(new GUIContent("なし (見えない)"), o[k].S == "none", () => Set(o, k, "none"));
-                foreach (var x in L("pcChars").Items) { var v = "pc:" + x[0].S; m.AddItem(new GUIContent("イラストのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
-                foreach (var x in L("chars").Items) { var v = x[0].S; m.AddItem(new GUIContent("ドットのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
-                foreach (var x in L("objs").Items) { var v = x[0].S; m.AddItem(new GUIContent("もの/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
-                foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; m.AddItem(new GUIContent("自分の絵/" + key), o[k].S == v, () => Set(o, k, v)); }
-                m.AddItem(new GUIContent("自分の絵/＋ 写真から作る…"), false, () => Do(() => { var key = AddImage("s"); if (key != null) o[k] = "img:" + key; }));
-                m.ShowAsContext();
-            }
+            if (GUILayout.Button(SprName(o[k].S) + " ▾", GUILayout.Height(22))) OpenSpritePicker(o, k);
             EditorGUILayout.EndHorizontal();
+        }
+        void OpenSpritePicker(JV o, string k)
+        {
+            var g = G; var items = new List<PickWindow.Item>();
+            var pcUV = new Rect(96f / 288, 1 - 128f / 512, 96f / 288, 128f / 512); var dotUV = new Rect(0, 1 - 16f / 64, 0.5f, 16f / 64);
+            items.Add(new PickWindow.Item { label = "なし (見えない)", value = "none", group = "" });
+            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; items.Add(new PickWindow.Item { label = key, value = v, group = "自分の絵", tex = () => g.Sprite(v), uv = dotUV }); }
+            foreach (var x in L("pcChars").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストの キャラ", tex = () => g.PC(nm), uv = pcUV }); }
+            foreach (var x in L("chars").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "ドットの キャラ", tex = () => g.Sprite(v), uv = dotUV }); }
+            foreach (var x in L("objs").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "もの", tex = () => g.Sprite(v), uv = dotUV }); }
+            PickWindow.Open("見た目を えらぶ", items, o[k].S, v => Set(o, k, v),
+                new List<(string, Action)> { ("＋ 写真から作る…", () => Do(() => { var key = AddImage("s"); if (key != null) o[k] = "img:" + key; })) }, 72);
         }
         /// <summary>顔 (auto: "" = 自動 を出す)</summary>
         void FaceField(string label, JV o, string k, bool auto, int ex = 0)
@@ -132,16 +134,47 @@ namespace RPGAtelier.Tools
             EditorGUILayout.PrefixLabel(label);
             FacePreview(o[k].S, ex, 48);
             string cur = o[k].S, nm = cur == "" ? (auto ? "(自動)" : "(なし)") : cur == "-" ? "(なし)" : cur.StartsWith("pc:") ? SprName(cur) : "自分の絵 " + cur;
-            if (GUILayout.Button(nm + " ▾", GUILayout.Height(22)))
+            if (GUILayout.Button(nm + " ▾", GUILayout.Height(22))) OpenFacePicker(o, k, auto);
+            EditorGUILayout.EndHorizontal();
+        }
+        void OpenFacePicker(JV o, string k, bool auto)
+        {
+            string cur = o[k].S; var g = G;
+            var items = new List<PickWindow.Item>();
+            if (auto) { items.Add(new PickWindow.Item { label = "(自動)", value = "", group = "" }); items.Add(new PickWindow.Item { label = "(なし)", value = "-", group = "" }); }
+            else items.Add(new PickWindow.Item { label = "(なし)", value = "", group = "" });
+            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var kk = key; items.Add(new PickWindow.Item { label = key, value = key, group = "自分の絵", tex = () => g.Face(kk, 0) }); }
+            foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストの キャラ", tex = () => g.Face(v, 0) }); }
+            PickWindow.Open("顔を えらぶ", items, cur, v => Set(o, k, v),
+                new List<(string, Action)> { ("＋ 画像ファイルから 追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
+        }
+        /// <summary>表情を 顔の絵で えらぶ</summary>
+        void ExField(string label, JV c, string k)
+        {
+            string face = c["face"].S; var names = L("ex").Items.Select(x => x.S).ToList();
+            if (!face.StartsWith("pc:")) { PopupJV(label, c, k, names.Select((x, i) => ((JV)i, x)).ToList()); return; }
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PrefixLabel(label);
+            EditorGUILayout.BeginVertical();
+            const float sz = 44; int cols = 4;
+            for (int row = 0; row * cols < names.Count; row++)
             {
-                var m = new GenericMenu();
-                if (auto) { m.AddItem(new GUIContent("(自動) 名前から さがす"), cur == "", () => Set(o, k, "")); m.AddItem(new GUIContent("(なし)"), cur == "-", () => Set(o, k, "-")); }
-                else m.AddItem(new GUIContent("(なし)"), cur == "", () => Set(o, k, ""));
-                foreach (var g in new[] { "pcChars", "pcFace" }) foreach (var x in L(g).Items) { var v = "pc:" + x[0].S; m.AddItem(new GUIContent("イラスト/" + x[1].S), cur == v, () => Set(o, k, v)); }
-                foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var v = key; m.AddItem(new GUIContent("自分の絵/" + key), cur == v, () => Set(o, k, v)); }
-                m.AddSeparator(""); m.AddItem(new GUIContent("画像ファイルから 追加…"), false, () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; }));
-                m.ShowAsContext();
+                EditorGUILayout.BeginHorizontal();
+                for (int i = row * cols; i < Math.Min(names.Count, row * cols + cols); i++)
+                {
+                    var r = GUILayoutUtility.GetRect(sz + 6, sz + 16, GUILayout.Width(sz + 6), GUILayout.Height(sz + 16));
+                    bool on = c[k].I == i;
+                    if (Event.current.type == EventType.Repaint)
+                    {
+                        EditorGUI.DrawRect(r, on ? new Color(0.24f, 0.4f, 0.7f) : new Color(0.17f, 0.17f, 0.2f));
+                        var t = G.Face(face, i); if (t != null) GUI.DrawTexture(new Rect(r.x + 3, r.y + 2, sz, sz), t, ScaleMode.ScaleToFit);
+                        GUI.Label(new Rect(r.x, r.y + sz + 1, r.width, 14), names[i], new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter });
+                    }
+                    if (Event.current.type == EventType.MouseDown && r.Contains(Event.current.mousePosition)) { int ii = i; Set(c, k, ii); Event.current.Use(); }
+                }
+                EditorGUILayout.EndHorizontal();
             }
+            EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
         }
         void ImageField(string label, JV o, string k, string prefix)
@@ -316,7 +349,7 @@ namespace RPGAtelier.Tools
                     case "itemsM": MultiF(l, c, k, "items"); break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;
                     case "msgEx":
-                        if (c["face"].S.StartsWith("pc:") || c["face"].S == "") PopupJV(l, c, k, L("ex").Items.Select((x, i) => ((JV)i, x.S)).ToList());
+                        if (c["face"].S.StartsWith("pc:") || c["face"].S == "") ExField(l, c, k);
                         break;
                     case "pic": ImageField(l, c, k, "p"); break;
                     case "sel":
