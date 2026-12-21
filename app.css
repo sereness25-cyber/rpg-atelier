@@ -214,3 +214,4 @@ body.solo #playX { display: none; }
 
 #toast { position: fixed; left: 50%; bottom: calc(var(--sb) + 90px); transform: translate(-50%, 20px); background: #000d; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; z-index: 99; max-width: 90vw; text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
+.pcg .scell canvas { width: 56px; height: 56px; }

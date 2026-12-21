@@ -128,7 +128,9 @@ const Exporter = {
     toast('じゅんびちゅう…');
     try {
       const [d, a, e, css] = await Promise.all(['data.js', 'audio.js', 'engine.js', 'app.css'].map(f => fetch(f).then(r => r.text())));
-      const data = JSON.stringify(p).replace(/<\//g, '<\\/');
+      const q = clone(p); q.pcData = {}; const toURL = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+      for (const k of pcUsed(p)) for (const n of [k, k + '_face']) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
+      const data = JSON.stringify(q).replace(/<\//g, '<\\/');
       const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>${esc(p.title.name || p.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${css}</style></head><body class="solo">
 ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>

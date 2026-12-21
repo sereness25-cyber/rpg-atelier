@@ -3,7 +3,7 @@
 const ENG = (() => {
   const VW = 15, VH = 11, W = VW * TS, H = VH * TS, DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
   const QUIT = { quit: 1 };
-  let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
+  const K = 4; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
   let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set();
   const held = new Set(); let waiters = [], rep = null;
 
@@ -29,12 +29,15 @@ const ENG = (() => {
   const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
   const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '' }; m.exp = expFor(m.lv); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
-  const faceOf = c => {
-    const img = k => (k && P.images[k] && IMGS.get(P.images[k])) || null;
+  // → 話しかけた相手が イラストのキャラなら その顔
+  const faceOf = (c, e) => {
+    const img = k => faceImg(k, P);
     if (c.face === '-') return null; if (c.face) return img(c.face);
     if (!c.name) return null;
-    if (/\{主人公\}/.test(c.name) && st.party[0]) return img((A(st.party[0].a) || {}).face);
-    const nm = fill(c.name), a = P.actors.find(a => a.name === nm); return a ? img(a.face) : null;
+    const af = a => img(a.face || (a.spr && a.spr.startsWith('pc:') ? a.spr : ''));
+    if (/\{主人公\}/.test(c.name) && st.party[0]) return af(stat(st.party[0]));
+    const nm = fill(c.name), a = P.actors.find(a => a.name === nm); if (a) return af(a);
+    const sp = e && e.pg && e.pg.spr; return sp && sp.startsWith('pc:') ? img(sp) : null;
   };
   const leader = () => st.party[0] ? stat(st.party[0]).name : '';
   const fill = s => String(s || '').replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
@@ -81,7 +84,7 @@ const ENG = (() => {
     }
   };
   const runEv = (e, talk) => guard((async () => {
-    busy = true; const od = e.dir; if (talk && e.pg.spr && e.pg.spr.startsWith('c:') && !e.pg.fix) e.dir = [3, 2, 1, 0][pl.dir];
+    busy = true; const od = e.dir; if (talk && e.pg.spr && /^(c|pc|img):/.test(e.pg.spr) && !e.pg.fix) e.dir = [3, 2, 1, 0][pl.dir];
     const r = await run(e.pg.cmds || [], e); busy = false; if (r === 'stop') return;
     if (e.pg && !e.pg.fix && talk) e.dir = od; refresh(); autoCheck();
   })());
@@ -91,7 +94,7 @@ const ENG = (() => {
   /* ---------- イベントの動き ---------- */
   const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop') return 'stop'; } };
   const CMD = {
-    msg: c => message(fill(c.text), c.name ? fill(c.name) : '', faceOf(c)),
+    msg: (c, e) => message(fill(c.text), c.name ? fill(c.name) : '', faceOf(c, e)),
     choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose(c.opts || ['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
     gold: async c => { st.gold = Math.max(0, st.gold + (c.n || 0)); if (c.n > 0 && c.show !== false) { AU.se('item'); await message(`${c.n}ゴールドを てにいれた！`); } },
@@ -195,7 +198,7 @@ const ENG = (() => {
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
         if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const sl = await choose([{ t: 'ぶき', r: IT(m.wpn) ? IT(m.wpn).name : 'なし' }, { t: 'よろい', r: IT(m.arm) ? IT(m.arm).name : 'なし' }], { x: 4, y: 24, w: 170, title: stat(m).name + ` こうげき${stat(m).atk} ぼうぎょ${stat(m).def}` }); if (sl < 0) break; const slot = sl ? 'arm' : 'wpn', kind = sl ? 'armor' : 'weapon', L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue; if (m[slot]) st.items[m[slot]] = (st.items[m[slot]] || 0) + 1; m[slot] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
-        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.face && IMGS.get(P.images[s.face]); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 9.6, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 9.6, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
+        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 9.6, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 9.6, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
         if (k === 4) { save(); AU.se('save'); await message('セーブしました。'); }
         if (k === 5) { if (await askYN(opts.test ? 'テストプレイを おわりますか？' : 'タイトルに もどりますか？')) { rmUI(pw); rmUI(gw); busy = false; if (opts.test && opts.onQuit) return opts.onQuit(); return title(); } }
       }
@@ -401,17 +404,17 @@ const ENG = (() => {
     const c = cx; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
     const sx = shakeT > 0 ? (Math.random() - 0.5) * 6 : 0, sy = shakeT > 0 ? (Math.random() - 0.5) * 4 : 0;
     if (mode === 'map' && map) {
-      const fr = Math.floor(t * 2.5), b = bx; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
+      const fr = Math.floor(t * 2.5), b = bx; b.setTransform(K, 0, 0, K, 0, 0); b.imageSmoothingEnabled = false; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
       const rpx = (pl.x - DX[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS, rpy = (pl.y - DY[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS;
       const mw = map.w * TS, mh = map.h * TS, camX = mw <= W ? (mw - W) / 2 : Math.max(0, Math.min(mw - W, rpx + 8 - W / 2)), camY = mh <= H ? (mh - H) / 2 : Math.max(0, Math.min(mh - H, rpy + 8 - H / 2));
       const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS)), x1 = Math.min(map.w, x0 + VW + 2), y1 = Math.min(map.h, y0 + VH + 2);
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileCv(map.L0[y * map.w + x], fr); if (a) b.drawImage(a, Math.round(x * TS - camX), Math.round(y * TS - camY)); const u = map.L1[y * map.w + x]; if (u && TILES[u] && !TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
-      const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS; return { y: ey + (blocks(e) ? 0 : -100), f: () => drawSprite(b, e.pg.spr, ex - camX, ey - camY - (e.pg.spr.startsWith('c:') || e.pg.spr.startsWith('img:') ? 2 : 0), e.dir, e.moving ? Math.floor(e.mv * 2) : (e.pg.spr.startsWith('o:') ? Math.floor(t * 1.5) : 0), P) }; });
+      const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS; return { y: ey + (blocks(e) ? 0 : -100), f: () => drawSprite(b, e.pg.spr, ex - camX, ey - camY - (e.pg.spr.startsWith('o:') ? 0 : 2), e.dir, e.moving ? (e.mv < 0.5 ? 1 + (e.x + e.y) % 2 : 0) : (e.pg.spr.startsWith('o:') ? Math.floor(t * 1.5) : 0), P) }; });
       const lead = st.party[0] ? stat(st.party[0]).spr : 'c:hero';
-      ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (Math.floor(pl.mv * 2) + (pl.x + pl.y) % 2) % 2 : 0, P) });
+      ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
       ch.sort((a, b2) => a.y - b2.y).forEach(o => o.f());
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const u = map.L1[y * map.w + x]; if (u && TILES[u] && TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
-      c.drawImage(buf, 0, 0, W, H, sx * S, sy * S, cv.width, cv.height);
+      c.drawImage(buf, 0, 0, W * K, H * K, sx * S, sy * S, cv.width, cv.height);
     }
     c.setTransform(S, 0, 0, S, sx * S, sy * S);
     if (mode === 'battle' && B) drawBattle(c);
@@ -441,7 +444,7 @@ const ENG = (() => {
     W, H,
     start: async (proj, el, o = {}) => {
       P = proj; opts = o; alive = true; waiters = []; held.clear(); UI = []; B = null; fadeA = 0; flashA = 0; mode = 'title';
-      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); buf = mkc(W, H); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
+      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); buf = mkc(W * K, H * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
       SC.clear(); EC.clear(); await loadImgs(P); try { await document.fonts.load('10px "DotGothic16"', 'あア'); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
       last = performance.now(); raf = requestAnimationFrame(loop);
@@ -450,6 +453,6 @@ const ENG = (() => {
     },
     stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit,
-    _run: cmds => guard((async () => { busy = true; await run(cmds, null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _B: () => B, _UI: () => UI,
+    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _B: () => B, _UI: () => UI,
   };
 })();

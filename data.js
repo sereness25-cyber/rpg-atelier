@@ -138,9 +138,31 @@ const spriteSheet = (id, P) => {
   SC.set(id, c); return c;
 };
 const IMGS = new Map();   // dataURL → Image
-const loadImgs = P => Promise.all(Object.values((P && P.images) || {}).map(u => IMGS.has(u) ? 0 : new Promise(ok => { const im = new Image(); im.onload = () => { IMGS.set(u, im); ok(); }; im.onerror = ok; im.src = u; })));
-const drawSprite = (ctx, id, x, y, dir = 0, f = 0, P) => { if (!id || id === 'none') return; const s = spriteSheet(id, P); if (s) ctx.drawImage(s, (f % 2) * 16, (dir % 4) * 16, 16, 16, Math.round(x), Math.round(y), 16, 16); };
-const spriteName = id => id === 'none' ? 'なし(見えない)' : id.startsWith('c:') ? (CHARS[id.slice(2)] || ['?'])[0] : id.startsWith('o:') ? (OBJS[id.slice(2)] || ['?'])[0] : id.startsWith('img:') ? '自分の絵' : '?';
+const loadImgs = P => Promise.all([...pcUsed(P).flatMap(k => [pcLoad(k, P), pcLoad(k + '_face', P)]), ...Object.values((P && P.images) || {}).map(u => IMGS.has(u) ? 0 : new Promise(ok => { const im = new Image(); im.onload = () => { IMGS.set(u, im); ok(); }; im.onerror = ok; im.src = u; }))]);
+// イラストのキャラ 'pc:<key>' → chars/<key>.png (96x128 のコマ 3列×4方向 / 列: 一歩・立ち・一歩)
+const PCHARS = [["squire", "見習い騎士"], ["traveler", "旅の少女"], ["cookgirl", "コックの女の子"], ["miner", "鉱夫"], ["bookgirl", "本好きの少女"], ["lady", "お嬢さま"], ["waitress", "看板娘"], ["postman", "郵便屋さん"], ["tailor", "仕立て屋"], ["grandpa", "おじいさん"], ["grandma", "おばあさん"], ["florist", "花かんむりの少女"], ["sunny", "ひまわりの女の子"], ["villageboy", "村の少年"], ["farmgirl", "村娘"], ["cook", "コックさん"], ["farmboy", "農家の少年"], ["forestboy", "森の少年"], ["monk", "修行僧"], ["catmaid", "ネコ耳メイド"], ["dancer", "おどり子"], ["pirate", "女海賊"], ["ninja", "くノ一"], ["alchemist", "錬金術師"], ["samurai", "わかざむらい"], ["elf", "エルフ"], ["smith", "かじ屋"], ["queen", "女王さま"], ["baker", "パン屋の娘"], ["sailor", "水兵"], ["witch", "魔女っ子"], ["rogue", "黒の剣士"], ["hero", "勇者"]];
+const PCN = Object.fromEntries(PCHARS);
+const PCI = new Map();
+const pcSrc = (k, P) => (P && P.pcData && P.pcData[k]) || (window.PC_BASE || '') + 'chars/' + k + '.png';
+const pcImg = (k, P) => { let im = PCI.get(k); if (!im) { im = new Image(); im.src = pcSrc(k, P); PCI.set(k, im); } return im.complete && im.naturalWidth ? im : null; };
+const pcLoad = (k, P) => new Promise(ok => { pcImg(k, P); const im = PCI.get(k); if (im.complete && im.naturalWidth) return ok(); im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); });
+const pcUsed = P => [...new Set((JSON.stringify(P || {}).match(/pc:[a-z0-9_]+/g) || []).map(s => s.slice(3)))].filter(k => PCN[k]);
+// 顔: 'pc:<key>' はプリセット, それ以外は P.images
+const faceSrc = (k, P) => !k || k === '-' ? '' : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcSrc(k.slice(3) + '_face', P) : '') : (P.images && P.images[k]) || '';
+const faceImg = (k, P) => !k || k === '-' ? null : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcImg(k.slice(3) + '_face', P) : null) : (P.images && P.images[k] && IMGS.get(P.images[k])) || null;
+const PCW = 22, PCH = PCW * 128 / 96;
+// f: 0=立ち 1,2=一歩 (古い 2コマの絵は 1/2 → 1)
+const drawSprite = (ctx, id, x, y, dir = 0, f = 0, P) => {
+  if (!id || id === 'none') return;
+  if (id.startsWith('pc:')) { const im = pcImg(id.slice(3), P); if (!im) return; const col = [1, 0, 2][f % 3]; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, col * 96, (dir % 4) * 128, 96, 128, x + 8 - PCW / 2, y + 18 - PCH, PCW, PCH); ctx.restore(); return; }
+  const s = spriteSheet(id, P); if (s) ctx.drawImage(s, (id.startsWith('o:') ? f % 2 : f ? 1 : 0) * 16, (dir % 4) * 16, 16, 16, Math.round(x), Math.round(y), 16, 16);
+};
+// 小さな四角に収めて描く (えらぶ画面など)
+const drawSpriteFit = (ctx, id, w, h, dir = 0, P) => {
+  if (id && id.startsWith('pc:')) { const im = pcImg(id.slice(3), P); if (!im) return false; const k = Math.min(w / 96, h / 128) * 1.0; ctx.imageSmoothingEnabled = true; ctx.drawImage(im, 96, dir * 128, 96, 128, (w - 96 * k) / 2, (h - 128 * k) / 2, 96 * k, 128 * k); return true; }
+  const s = id && id !== 'none' && spriteSheet(id, P); if (!s) return false; ctx.imageSmoothingEnabled = false; ctx.drawImage(s, 0, dir * 16, 16, 16, 0, 0, w, h); return true;
+};
+const spriteName = id => id === 'none' ? 'なし(見えない)' : id.startsWith('c:') ? (CHARS[id.slice(2)] || ['?'])[0] : id.startsWith('o:') ? (OBJS[id.slice(2)] || ['?'])[0] : id.startsWith('img:') ? '自分の絵' : id.startsWith('pc:') ? PCN[id.slice(3)] || '?' : '?';
 
 /* ---------- 敵の絵(32x32) ---------- */
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); };
@@ -186,9 +208,9 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
 const defaultDB = () => ({
   actors: [
-    { id: 'a1', name: 'アレン', spr: 'c:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
-    { id: 'a2', name: 'ミナ', spr: 'c:mage', lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
-    { id: 'a3', name: 'ガルド', spr: 'c:knight', lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
+    { id: 'a1', name: 'アレン', spr: 'pc:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
+    { id: 'a2', name: 'ミナ', spr: 'pc:witch', lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
+    { id: 'a3', name: 'ガルド', spr: 'pc:rogue', lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
   ],
   enemies: [
     { id: 'e1', name: 'あおスライム', art: 'slime', col: '#3fa8e8', hp: 10, mp: 0, atk: 7, def: 3, spd: 4, exp: 3, gold: 4, drop: 'i1', rate: 20, skills: [] },

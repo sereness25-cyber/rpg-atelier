@@ -24,21 +24,21 @@ const sampleProject = () => {
   [[1, 1], [22, 1], [1, 16], [22, 16]].forEach(([x, y]) => at(V, 'L1', x, y, 39));
   box(V, 'L1', 7, 11, 3, 1, 34);
   ev(V, 6, 5, '宿屋の入口', [pg({ spr: 'o:door', trig: 'touch', cmds: [go('mi', 6, 7, 3)] })]);
-  ev(V, 8, 10, 'お店', [pg({ spr: 'c:merchant', cmds: [say('ぼうけんの じゅんびは できてるかい？', 'しょうにん'), { c: 'shop', items: ['i1', 'i2', 'i3', 'i4', 'i6'] }] })]);
+  ev(V, 8, 10, 'お店', [pg({ spr: 'pc:cook', cmds: [say('ぼうけんの じゅんびは できてるかい？', 'しょうにん'), { c: 'shop', items: ['i1', 'i2', 'i3', 'i4', 'i6'] }] })]);
   ev(V, 17, 6, '村長', [
-    pg({ spr: 'c:oldman', cmds: [say('おお、{主人公}。よく きてくれた。', '村長'), say('北の 洞くつに ほのおドラゴンが すみついて、村の みんなが こまっておる。', '村長'), say('どうか ドラゴンを たいじして くれんか？', '村長'), { c: 'choice', q: '', opts: ['まかせて！', 'ちょっと まって'], br: [[say('ありがたい！ 宿屋で やすんで、お店で じゅんびを していくのじゃ。', '村長'), { c: 'sw', n: 1, on: true }, { c: 'gold', n: 100 }], [say('そうか…。こころが きまったら また きておくれ。', '村長')]] }] }),
-    pg({ cond: { sw: 1, self: false, item: '' }, spr: 'c:oldman', cmds: [say('北の 洞くつは 村を 出て、まっすぐ 北じゃ。\n川の はしを わたって いくのじゃぞ。', '村長')] }),
-    pg({ cond: { sw: 2, self: false, item: '' }, spr: 'c:oldman', cmds: [say('なんと！ ほのおドラゴンを たおしたのか！', '村長'), { c: 'flash' }, say('{主人公}、きみは この村の えいゆうじゃ！ ほんとうに ありがとう！', '村長'), { c: 'end', text: 'こうして 村に へいわが もどった。\n\nほのおの洞くつ\nおしまい\n\nあそんでくれて ありがとう！' }] }),
+    pg({ spr: 'pc:grandpa', cmds: [say('おお、{主人公}。よく きてくれた。', '村長'), say('北の 洞くつに ほのおドラゴンが すみついて、村の みんなが こまっておる。', '村長'), say('どうか ドラゴンを たいじして くれんか？', '村長'), { c: 'choice', q: '', opts: ['まかせて！', 'ちょっと まって'], br: [[say('ありがたい！ 宿屋で やすんで、お店で じゅんびを していくのじゃ。', '村長'), { c: 'sw', n: 1, on: true }, { c: 'gold', n: 100 }], [say('そうか…。こころが きまったら また きておくれ。', '村長')]] }] }),
+    pg({ cond: { sw: 1, self: false, item: '' }, spr: 'pc:grandpa', cmds: [say('北の 洞くつは 村を 出て、まっすぐ 北じゃ。\n川の はしを わたって いくのじゃぞ。', '村長')] }),
+    pg({ cond: { sw: 2, self: false, item: '' }, spr: 'pc:grandpa', cmds: [say('なんと！ ほのおドラゴンを たおしたのか！', '村長'), { c: 'flash' }, say('{主人公}、きみは この村の えいゆうじゃ！ ほんとうに ありがとう！', '村長'), { c: 'end', text: 'こうして 村に へいわが もどった。\n\nほのおの洞くつ\nおしまい\n\nあそんでくれて ありがとう！' }] }),
   ]);
   ev(V, 19, 10, 'ミナ', [
-    pg({ spr: 'c:mage', cmds: [say('北の洞くつから ときどき ほのおが 見えるの…。こわいわ。', 'ミナ')] }),
-    pg({ cond: { sw: 1, self: false, item: '' }, spr: 'c:mage', cmds: [say('ドラゴン たいじに いくの？\nわたしの まほうも きっと やくに たつわ！', 'ミナ'), { c: 'join', a: 'a2', lv: 0 }, { c: 'self', on: true }] }),
+    pg({ spr: 'pc:witch', cmds: [say('北の洞くつから ときどき ほのおが 見えるの…。こわいわ。', 'ミナ')] }),
+    pg({ cond: { sw: 1, self: false, item: '' }, spr: 'pc:witch', cmds: [say('ドラゴン たいじに いくの？\nわたしの まほうも きっと やくに たつわ！', 'ミナ'), { c: 'join', a: 'a2', lv: 0 }, { c: 'self', on: true }] }),
     pg({ cond: self, spr: 'none', cmds: [] }),
   ]);
-  ev(V, 14, 11, '男の子', [pg({ spr: 'c:boy', walk: true, cmds: [say('Bボタンで メニューが ひらけるよ！\nどうぐや そうびは そこから つかうんだ。', '男の子')] })]);
-  ev(V, 4, 10, 'おばあさん', [pg({ spr: 'c:oldwoman', walk: true, cmds: [say('やくそうは HPを かいふく してくれるよ。\nいくつか もって おいき。', 'おばあさん')] })]);
-  ev(V, 18, 13, '女の子', [pg({ spr: 'c:girl', walk: true, cmds: [say('お花、きれいでしょ？', '女の子')] })]);
-  ev(V, 10, 15, 'へいし', [pg({ spr: 'c:soldier', dir: 2, fix: true, cmds: [say('村の そとには まものが でるぞ。\nあぶなく なったら 宿屋で やすむんだ。', 'へいし')] })]);
+  ev(V, 14, 11, '男の子', [pg({ spr: 'pc:villageboy', walk: true, cmds: [say('Bボタンで メニューが ひらけるよ！\nどうぐや そうびは そこから つかうんだ。', '男の子')] })]);
+  ev(V, 4, 10, 'おばあさん', [pg({ spr: 'pc:grandma', walk: true, cmds: [say('やくそうは HPを かいふく してくれるよ。\nいくつか もって おいき。', 'おばあさん')] })]);
+  ev(V, 18, 13, '女の子', [pg({ spr: 'pc:florist', walk: true, cmds: [say('お花、きれいでしょ？', '女の子')] })]);
+  ev(V, 10, 15, 'へいし', [pg({ spr: 'pc:squire', dir: 2, fix: true, cmds: [say('村の そとには まものが でるぞ。\nあぶなく なったら 宿屋で やすむんだ。', 'へいし')] })]);
   ev(V, 14, 16, '看板', [pg({ spr: 'o:sign', cmds: [say('↓ みなみ: そと (草原)\n↑ きた: 村長の いえ')] })]);
   ev(V, 21, 2, '宝箱', [pg({ spr: 'o:chest', cmds: [{ c: 'se', s: 'chest' }, { c: 'item', id: 'i1', n: 3 }, { c: 'self', on: true }] }), pg({ cond: self, spr: 'o:chest_open', cmds: [say('からっぽだ。')] })]);
   ev(V, 11, 17, '村の出口', [touch({ cmds: [go('mf', 15, 21, 3)] })]);
@@ -48,8 +48,8 @@ const sampleProject = () => {
   const I = mk('mi', '宿屋', 12, 9, 10, 'town', 'field');
   box(I, 'L0', 0, 0, 12, 2, 12); border(I, 12, [[6, 8]]); box(I, 'L0', 6, 3, 1, 5, 19); at(I, 'L1', 3, 1, 40); at(I, 'L1', 8, 1, 40);
   box(I, 'L1', 4, 4, 2, 1, 34); box(I, 'L1', 7, 4, 2, 1, 34); at(I, 'L1', 9, 2, 36); at(I, 'L1', 10, 2, 36); at(I, 'L1', 9, 5, 36); at(I, 'L1', 10, 5, 36); at(I, 'L1', 1, 2, 35); at(I, 'L1', 2, 2, 35); at(I, 'L1', 1, 7, 33); at(I, 'L1', 10, 7, 32);
-  ev(I, 6, 3, '宿屋', [pg({ spr: 'c:innkeeper', cmds: [{ c: 'inn', price: 8 }, { c: 'save' }] })]);
-  ev(I, 2, 5, 'たびびと', [pg({ spr: 'c:thief', walk: true, cmds: [say('洞くつの まものは 草原より つよいぜ。\nレベルを あげて いきな。', 'たびびと')] })]);
+  ev(I, 6, 3, '宿屋', [pg({ spr: 'pc:waitress', cmds: [{ c: 'inn', price: 8 }, { c: 'save' }] })]);
+  ev(I, 2, 5, 'たびびと', [pg({ spr: 'pc:traveler', walk: true, cmds: [say('洞くつの まものは 草原より つよいぜ。\nレベルを あげて いきな。', 'たびびと')] })]);
   ev(I, 6, 8, '出口', [touch({ cmds: [go('mv', 6, 6, 0)] })]);
 
   /* ---- 草原 ---- */
@@ -65,10 +65,10 @@ const sampleProject = () => {
   ev(F, 16, 20, '看板', [pg({ spr: 'o:sign', cmds: [say('↑ きた: ほのおの洞くつ\n↓ みなみ: はじまりの村')] })]);
   ev(F, 28, 5, '宝箱', [pg({ spr: 'o:chest', cmds: [{ c: 'se', s: 'chest' }, { c: 'item', id: 'i3', n: 1 }, { c: 'self', on: true }] }), pg({ cond: self, spr: 'o:chest_open', cmds: [say('からっぽだ。')] })]);
   ev(F, 16, 5, 'ガルド', [
-    pg({ spr: 'c:knight', dir: 1, cmds: [say('おれは きしの ガルド。\nドラゴンを たおしに きたが、ひとりでは きびしい…。', 'ガルド'), { c: 'choice', q: 'いっしょに いくか？', opts: ['いこう！', 'またこんど'], br: [[say('よし、たのんだぞ！', 'ガルド'), { c: 'join', a: 'a3', lv: 2 }, { c: 'self', on: true }], [say('そうか。きが かわったら こえを かけてくれ。', 'ガルド')]] }] }),
+    pg({ spr: 'pc:rogue', dir: 1, cmds: [say('おれは きしの ガルド。\nドラゴンを たおしに きたが、ひとりでは きびしい…。', 'ガルド'), { c: 'choice', q: 'いっしょに いくか？', opts: ['いこう！', 'またこんど'], br: [[say('よし、たのんだぞ！', 'ガルド'), { c: 'join', a: 'a3', lv: 2 }, { c: 'self', on: true }], [say('そうか。きが かわったら こえを かけてくれ。', 'ガルド')]] }] }),
     pg({ cond: self, spr: 'none', cmds: [] }),
   ]);
-  ev(F, 24, 13, 'つり人', [pg({ spr: 'c:man', dir: 0, cmds: [say('この川は さかなが よく つれるんだ。\n…まものも よく でるけどね。', 'つり人')] })]);
+  ev(F, 24, 13, 'つり人', [pg({ spr: 'pc:farmboy', dir: 0, cmds: [say('この川は さかなが よく つれるんだ。\n…まものも よく でるけどね。', 'つり人')] })]);
 
   /* ---- 洞くつ ---- */
   const C = mk('mc', 'ほのおの洞くつ', 22, 18, 18, 'dungeon', 'cave'); C.enc = { rate: 2, list: ['e2', 'e4', 'e3', 'e5'] };
