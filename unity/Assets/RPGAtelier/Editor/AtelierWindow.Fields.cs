@@ -100,11 +100,39 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
             var t = G.Face(face, ex); if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
         }
+        /// <summary>敵の 見た目を 絵で えらぶ (モンスターの イラスト / ドット絵)</summary>
+        void OpenArtPicker(JV e)
+        {
+            var g = G; var items = new List<PickWindow.Item>();
+            foreach (var x in L("mons").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "モンスター (イラスト)", tex = () => g.PC(nm + "_b") }); }
+            for (int i = 0; i < EnemyArt.Keys.Length; i++) { var k = EnemyArt.Keys[i]; var tmp = JV.Obj(); tmp["art"] = k; tmp["col"] = e["col"].Or("#4ab0e0"); items.Add(new PickWindow.Item { label = EnemyArt.Names[i], value = k, group = "ドット絵 (いろ を かえられる)", tex = () => g.Enemy(tmp) }); }
+            PickWindow.Open("敵の 見た目", items, e["art"].S, v => Set(e, "art", v), null, 88);
+        }
+        static string ArtName(string art)
+        {
+            if (art.StartsWith("pc:")) { foreach (var x in L("mons").Items) if ("pc:" + x[0].S == art) return x[1].S; return art; }
+            int i = Array.IndexOf(EnemyArt.Keys, art); return i >= 0 ? EnemyArt.Names[i] : art;
+        }
+        /// <summary>まだ いない モンスターを 敵の リストに 足す (わざは ある ものだけ)</summary>
+        int AddMonEnemies()
+        {
+            int n = 0; var list = P["enemies"];
+            foreach (var m in L("monEnemies").Items)
+            {
+                var art = "pc:" + m[0].S; if (list.Items.Any(e => e["art"].S == art)) continue;
+                var o = JV.Obj(); o["id"] = "e" + Uid(); o["name"] = m[1].S; o["art"] = art; o["col"] = "#4ab0e0";
+                string[] ks = { "hp", "mp", "atk", "def", "spd", "exp", "gold" }; for (int i = 0; i < ks.Length; i++) o[ks[i]] = m[2 + i].I;
+                o["drop"] = ""; o["rate"] = 0; var sk = JV.Arr(); foreach (var s in m[9].Items) if (P["skills"].Items.Any(x => x["id"].S == s.S)) sk.Add(s.S); o["skills"] = sk;
+                o["lv"] = 1; o["gr"] = "normal"; if (m[10].I == 1) o["big"] = true;
+                list.Add(o); n++;
+            }
+            return n;
+        }
         static string SprName(string spr)
         {
             if (string.IsNullOrEmpty(spr) || spr == "none") return "なし (見えない)";
             foreach (var g in new[] { "chars", "objs" }) foreach (var x in L(g).Items) if (x[0].S == spr) return x[1].S;
-            if (spr.StartsWith("pc:")) foreach (var g in new[] { "pcChars", "pcFace" }) foreach (var x in L(g).Items) if ("pc:" + x[0].S == spr) return x[1].S;
+            if (spr.StartsWith("pc:")) foreach (var g in new[] { "pcChars", "pcFace", "mons" }) foreach (var x in L(g).Items) if ("pc:" + x[0].S == spr) return x[1].S;
             return spr;
         }
         void SpriteField(string label, JV o, string k)
@@ -122,6 +150,7 @@ namespace RPGAtelier.Tools
             items.Add(new PickWindow.Item { label = "なし (見えない)", value = "none", group = "" });
             foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; items.Add(new PickWindow.Item { label = key, value = v, group = "自分の絵", tex = () => g.Sprite(v), uv = dotUV }); }
             foreach (var x in L("pcChars").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストの キャラ", tex = () => g.PC(nm), uv = pcUV }); }
+            foreach (var x in L("monw").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "モンスター", tex = () => g.PC(nm), uv = pcUV }); }
             foreach (var x in L("chars").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "ドットの キャラ", tex = () => g.Sprite(v), uv = dotUV }); }
             foreach (var x in L("objs").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "もの", tex = () => g.Sprite(v), uv = dotUV }); }
             PickWindow.Open("見た目を えらぶ", items, o[k].S, v => Set(o, k, v),

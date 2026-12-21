@@ -106,7 +106,7 @@ const Form = (o, spec, P, onCh) => {
         case 'hdr': row.classList.add('wide', 'hdr'); break;
         case 'face': { row.classList.add('wide'); inp = h(`<button class="btn faceb"><span class="fbox"></span><span class="ftx"><b>${v ? '顔を かえる' : '顔を えらぶ'}</b><small>タップして 画像を えらぶ</small></span></button>`); drawFace($('.fbox', inp), o, P); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v); if (r != null) set(r, 1); }; break; }
         case 'spr': { inp = h(`<button class="btn sprb"><canvas width="32" height="32"></canvas><span>${esc(spriteName(v || 'none'))}</span></button>`); drawSpr($('canvas', inp), v); inp.onclick = async e => { e.preventDefault(); const r = await pickSprite(P, v, f.chars); if (r != null) set(r, 1); }; break; }
-        case 'art': { row.classList.add('wide'); inp = h(`<button class="btn sprb big"><canvas width="64" height="64"></canvas><span>えらぶ</span></button>`); const c = $('canvas', inp).getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(enemyCv(o, P), 0, 0, 64, 64); inp.onclick = async e => { e.preventDefault(); const r = await pickArt(P, o); if (r) { Object.assign(o, r); EC.clear(); onCh && onCh('art'); draw(); } }; break; }
+        case 'art': { row.classList.add('wide'); inp = h(`<button class="btn sprb big"><canvas width="64" height="64"></canvas><span>えらぶ</span></button>`); const c = $('canvas', inp).getContext('2d'); const dA = () => { c.clearRect(0, 0, 64, 64); const im = enemyCv(o, P); c.imageSmoothingEnabled = im.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, 64, 64); }; dA(); if (o.art && o.art.startsWith('pc:')) pcLoad(o.art.slice(3) + '_b', P).then(dA); inp.onclick = async e => { e.preventDefault(); const r = await pickArt(P, o); if (r) { Object.assign(o, r); EC.clear(); onCh && onCh('art'); draw(); dA(); if (o.art && o.art.startsWith('pc:')) pcLoad(o.art.slice(3) + '_b', P).then(dA); } }; break; }
       }
       if (inp) row.append(inp);
       if (f.note) row.append(h(`<small class="note">${esc(f.note)}</small>`));
@@ -145,10 +145,11 @@ const pickFace = (P, cur, forMsg) => new Promise(ok => {
 
 /* ---------- えらぶ画面 ---------- */
 const pickSprite = (P, cur, onlyChars) => new Promise(ok => {
-  let done = false; const body = h(`<div><div class="sgrp">キャラクター (イラスト)</div><div class="sgrid pcg" id="sgP"></div><div class="sgrp">キャラクター (ドット)</div><div class="sgrid" id="sgC"></div>${onlyChars ? '' : '<div class="sgrp">もの</div><div class="sgrid" id="sgO"></div>'}<div class="sgrp">自分の絵 <small>(写真やイラストから ドット絵に)</small></div><div class="sgrid" id="sgI"></div><label class="ck"><input type="checkbox" id="cutBg" checked> 背景を じどうで けす</label></div>`);
+  let done = false; const body = h(`<div><div class="sgrp">キャラクター (イラスト)</div><div class="sgrid pcg" id="sgP"></div><div class="sgrp">モンスター</div><div class="sgrid pcg" id="sgM"></div><div class="sgrp">キャラクター (ドット)</div><div class="sgrid" id="sgC"></div>${onlyChars ? '' : '<div class="sgrp">もの</div><div class="sgrid" id="sgO"></div>'}<div class="sgrp">自分の絵 <small>(写真やイラストから ドット絵に)</small></div><div class="sgrid" id="sgI"></div><label class="ck"><input type="checkbox" id="cutBg" checked> 背景を じどうで けす</label></div>`);
   const s = sheet({ title: '見た目をえらぶ', body, full: true, onClose: () => { if (!done) ok(null); } });
   const cell = (id, box) => { const b = h(`<button class="scell ${id === cur ? 'on' : ''}"><canvas width="32" height="32"></canvas><small>${esc(spriteName(id))}</small></button>`); drawSpr($('canvas', b), id, P); b.onclick = () => { done = true; ok(id); s.close(); }; $(box, body).append(b); };
   PCHARS.forEach(([k]) => cell('pc:' + k, '#sgP'));
+  MONW.forEach(([k]) => cell('pc:' + k, '#sgM'));
   Object.keys(CHARS).forEach(k => cell('c:' + k, '#sgC'));
   if (!onlyChars) { Object.keys(OBJS).forEach(k => cell('o:' + k, '#sgO')); cell('none', '#sgO'); }
   Object.keys(P.images).filter(k => k.startsWith('s')).forEach(k => cell('img:' + k, '#sgI'));
@@ -156,8 +157,9 @@ const pickSprite = (P, cur, onlyChars) => new Promise(ok => {
   add.onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { const im = await readImg(f), id = 's' + uid(); P.images[id] = pixelize(im, 16, $('#cutBg', body).checked); await loadImgs(P); SC.delete('img:' + id); done = true; ok('img:' + id); s.close(); } catch { toast('画像を よめませんでした'); } };
 });
 const pickArt = (P, e) => new Promise(ok => {
-  let done = false; const body = h(`<div><div class="sgrp">いろ <input type="color" id="artCol" value="${esc(e.col || '#4ab0e0')}"></div><div class="sgrid" id="agrid"></div><div class="sgrp">自分の絵</div><div class="sgrid" id="aimg"></div><label class="ck"><input type="checkbox" id="cutBg2" checked> 背景を じどうで けす</label></div>`);
+  let done = false; const body = h(`<div><div class="sgrp">モンスター (イラスト)</div><div class="sgrid fgrid" id="amon"></div><div class="sgrp">ドット絵 &nbsp; いろ <input type="color" id="artCol" value="${esc(e.col || '#4ab0e0')}"></div><div class="sgrid" id="agrid"></div><div class="sgrp">自分の絵</div><div class="sgrid" id="aimg"></div><label class="ck"><input type="checkbox" id="cutBg2" checked> 背景を じどうで けす</label></div>`);
   const s = sheet({ title: '敵の見た目', body, full: true, onClose: () => { if (!done) ok(null); } });
+  MONS.forEach(([k, n]) => { const b = h(`<button class="scell ${!e.img && e.art === 'pc:' + k ? 'on' : ''}"><img src="${pcSrc(k + '_b', P)}" alt="" loading="lazy"><small>${esc(n)}</small></button>`); b.onclick = () => { done = true; ok({ art: 'pc:' + k, img: '' }); s.close(); }; $('#amon', body).append(b); });
   const fillG = () => { const g = $('#agrid', body); g.innerHTML = ''; const col = $('#artCol', body).value; Object.entries(ENEMY_ART).forEach(([k, [n]]) => { const b = h(`<button class="scell ${!e.img && e.art === k ? 'on' : ''}"><canvas width="48" height="48"></canvas><small>${esc(n)}</small></button>`); const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(enemyCv({ art: k, col }, P), 0, 0, 48, 48); b.onclick = () => { done = true; ok({ art: k, col, img: '' }); s.close(); }; g.append(b); }); };
   $('#artCol', body).oninput = fillG; fillG();
   Object.keys(P.images).filter(k => k.startsWith('e')).forEach(k => { const b = h(`<button class="scell ${e.img === k ? 'on' : ''}"><img src="${P.images[k]}"><small>自分の絵</small></button>`); b.onclick = () => { done = true; ok({ img: k }); s.close(); }; $('#aimg', body).append(b); });
@@ -563,7 +565,7 @@ const Editor = {
       const r = h(`<button class="drow"><canvas width="40" height="40"></canvas><div><b>${esc(o.name)}</b><small>${esc(sub)}</small></div>${k === 'actors' && P.party.includes(o.id) ? '<span class="tag">さいしょの仲間</span>' : ''}</button>`);
       const c = $('canvas', r).getContext('2d'); c.imageSmoothingEnabled = false;
       if (k === 'actors') { const fk = faceKey(o), fu = faceSrc(fk, P); if (fu) { const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = true; c.drawImage(im, 0, 0, 40, 40); }; im.src = fu; } else drawSpr($('canvas', r), o.spr, P); }
-      else if (k === 'enemies') c.drawImage(enemyCv(o, P), 4, 4, 32, 32);
+      else if (k === 'enemies') { const dE = () => { const im = enemyCv(o, P); c.clearRect(0, 0, 40, 40); c.imageSmoothingEnabled = im.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(im, 4, 4, 32, 32); }; dE(); if (!o.img && o.art && o.art.startsWith('pc:')) pcLoad(o.art.slice(3) + '_b', P).then(dE); }
       else if (k === 'commons') { c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚙️', 20, 22); }
       else { c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k === 'items' ? { heal: '🌿', mp: '💧', revive: '🍃', weapon: '🗡️', armor: '🛡️', key: '🔑' }[o.kind] || '📦' : { atk: '🔥', all: '⚡', heal: '💚', healall: '💖' }[o.kind] || '✨', 20, 22); }
       r.onclick = () => Editor.editData(k, o);
@@ -575,6 +577,7 @@ const Editor = {
       L.push(o); Editor.save(); Editor.editData(k, o, true);
     };
     box.append(add);
+    if (k === 'enemies' && MONS.some(([m]) => !L.some(e => e.art === 'pc:' + m))) { const mb = h(`<button class="btn wide">🐉 モンスターを まとめて 追加</button>`); mb.onclick = () => { const n = addMonEnemies(P); Editor.save(); Editor.data(); toast(`${n}たいの モンスターを 追加しました`); }; box.append(mb); }
   },
   editData(k, o, isNew) {
     const P = Editor.P, w = clone(o); let done = false;

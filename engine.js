@@ -454,7 +454,7 @@ const ENG = (() => {
       if (b.dead) { a = 1 - Math.min(1, (now - b.dead) / 400); if (a <= 0) return; }
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
-      c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = false; c.drawImage(img, b.x - w / 2, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2, y, w, h); } c.restore();
+      c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2, y, w, h); } c.restore();
       if (B.sel === i) tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center');
     });
     if (B.ally != null && B.ally >= 0) { const n = st.party.length, w = (W - 8) / n; tx(c, '▲', 4 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }

@@ -38,6 +38,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.EndScrollView();
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("＋ 新しく")) Do(() => { list.Add(NewData(key)); dsel = list.Count - 1; });
+            if (key == "enemies" && L("mons").Items.Any(m => !list.Items.Any(e => e["art"].S == "pc:" + m[0].S)) && GUILayout.Button("🐉 モンスター")) Do(() => { int n = AddMonEnemies(); dsel = list.Count - 1; ShowNotification(new GUIContent(n + "たいの モンスターを 追加しました")); });
             GUI.enabled = list.Count > 0;
             if (GUILayout.Button("⧉ コピー")) Do(() => { var c = list[dsel].Clone(); c["id"] = key.Substring(0, 1) + Uid(); c["name"] = c["name"].S + "2"; list.Items.Insert(dsel + 1, c); dsel++; });
             if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{list[dsel]["name"].S}」を けしますか？\n(イベントで つかっていると うごかなくなります)", "けす", "やめる")) { list.RemoveAt(dsel); dsel = Mathf.Max(0, dsel - 1); } });
@@ -120,9 +121,14 @@ namespace RPGAtelier.Tools
             if (mode == 0 && own) Set(e, "img", "");
             if (!own)
             {
-                PopupJV("見た目", e, "art", EnemyArt.Keys.Select((k, i) => ((JV)k, EnemyArt.Names[i])).ToList());
-                var col = Gfx.Hex(e["col"].Or("#4ab0e0")); var nc = EditorGUILayout.ColorField("いろ", col);
-                if (nc != col) Set(e, "col", "#" + ColorUtility.ToHtmlStringRGB(nc).ToLower());
+                EditorGUILayout.BeginHorizontal(); EditorGUILayout.PrefixLabel("見た目");
+                if (GUILayout.Button(ArtName(e["art"].Or("slime")) + "  ▼ えらぶ")) { var ee = e; Do(() => OpenArtPicker(ee)); }
+                EditorGUILayout.EndHorizontal();
+                if (!e["art"].S.StartsWith("pc:"))
+                {
+                    var col = Gfx.Hex(e["col"].Or("#4ab0e0")); var nc = EditorGUILayout.ColorField("いろ", col);
+                    if (nc != col) Set(e, "col", "#" + ColorUtility.ToHtmlStringRGB(nc).ToLower());
+                }
             }
             else ImageField("画像", e, "img", "e");
             BoolF("大きく 表示 (ボス用)", e, "big");

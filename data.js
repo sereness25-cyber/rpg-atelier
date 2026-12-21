@@ -143,14 +143,18 @@ const loadImgs = P => Promise.all([...pcUsed(P).flatMap(pcFiles).map(n => pcLoad
 const PCHARS = [["squire", "見習い騎士"], ["traveler", "旅の少女"], ["cookgirl", "コックの女の子"], ["miner", "鉱夫"], ["bookgirl", "本好きの少女"], ["lady", "お嬢さま"], ["waitress", "看板娘"], ["postman", "郵便屋さん"], ["tailor", "仕立て屋"], ["grandpa", "おじいさん"], ["grandma", "おばあさん"], ["florist", "花かんむりの少女"], ["sunny", "ひまわりの女の子"], ["villageboy", "村の少年"], ["farmgirl", "村娘"], ["cook", "コックさん"], ["farmboy", "農家の少年"], ["forestboy", "森の少年"], ["monk", "修行僧"], ["catmaid", "ネコ耳メイド"], ["dancer", "おどり子"], ["pirate", "女海賊"], ["ninja", "くノ一"], ["alchemist", "錬金術師"], ["samurai", "わかざむらい"], ["elf", "エルフ"], ["smith", "かじ屋"], ["queen", "女王さま"], ["baker", "パン屋の娘"], ["sailor", "水兵"], ["witch", "魔女っ子"], ["rogue", "黒の剣士"], ["hero", "勇者"]];
 // 顔だけの キャラ
 const PFONLY = [["bard", "吟遊詩人"], ["carpenter", "大工"], ["darklord", "魔王"], ["doctor", "博士"], ["dragoon", "竜騎士"], ["fisher", "漁師のおじいさん"], ["fruit", "くだもの屋さん"], ["merchant", "旅の商人"], ["priest", "神官"], ["prince", "王子さま"], ["ranger", "狩人"], ["sage", "賢者"]];
-const PCN = Object.fromEntries([...PCHARS, ...PFONLY]);
+// モンスター 'pc:m_<key>' → chars/m_<key>.png (歩く絵, 3列×4方向) / chars/m_<key>_b.png (戦闘の絵)  [key, 名前, 歩く絵あり]
+const MONS = [["m_flowerslime", "花スライム", 0], ["m_mushroom", "おばけキノコ", 1], ["m_firebat", "ほのおコウモリ", 1], ["m_wolf", "やみオオカミ", 1], ["m_beetle", "こがねカブト", 1], ["m_pumpkin", "パンプキンハット", 1], ["m_mimic", "ひとくいばこ", 1], ["m_orc", "オークせんし", 1], ["m_scorpion", "すいしょうサソリ", 1], ["m_ghostbride", "なげきの はなよめ", 1], ["m_golem", "クリスタルゴーレム", 1], ["m_rosewitch", "バラの魔女", 0], ["m_phoenix", "あおい ふしちょう", 1], ["m_dragon", "レッドドラゴン", 1], ["m_demonqueen", "まかいの じょおう", 1]];
+const MONW = MONS.filter(a => a[2]).map(a => [a[0], a[1]]);
+const MONB = new Set(MONS.map(a => a[0]));
+const PCN = Object.fromEntries([...PCHARS, ...PFONLY, ...MONS.map(a => [a[0], a[1]])]);
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
 const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ'];
 const PEX = new Set(['alchemist', 'cook', 'bard', 'waitress', 'forestboy', 'carpenter', 'catmaid', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'fisher', 'florist', 'fruit', 'sunny', 'grandma', 'grandpa', 'squire', 'postman', 'monk', 'farmgirl', 'ninja', 'pirate', 'queen', 'bard', 'baker', 'hero', 'witch', 'merchant', 'priest', 'prince', 'ranger', 'sage', 'sailor', 'samurai']);
 const hasEx = k => !!k && k.startsWith('pc:') && PEX.has(k.slice(3));
 const pcFaceFile = (k, ex) => k + (ex > 0 && PEX.has(k) ? '_e' + ex : '_face');
-const pcFiles = k => [...(PCS.has(k) ? [k] : []), k + '_face', ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : [])];
+const pcFiles = k => MONB.has(k) ? [...(MONW.some(a => a[0] === k) ? [k] : []), k + '_b'] : [...(PCS.has(k) ? [k] : []), k + '_face', ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : [])];
 const PCI = new Map();
 const pcSrc = (k, P) => (P && P.pcData && P.pcData[k]) || (window.PC_BASE || '') + 'chars/' + k + '.png';
 const pcImg = (k, P) => { let im = PCI.get(k); if (!im) { im = new Image(); im.src = pcSrc(k, P); PCI.set(k, im); } return im.complete && im.naturalWidth ? im : null; };
@@ -193,6 +197,7 @@ const ENEMY_ART = {
 const EC = new Map();
 const enemyCv = (e, P) => {
   if (e.img && P && P.images && IMGS.get(P.images[e.img])) return IMGS.get(P.images[e.img]);
+  if (!e.img && e.art && e.art.startsWith('pc:')) { const im = pcImg(e.art.slice(3) + '_b', P); if (im) return im; let c = EC.get('-'); if (!c) EC.set('-', c = mkc(32, 32)); return c; }
   const k = (e.art || 'slime') + e.col; let c = EC.get(k); if (c) return c;
   c = mkc(32, 32); (ENEMY_ART[e.art] || ENEMY_ART.slime)[1](c.getContext('2d'), e.col || '#4ab0e0'); outline(c); EC.set(k, c); return c;
 };
@@ -233,6 +238,12 @@ const enemyAt = (e, lv, diff) => {
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
+// モンスターの 敵: [key, hp, mp, こうげき, ぼうぎょ, すばやさ, けいけんち, お金, わざ, 大きい]
+const MON_ENEMIES = [['m_flowerslime', 14, 0, 8, 4, 5, 4, 5, []], ['m_mushroom', 20, 0, 9, 6, 3, 6, 7, []], ['m_firebat', 18, 6, 12, 5, 13, 7, 8, ['s1']], ['m_wolf', 30, 0, 15, 7, 12, 12, 10, []], ['m_beetle', 34, 0, 14, 16, 6, 14, 18, []],
+  ['m_pumpkin', 28, 12, 13, 8, 8, 13, 15, ['s1']], ['m_mimic', 45, 0, 20, 12, 9, 25, 80, []], ['m_orc', 60, 0, 22, 12, 6, 28, 30, []], ['m_scorpion', 52, 0, 24, 18, 10, 32, 35, []], ['m_ghostbride', 70, 30, 20, 14, 12, 45, 50, ['s1']],
+  ['m_golem', 120, 0, 28, 30, 4, 60, 60, []], ['m_rosewitch', 90, 40, 24, 16, 14, 70, 90, ['s1', 's4']], ['m_phoenix', 150, 40, 30, 20, 18, 120, 100, ['s5'], 1], ['m_dragon', 260, 50, 38, 26, 12, 250, 300, ['s5'], 1], ['m_demonqueen', 400, 99, 45, 30, 16, 500, 600, ['s4', 's5'], 1]];
+// まだ いない モンスターを 敵の リストに 足す (わざは ある ものだけ)
+const addMonEnemies = P => { let n = 0; for (const [k, hp, mp, atk, def, spd, exp, gold, skills, big] of MON_ENEMIES) { if (P.enemies.some(e => e.art === 'pc:' + k)) continue; P.enemies.push({ id: 'e' + uid(), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills: skills.filter(s => P.skills.some(x => x.id === s)), lv: 1, gr: 'normal', ...(big ? { big: 1 } : {}) }); n++; } return n; };
 const defaultDB = () => ({
   actors: [
     { id: 'a1', name: 'アレン', spr: 'pc:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
@@ -246,6 +257,7 @@ const defaultDB = () => ({
     { id: 'e4', name: 'さまようおばけ', art: 'ghost', col: '#c8d0f0', hp: 18, mp: 6, atk: 10, def: 8, spd: 7, exp: 8, gold: 10, drop: 'i2', rate: 15, skills: ['s1'] },
     { id: 'e5', name: 'いわゴーレム', art: 'golem', col: '#8a8a92', hp: 40, mp: 0, atk: 15, def: 14, spd: 2, exp: 16, gold: 20, drop: '', rate: 0, skills: [] },
     { id: 'e6', name: 'ほのおドラゴン', art: 'dragon', col: '#d84a3a', hp: 160, mp: 40, atk: 20, def: 12, spd: 9, exp: 120, gold: 200, drop: '', rate: 0, skills: ['s5'], big: 1 },
+    ...MON_ENEMIES.map(([k, hp, mp, atk, def, spd, exp, gold, skills, big], i) => ({ id: 'e' + (7 + i), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills, ...(big ? { big: 1 } : {}) })),
   ],
   items: [
     { id: 'i1', name: 'やくそう', kind: 'heal', val: 30, price: 8, desc: 'HPを30かいふく' },

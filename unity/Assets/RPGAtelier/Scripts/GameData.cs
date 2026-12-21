@@ -120,8 +120,10 @@ namespace RPGAtelier
                 if (enemies.TryGetValue(Safe(e["id"].S), out var t)) return t;
                 var im = Image(e["img"].S); if (im != null) return im;
             }
-            var key = "art:" + e["art"].Or("slime") + e["col"].S;
-            if (!enemies.TryGetValue(key, out var a)) enemies[key] = a = EnemyArt.Make(e["art"].Or("slime"), e["col"].S);
+            var art = e["art"].Or("slime");
+            if (art.StartsWith("pc:")) { var mt = PC(art.Substring(3) + "_b"); if (mt != null) return mt; art = "slime"; }
+            var key = "art:" + art + e["col"].S;
+            if (!enemies.TryGetValue(key, out var a)) enemies[key] = a = EnemyArt.Make(art, e["col"].S);
             return a;
         }
 
