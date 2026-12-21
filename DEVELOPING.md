@@ -22,7 +22,8 @@ RPGアトリエには 2つの 版があります。
 4. データの項目 (仲間・敵・アイテム・わざ) を足した → `Editor/AtelierWindow.Data.cs` のフォームにも足す
 5. 新しい絵 (タイル・キャラ・もの) を足した → `unity-export.js` で 書き出されるか たしかめる
 6. ゲームの ファイルの形 (`.rpg.json`) は 両方で おなじ。Web ⇄ Unity で 読みこみ・書き出しが できること
-7. さいごに `rpg-atelier-unity.zip` を 作りなおす
+7. `unity/Assets/RPGAtelier/version.txt` の 版を 1つ 上げる (Unity の 自動更新が これを 見る)
+8. さいごに `rpg-atelier-unity.zip` を 作りなおす
 
 ## ためし方
 
