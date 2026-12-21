@@ -92,7 +92,7 @@ namespace RPGAtelier.Tools
                 GUI.DrawTextureWithTexCoords(rr, t, new Rect(96f / 288, 1 - (dir + 1) * 128f / 512, 96f / 288, 128f / 512));
                 return;
             }
-            if (G.sprites.TryGetValue(spr, out var s)) GUI.DrawTextureWithTexCoords(r, s, new Rect(0, 1 - (dir + 1) * 16f / 64, 0.5f, 16f / 64));
+            var s = G.Sprite(spr); if (s != null) GUI.DrawTextureWithTexCoords(r, s, new Rect(0, 1 - (dir + 1) * 16f / 64, 0.5f, 16f / 64));
         }
         void FacePreview(string face, int ex, float size)
         {
@@ -119,7 +119,8 @@ namespace RPGAtelier.Tools
                 foreach (var x in L("pcChars").Items) { var v = "pc:" + x[0].S; m.AddItem(new GUIContent("イラストのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
                 foreach (var x in L("chars").Items) { var v = x[0].S; m.AddItem(new GUIContent("ドットのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
                 foreach (var x in L("objs").Items) { var v = x[0].S; m.AddItem(new GUIContent("もの/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
-                foreach (var s in G.sprites.Keys.Where(s => s.StartsWith("img:"))) { var v = s; m.AddItem(new GUIContent("自分の絵/" + s.Substring(4)), o[k].S == v, () => Set(o, k, v)); }
+                foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; m.AddItem(new GUIContent("自分の絵/" + key), o[k].S == v, () => Set(o, k, v)); }
+                m.AddItem(new GUIContent("自分の絵/＋ 写真から作る…"), false, () => Do(() => { var key = AddImage("s"); if (key != null) o[k] = "img:" + key; }));
                 m.ShowAsContext();
             }
             EditorGUILayout.EndHorizontal();

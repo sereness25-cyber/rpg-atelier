@@ -107,7 +107,7 @@ const Home = {
   },
   async importFile() {
     const f = await pickFile('.json,application/json,text/plain,.html'); if (!f) return null;
-    try { let t = await f.text(); const m = t.match(/<script id="gameData" type="application\/json">([\s\S]*?)<\/script>/); if (m) t = m[1].replace(/<\\\//g, '</'); const p = fixProject(JSON.parse(t)); p.id = uid(); toast('読みこみました'); return p; }
+    try { let t = await f.text(); const m = t.match(/<script id="gameData" type="application\/json">([\s\S]*?)<\/script>/); if (m) t = m[1].replace(/<\\\//g, '</'); const p = fixProject(JSON.parse(t)); delete p._tiles; delete p._export; delete p.pcData; const old = p.id ? await DB.get(p.id) : null; let upd = false; if (old) { upd = await ask(`「${old.name}」と おなじ ゲームです。このファイルで 上書きして 更新しますか？ (この端末で 変えたところは きえます)`, '上書きして 更新', 'べつに 追加'); if (!upd) p.id = uid(); } else if (!p.id) p.id = uid(); toast(upd ? '更新しました' : '読みこみました'); return p; }
     catch (e) { toast('このファイルは 読みこめませんでした'); return null; }
   },
   more(p) {

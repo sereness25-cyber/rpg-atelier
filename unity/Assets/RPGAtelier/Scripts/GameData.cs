@@ -89,6 +89,28 @@ namespace RPGAtelier
             }
             return images.TryGetValue(k, out var im) ? im : null;
         }
+        /// <summary>ドットのキャラの絵 (32x64)。自分の絵 (img:) は その場で 作る</summary>
+        public Texture2D Sprite(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (sprites.TryGetValue(id, out var s)) return s;
+            if (!id.StartsWith("img:")) return null;
+            var im = Image(id.Substring(4)); if (im == null) return null;
+            // 2コマ × 4方向。2コマめは 1ドット ちぢめて 歩いているように
+            var src = im.GetPixels32(); int iw = im.width, ih = im.height; var o = new Color32[32 * 64];
+            for (int f = 0; f < 2; f++) for (int d = 0; d < 4; d++)
+                {
+                    int top = d * 16 + f, hh = 16 - f;
+                    for (int y = 0; y < hh; y++) for (int x = 0; x < 16; x++)
+                        {
+                            int sx = x * iw / 16, sy = y * ih / hh;               // 上から
+                            var c = src[(ih - 1 - sy) * iw + sx];
+                            o[(63 - (top + y)) * 32 + f * 16 + x] = c;
+                        }
+                }
+            s = new Texture2D(32, 64, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            s.SetPixels32(o); s.Apply(); sprites[id] = s; return s;
+        }
         public Texture2D Image(string k) => !string.IsNullOrEmpty(k) && images.TryGetValue(k, out var t) ? t : null;
         /// <summary>敵の絵: 自分の絵なら その画像、ちがえば 見た目と色から作る</summary>
         public Texture2D Enemy(JV e)
@@ -127,7 +149,7 @@ namespace RPGAtelier
                 Gfx.Img(im, col * 96, dir * 128, 96, 128, x + 8 - PCW / 2, y + 18 - PCH, PCW, PCH, 1, false);
                 return;
             }
-            if (!sprites.TryGetValue(id, out var s)) return;
+            var s = Sprite(id); if (s == null) return;
             int fr = id.StartsWith("o:") ? f % 2 : (f != 0 ? 1 : 0);
             Gfx.Img(s, fr * 16, dir * 16, 16, 16, Mathf.Round(x), Mathf.Round(y), 16, 16);
         }

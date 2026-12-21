@@ -210,14 +210,30 @@ namespace RPGAtelier.Tools
             foreach (var kv in P["images"].Pairs) { var f = Path.Combine(G.dir, "images", kv.Value.S + ".png"); if (File.Exists(f)) im[kv.Key] = "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(f)); }
             q["images"] = im; File.WriteAllText(path, q.ToJson()); EditorUtility.RevealInFinder(path);
         }
+        // Webアプリの ゲーム (.rpg.json) を 読みこむ。おなじ ゲームが あれば 上書きして 更新できる
         void ImportWeb()
         {
             var path = EditorUtility.OpenFilePanel("Webの .rpg.json を読みこむ", "", "json"); if (string.IsNullOrEmpty(path)) return;
-            if (G == null) { EditorUtility.DisplayDialog("RPGアトリエ", "さきに おためしゲーム (rpg_sample) を Games フォルダに 入れてください。タイルの絵を そこから使います。", "OK"); return; }
+            var tmpl = G != null ? G.dir : games.FirstOrDefault();
+            if (tmpl == null) { EditorUtility.DisplayDialog("RPGアトリエ", "さきに おためしゲーム (rpg_sample) を Games フォルダに 入れてください。タイルの絵を そこから使います。", "OK"); return; }
             JV q; try { q = JV.Parse(File.ReadAllText(path)); } catch (Exception e) { EditorUtility.DisplayDialog("RPGアトリエ", "読みこめませんでした: " + e.Message, "OK"); return; }
-            var dir = NewFolder(out var id); Directory.CreateDirectory(dir);
-            File.Copy(Path.Combine(G.dir, "tiles.png"), Path.Combine(dir, "tiles.png"), true);
-            if (Directory.Exists(Path.Combine(G.dir, "sprites"))) CopyDir(Path.Combine(G.dir, "sprites"), Path.Combine(dir, "sprites"), false);
+            if (!q["maps"].IsArr) { EditorUtility.DisplayDialog("RPGアトリエ", "RPGアトリエの ゲームファイルでは ないようです。", "OK"); return; }
+            string id = q["id"].S, dir = null;
+            // おなじ id の ゲームを さがす
+            var same = id == "" ? null : games.FirstOrDefault(g => { try { return JV.Parse(File.ReadAllText(Path.Combine(g, "game.json")))["id"].S == id; } catch { return false; } });
+            if (same != null)
+            {
+                int a = EditorUtility.DisplayDialogComplex("RPGアトリエ", $"「{GameData.PeekTitle(same)}」と おなじ ゲームです。\nUnity の 中身を このファイルで 上書きして 更新しますか？\n(Unity で 変えたところは きえます)", "上書きして 更新", "やめる", "べつの ゲームとして 追加");
+                if (a == 1) return;
+                if (a == 0) { dir = same; if (G != null && Path.GetFullPath(G.dir) == Path.GetFullPath(same)) dirty = false; }
+            }
+            if (dir == null) { if (same != null || id == "" || Directory.Exists(Path.Combine(GameData.GamesRoot, "rpg_" + GameData.Safe(id)))) id = Uid(); dir = Path.Combine(GameData.GamesRoot, "rpg_" + GameData.Safe(id)); }
+            Directory.CreateDirectory(dir);
+            if (Path.GetFullPath(dir) != Path.GetFullPath(tmpl))
+            {
+                File.Copy(Path.Combine(tmpl, "tiles.png"), Path.Combine(dir, "tiles.png"), true);
+                if (Directory.Exists(Path.Combine(tmpl, "sprites"))) CopyDir(Path.Combine(tmpl, "sprites"), Path.Combine(dir, "sprites"), false);
+            }
             Directory.CreateDirectory(Path.Combine(dir, "images")); var im = JV.Obj();
             foreach (var kv in q["images"].Pairs)
             {
@@ -230,19 +246,31 @@ namespace RPGAtelier.Tools
                 }
                 catch { }
             }
-            q["images"] = im; q.Remove("pcData"); q["_tiles"] = P["_tiles"].Clone(); q["id"] = id;
+            var tiles = JV.Parse(File.ReadAllText(Path.Combine(tmpl, "game.json")))["_tiles"];
+            q["images"] = im; q.Remove("pcData"); q["_tiles"] = tiles; q["id"] = id;
             Finish(dir, q);
+            ShowNotification(new GUIContent(same != null && Path.GetFullPath(dir) == Path.GetFullPath(same) ? "上書きして 更新しました" : "追加しました"));
         }
 
-        // 画像を ゲームに 追加 (prefix: f=顔 p=ピクチャ t=タイトル e=敵)
+        // 画像を ゲームに 追加 (prefix: f=顔 p=ピクチャ t=タイトル e=敵 s=歩くすがた) — Webアプリと おなじ 加工をする
         string AddImage(string prefix)
         {
             var path = EditorUtility.OpenFilePanel("画像を えらぶ", "", "png,jpg,jpeg"); if (string.IsNullOrEmpty(path)) return null;
-            var bytes = File.ReadAllBytes(path);
-            if (!path.ToLower().EndsWith(".png")) { var t = new Texture2D(2, 2); t.LoadImage(bytes); bytes = t.EncodeToPNG(); DestroyImmediate(t); }
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!src.LoadImage(File.ReadAllBytes(path))) { EditorUtility.DisplayDialog("RPGアトリエ", "画像を よめませんでした", "OK"); return null; }
+            Texture2D t;
+            switch (prefix)
+            {
+                case "f": t = ImageTools.Face(src); break;
+                case "t": t = ImageTools.Pixelize(src, 176, false); break;
+                case "e": t = ImageTools.Pixelize(src, 32, EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
+                case "s": t = ImageTools.Pixelize(src, 16, EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
+                default: t = ImageTools.Picture(src); break;
+            }
             var key = prefix + Uid(); Directory.CreateDirectory(Path.Combine(G.dir, "images"));
-            var f = Path.Combine(G.dir, "images", key + ".png"); File.WriteAllBytes(f, bytes);
-            P["images"][key] = key; G.images[key] = GameData.Tex(f, FilterMode.Point); dirty = true; return key;
+            var f = Path.Combine(G.dir, "images", key + ".png"); File.WriteAllBytes(f, t.EncodeToPNG());
+            if (t != src) DestroyImmediate(src);
+            P["images"][key] = key; G.images[key] = GameData.Tex(f, prefix == "f" || prefix == "p" ? FilterMode.Bilinear : FilterMode.Point); dirty = true; return key;
         }
     }
 }

@@ -86,7 +86,19 @@ namespace RPGAtelier.Tools
                 if (GUILayout.Toggle(i == mi, $"{(P["start"]["map"].S == maps[i]["id"].S ? "🏁 " : "")}{maps[i]["name"].S}  ({maps[i]["w"].I}×{maps[i]["h"].I})", st) && i != mi) Do(() => { mi = ii; selEv = null; selCmd = null; });
             }
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("＋ 新しく")) Do(() => { var m = NewMap("マップ" + (maps.Count + 1), 20, 15, 1); maps.Add(m); mi = maps.Count - 1; });
+            if (GUILayout.Button("＋ 新しく"))
+            {
+                var gm = new GenericMenu();
+                foreach (var (fill, nm) in new[] { (1, "草"), (4, "砂"), (16, "雪"), (9, "石の床"), (10, "木の床"), (17, "洞くつの床"), (5, "水"), (20, "やみ") })
+                    gm.AddItem(new GUIContent("はじめの地面/" + nm), false, () => Do(() =>
+                    {
+                        var m = NewMap("マップ" + (maps.Count + 1), 20, 15, fill);
+                        if (fill == 17) { m["bgm"] = "dungeon"; m["bbg"] = "cave"; }
+                        if (fill == 9 || fill == 10) m["bgm"] = "town";
+                        maps.Add(m); mi = maps.Count - 1; selEv = null;
+                    }));
+                gm.ShowAsContext();
+            }
             if (GUILayout.Button("⧉ コピー")) Do(() => { var m = CurMap.Clone(); m["id"] = Uid(); m["name"] = m["name"].S + " のコピー"; foreach (var e in m["events"].Items) e["id"] = Uid(); maps.Items.Insert(mi + 1, m); mi++; });
             GUI.enabled = maps.Count > 1;
             if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
