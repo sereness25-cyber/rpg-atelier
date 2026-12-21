@@ -295,6 +295,25 @@ namespace RPGAtelier.Tools
             if (GUILayout.Button(depth > 0 ? "＋ ここに コマンド" : "＋ コマンドを 追加", EditorStyles.miniButton, GUILayout.Width(150))) CmdMenu(list);
             EditorGUILayout.EndHorizontal();
         }
+        /// <summary>移動ルートの 入力 (ボタンで 1歩ずつ 足す)</summary>
+        void RouteField(string l, JV c, string k)
+        {
+            if (!c[k].IsArr) { Set(c, k, JV.Arr()); return; }
+            var arr = c[k];
+            EditorGUILayout.LabelField(l, string.Concat(arr.Items.Select(s => L("rstep").Items.FirstOrDefault(r => r[0].S == s.S)?[1].S ?? "?")), EditorStyles.wordWrappedLabel);
+            int n = 0; EditorGUILayout.BeginHorizontal();
+            foreach (var r in L("rstep").Items)
+            {
+                var code = r[0].S;
+                if (GUILayout.Button(new GUIContent(r[1].S, r[2].S), GUILayout.Width(34))) Do(() => arr.Add(code));
+                if (++n % 6 == 0) { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("1つ けす", GUILayout.Width(80)) && arr.Count > 0) Do(() => arr.RemoveAt(arr.Count - 1));
+            if (GUILayout.Button("ぜんぶ けす", GUILayout.Width(80))) Do(() => c[k] = JV.Arr());
+            EditorGUILayout.EndHorizontal();
+        }
         void CmdMenu(JV list)
         {
             var m = new GenericMenu();
@@ -387,25 +406,7 @@ namespace RPGAtelier.Tools
                             EditorGUILayout.EndHorizontal();
                             break;
                         }
-                    case "route":
-                        {
-                            if (!c[k].IsArr) { Set(c, k, JV.Arr()); break; }
-                            var arr = c[k];
-                            EditorGUILayout.LabelField(l, string.Concat(arr.Items.Select(s => L("rstep").Items.FirstOrDefault(r => r[0].S == s.S)?[1].S ?? "?")), EditorStyles.wordWrappedLabel);
-                            int n = 0; EditorGUILayout.BeginHorizontal();
-                            foreach (var r in L("rstep").Items)
-                            {
-                                var code = r[0].S;
-                                if (GUILayout.Button(new GUIContent(r[1].S, r[2].S), GUILayout.Width(34))) Do(() => arr.Add(code));
-                                if (++n % 6 == 0) { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
-                            }
-                            EditorGUILayout.EndHorizontal();
-                            EditorGUILayout.BeginHorizontal();
-                            if (GUILayout.Button("1つ けす", GUILayout.Width(80)) && arr.Count > 0) Do(() => arr.RemoveAt(arr.Count - 1));
-                            if (GUILayout.Button("ぜんぶ けす", GUILayout.Width(80))) Do(() => c[k] = JV.Arr());
-                            EditorGUILayout.EndHorizontal();
-                            break;
-                        }
+                    case "route": RouteField(l, c, k); break;
                     default: EditorGUILayout.LabelField(l, c[k].S); break;
                 }
             }

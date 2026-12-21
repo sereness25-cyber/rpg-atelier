@@ -12,7 +12,7 @@ namespace RPGAtelier
     public class QuitException : Exception { }
     public class Mover { public int x, y, dir; public float mv; public bool moving; }
     public class Pl : Mover { public bool noArr; }
-    public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone; }
+    public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone, paraRun; public int ri, rt; }
     public class UIEl { public Action draw; public int hi = -1; }
     public class Stat { public string name = "?", spr = "", face = ""; public int hp, mp, atk, def, spd; }
 
@@ -34,7 +34,8 @@ namespace RPGAtelier
         List<UIEl> UI = new List<UIEl>();
         float fadeA, flashA, shakeT, t;
         readonly HashSet<string> ranAuto = new HashSet<string>();
-        int depth;
+        int depth, mapTok;
+        readonly float[] tintC = new float[4];
         class Pic { public Texture2D im; public float a; }
         Pic pic;
         double endT; string endText = "";
@@ -116,10 +117,10 @@ namespace RPGAtelier
             return new Stat
             {
                 name = a["name"].S, spr = a["spr"].S, face = a["face"].S,
-                hp = Math.Max(1, GameData.GrowVal(a, "hp", lv)), mp = GameData.GrowVal(a, "mp", lv),
-                atk = GameData.GrowVal(a, "atk", lv) + (w != null ? w["val"].I : 0),
-                def = GameData.GrowVal(a, "def", lv) + (r != null ? r["val"].I : 0),
-                spd = GameData.GrowVal(a, "spd", lv),
+                hp = Math.Max(1, GameData.GrowVal(a, "hp", lv) + m["bn"]["hp"].I), mp = Math.Max(0, GameData.GrowVal(a, "mp", lv) + m["bn"]["mp"].I),
+                atk = Math.Max(0, GameData.GrowVal(a, "atk", lv) + m["bn"]["atk"].I) + (w != null ? w["val"].I : 0),
+                def = Math.Max(0, GameData.GrowVal(a, "def", lv) + m["bn"]["def"].I) + (r != null ? r["val"].I : 0),
+                spd = Math.Max(0, GameData.GrowVal(a, "spd", lv) + m["bn"]["spd"].I),
             };
         }
         List<JV> SkillsOf(JV m)
@@ -158,7 +159,18 @@ namespace RPGAtelier
 
         /* ---------- マップ ---------- */
         string MapId => map["id"].S;
-        string SelfKey(Ev e) => MapId + ":" + e.ev["id"].S;
+        // セルフスイッチ A〜D (A は むかしの ゲームと おなじ 名前で しまう)
+        string SelfKey(Ev e, string k = "A") => MapId + ":" + e.ev["id"].S + (!string.IsNullOrEmpty(k) && k != "A" ? ":" + k : "");
+        static bool CmpOk(int x, int y, string cmp) => cmp == "ne" ? x != y : cmp == "ge" ? x >= y : cmp == "le" ? x <= y : cmp == "gt" ? x > y : cmp == "lt" ? x < y : x == y;
+        // 自律移動: mt が ないときは むかしの walk / chase を みる
+        static string MtOf(JV pg) => !pg["mt"].IsNull ? pg["mt"].S : pg["chase"].B ? "chase" : pg["walk"].B ? "rand" : "";
+        static readonly float[] SPDS = { 1.5f, 2.2f, 3, 4.2f, 5.6f }, FQ = { 2.2f, 1.5f, 1, 0.6f, 0.3f };
+        static readonly Dictionary<string, float[]> TINTS = new Dictionary<string, float[]>
+        {
+            ["normal"] = new float[] { 0, 0, 0, 0 }, ["night"] = new float[] { 10, 20, 70, 0.45f }, ["evening"] = new float[] { 255, 120, 40, 0.25f },
+            ["sepia"] = new float[] { 112, 66, 20, 0.32f }, ["dark"] = new float[] { 0, 0, 0, 0.6f }, ["red"] = new float[] { 160, 0, 0, 0.3f },
+        };
+        static int Lv5(JV v) => Math.Max(1, Math.Min(5, v.IsNull ? 3 : v.I)) - 1;
         int PageOf(Ev e)
         {
             var pages = e.ev["pages"];
@@ -166,9 +178,10 @@ namespace RPGAtelier
             {
                 var c = pages[i]["cond"];
                 if (c["sw"].B && !st["sw"][c["sw"].S].B) continue;
-                if (c["self"].B && !st["self"][SelfKey(e)].B) continue;
+                if (c["sw2"].B && !st["sw"][c["sw2"].S].B) continue;
+                if (c["self"].B && !st["self"][SelfKey(e, c["selfK"].S)].B) continue;
                 if (c["item"].B && !(st["items"][c["item"].S].D > 0)) continue;
-                if (c["v"].B && !(V()[c["v"].S].I >= c["vv"].I)) continue;
+                if (c["v"].B && !CmpOk(V()[c["v"].S].I, c["vv"].I, c["vc"].Or("ge"))) continue;
                 if (c["actor"].B && !Party.Any(m => m["a"].S == c["actor"].S)) continue;
                 return i;
             }
@@ -186,7 +199,7 @@ namespace RPGAtelier
         bool Blocks(Ev e)
         {
             if (e.pg == null || e.gone) return false; var sp = e.pg["spr"].S;
-            return sp != "" && sp != "none" && Array.IndexOf(NOBLOCK, sp) < 0 && !e.pg["through"].B;
+            return e.pg["pri"].Or("same") == "same" && sp != "" && sp != "none" && Array.IndexOf(NOBLOCK, sp) < 0 && !e.pg["through"].B;
         }
         List<Ev> EvAt(int x, int y) => evs.Where(e => e.pg != null && !e.gone && e.x == x && e.y == y).ToList();
         bool Pass(int x, int y, Mover me)
@@ -205,7 +218,7 @@ namespace RPGAtelier
             st["map"] = map["id"]; st["x"] = x; st["y"] = y; if (dir != null) st["dir"] = dir.Value;
             pl = new Pl { x = x, y = y, dir = st["dir"].I };
             L0 = map["L0"].Items.Select(v => v.I).ToArray(); L1 = map["L1"].Items.Select(v => v.I).ToArray();
-            evs = map["events"].Items.Select(ev => new Ev { ev = ev, x = ev["x"].I, y = ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
+            mapTok++; evs = map["events"].Items.Select(ev => new Ev { ev = ev, x = ev["x"].I, y = ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
         }
         async Task FadeTo(float v, double ms = 260)
@@ -227,15 +240,37 @@ namespace RPGAtelier
         void TryMove(int d)
         {
             pl.dir = d; st["dir"] = d; int nx = pl.x + DX[d], ny = pl.y + DY[d];
-            var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && e.pg["trig"].S == "touch"); if (bump != null) { RunEv(bump); return; }
+            var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && IsTouch(e)); if (bump != null) { RunEv(bump); return; }
             if (!Pass(nx, ny, null)) return;
             pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
+        }
+        static bool IsTouch(Ev e) { var t = e.pg["trig"].S; return t == "touch" || t == "evtouch"; }
+        // 並列処理: ページが かわるか マップを でるまで くりかえす (プレイヤーは うごける)
+        void ParaCheck()
+        {
+            foreach (var e in evs)
+            {
+                if (e.pg == null || e.gone || e.pg["trig"].S != "para" || e.paraRun) continue;
+                e.paraRun = true; Guard(ParaJob(e, mapTok, e.pg));
+            }
+        }
+        async Task ParaJob(Ev e, int tok, JV pg)
+        {
+            try
+            {
+                while (alive && tok == mapTok && ReferenceEquals(e.pg, pg) && !e.gone)
+                {
+                    if (mode == "map") { var r = await Run(pg["cmds"], e); if (r == "stop") break; }
+                    await Sleep(16);
+                }
+            }
+            finally { e.paraRun = false; }
         }
         static readonly double[] ENC = { 0, 1 / 42.0, 1 / 26.0, 1 / 15.0 };
         void Arrive()
         {
             st["x"] = pl.x; st["y"] = pl.y; st["steps"] = st["steps"].I + 1;
-            var e = EvAt(pl.x, pl.y).FirstOrDefault(x => x.pg["trig"].S == "touch" && !Blocks(x)); if (e != null) { RunEv(e); return; }
+            var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
             if (rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
             {
@@ -267,9 +302,15 @@ namespace RPGAtelier
         /* ---------- イベントの動き ---------- */
         async Task<string> Run(JV cmds, Ev e)
         {
-            foreach (var c in cmds.Items.ToList())
+            var L = cmds.Items.ToList(); int jumps = 0;
+            for (int i = 0; i < L.Count; i++)
             {
-                var r = await Exec(c, e);
+                var r = await Exec(L[i], e);
+                if (r != null && r.StartsWith("jump:"))
+                {
+                    string nm = r.Substring(5); int j = L.FindIndex(x => x["c"].S == "label" && x["name"].S == nm);
+                    if (j < 0) return r; i = j; if (++jumps % 100 == 0) await Sleep(16); continue;
+                }
                 if (r == "stop" || r == "break" || r == "exit") return r;
             }
             return null;
@@ -306,7 +347,8 @@ namespace RPGAtelier
                     {
                         var v = V(); int n = c["n"].I; if (n == 0) return null; int a = c["a"].I, b = c["b"].I; string src = c["src"].Or("num");
                         int x = src == "rand" ? (int)Math.Floor(Rnd(Math.Min(a, b), Math.Max(a, b) + 1)) : src == "var" ? v[c["vn"].S].I : src == "gold" ? st["gold"].I
-                            : src == "item" ? st["items"][c["id"].S].I : src == "steps" ? st["steps"].I : src == "lv" ? (Party.Count > 0 ? Party[0]["lv"].I : 0) : src == "party" ? Party.Count : a;
+                            : src == "item" ? st["items"][c["id"].S].I : src == "steps" ? st["steps"].I : src == "lv" ? (Party.Count > 0 ? Party[0]["lv"].I : 0) : src == "party" ? Party.Count
+                            : src == "px" ? pl.x : src == "py" ? pl.y : src == "timer" ? (st["timer"].IsObj ? (int)Math.Ceiling(st["timer"]["t"].D) : 0) : a;
                         int o = v[n.ToString()].I; string op = c["op"].Or("set");
                         v[n.ToString()] = op == "add" ? o + x : op == "sub" ? o - x : op == "mul" ? o * x : op == "div" ? (x != 0 ? o / x : o) : op == "mod" ? (x != 0 ? o % x : o) : x;
                         Refresh(); return null;
@@ -319,6 +361,48 @@ namespace RPGAtelier
                     }
                     return null;
                 case "break": return "break";
+                case "label": case "memo": return null;
+                case "jump": return "jump:" + c["name"].S;
+                case "num": { int v = await NumInput(Math.Max(1, Math.Min(6, c["d"].IsNull ? 2 : c["d"].I))); if (c["n"].I > 0) V()[c["n"].S] = v; Refresh(); return null; }
+                case "hp":
+                    {
+                        var L = c["a"].B ? Party.Where(m => m["a"].S == c["a"].S).ToList() : Party.ToList(); string k = c["k"].S == "mp" ? "mp" : "hp"; int n = c["n"].I;
+                        foreach (var m in L) { var s = StatOf(m); int mx = k == "hp" ? s.hp : s.mp; m[k] = Math.Max(k == "hp" && !c["kill"].B && m["hp"].I > 0 ? 1 : 0, Math.Min(mx, m[k].I + n)); }
+                        if (n > 0) { AU.SE("heal"); flashA = 0.3f; } else if (n < 0) { AU.SE("hit"); shakeT = 0.25f; }
+                        if (Party.Count > 0 && Party.All(m => m["hp"].I <= 0)) { await GameOver(); return "stop"; }
+                        return null;
+                    }
+                case "stat":
+                    {
+                        var L = c["a"].B ? Party.Where(m => m["a"].S == c["a"].S).ToList() : Party.ToList(); string k = c["k"].Or("atk"); int n = c["n"].I;
+                        var NM = new Dictionary<string, string> { ["hp"] = "さいだいHP", ["mp"] = "さいだいMP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ" };
+                        foreach (var m in L)
+                        {
+                            if (!m["bn"].IsObj) m["bn"] = JV.Obj();
+                            var a = StatOf(m); m["bn"][k] = m["bn"][k].I + n; var b = StatOf(m);
+                            if (k == "hp") m["hp"] = Math.Max(m["hp"].I > 0 ? 1 : 0, Math.Min(b.hp, m["hp"].I + b.hp - a.hp));
+                            if (k == "mp") m["mp"] = Math.Max(0, Math.Min(b.mp, m["mp"].I + b.mp - a.mp));
+                            if (c["show"].NotFalse && n != 0) { AU.SE(n > 0 ? "lvup" : "buzz"); await Message($"{b.name}の {(NM.TryGetValue(k, out var nm) ? nm : k)}が {Math.Abs(n)} {(n > 0 ? "あがった！" : "さがった…")}"); }
+                        }
+                        return null;
+                    }
+                case "evpos":
+                    {
+                        string who = c["who"].S;
+                        Mover tg = who == "player" ? pl : who.StartsWith("ev:") ? (Mover)evs.FirstOrDefault(x => x.ev["id"].S == who.Substring(3)) : e;
+                        if (tg == null) return null;
+                        int x = c["x"].I, y = c["y"].I; if (c["how"].S == "front") { x = pl.x + DX[pl.dir]; y = pl.y + DY[pl.dir]; }
+                        if (x < 0 || y < 0 || x >= map["w"].I || y >= map["h"].I) return null;
+                        tg.x = x; tg.y = y; tg.moving = false; tg.mv = 0; if (tg == pl) { st["x"] = x; st["y"] = y; }
+                        if (!c["dir"].IsNull && c["dir"].S != "") { tg.dir = c["dir"].I; if (tg == pl) st["dir"] = tg.dir; }
+                        return null;
+                    }
+                case "tint": st["tint"] = c["k"].Or("normal"); return null;
+                case "weather": st["weather"] = c["k"].Or("none"); return null;
+                case "timer":
+                    if (c["k"].S == "stop") st["timer"] = JV.Null;
+                    else { var tm = JV.Obj(); tm["t"] = Math.Max(1, c["t"].I); tm["sw"] = c["sw"].I; st["timer"] = tm; }
+                    return null;
                 case "exit": return "exit";
                 case "common":
                     {
@@ -391,7 +475,7 @@ namespace RPGAtelier
                 case "shop": await Shop(c["items"].Items.Select(x => x.S).ToList()); return null;
                 case "inn": await Inn(c["price"].I); return null;
                 case "sw": st["sw"][c["n"].S] = c["on"].B; Refresh(); return null;
-                case "self": if (e != null) st["self"][SelfKey(e)] = c["on"].B; Refresh(); return null;
+                case "self": if (e != null) st["self"][SelfKey(e, c["k"].S)] = c["on"].B; Refresh(); return null;
                 case "join":
                     {
                         var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S)) return null;
@@ -415,7 +499,8 @@ namespace RPGAtelier
                             int x = V()[c["vn"].S].I, y = c["val"].I; string cmp = c["cmp"].Or("eq");
                             ok = cmp == "ne" ? x != y : cmp == "ge" ? x >= y : cmp == "le" ? x <= y : cmp == "gt" ? x > y : cmp == "lt" ? x < y : x == y;
                         }
-                        else if (k == "self") ok = (e != null && st["self"][SelfKey(e)].B) == c["on"].NotFalse;
+                        else if (k == "self") ok = (e != null && st["self"][SelfKey(e, c["sk"].S)].B) == c["on"].NotFalse;
+                        else if (k == "timer") ok = st["timer"].IsObj;
                         else if (k == "rand") ok = Rand() * 100 < c["pct"].I;
                         else if (k == "dir") ok = pl.dir == c["dir"].I;
                         else if (k == "gold") ok = st["gold"].D >= c["n"].D;

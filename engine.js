@@ -4,7 +4,7 @@ const ENG = (() => {
   const VW = 15, VH = 11, W = VW * TS, H = VH * TS, DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
   const QUIT = { quit: 1 };
   const K = 4; let pic = null, depth = 0; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
-  let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set();
+  let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set(), mapTok = 0, tintC = [0, 0, 0, 0];
   const held = new Set(); let waiters = [], rep = null;
 
   /* ---------- 入力 ---------- */
@@ -24,7 +24,8 @@ const ENG = (() => {
   const expFor = (lv, m) => expNeed(m && A(m.a), lv);
   const stat = m => {
     const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' }, l = m.lv - 1, w = IT(m.wpn), r = IT(m.arm);
-    return { name: a.name, spr: a.spr, face: a.face, hp: Math.max(1, growVal(a, 'hp', m.lv)), mp: growVal(a, 'mp', m.lv), atk: growVal(a, 'atk', m.lv) + (w ? w.val : 0), def: growVal(a, 'def', m.lv) + (r ? r.val : 0), spd: growVal(a, 'spd', m.lv) };
+    const bn = m.bn || {};
+    return { name: a.name, spr: a.spr, face: a.face, hp: Math.max(1, growVal(a, 'hp', m.lv) + (bn.hp | 0)), mp: Math.max(0, growVal(a, 'mp', m.lv) + (bn.mp | 0)), atk: Math.max(0, growVal(a, 'atk', m.lv) + (bn.atk | 0)) + (w ? w.val : 0), def: Math.max(0, growVal(a, 'def', m.lv) + (bn.def | 0)) + (r ? r.val : 0), spd: Math.max(0, growVal(a, 'spd', m.lv) + (bn.spd | 0)) };
   };
   const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
   const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
@@ -46,9 +47,16 @@ const ENG = (() => {
 
   /* ---------- マップ ---------- */
   const tileAt = (L, x, y) => map[L][y * map.w + x];
-  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.self && !st.self[map.id + ':' + e.ev.id]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !((V()[c.v] | 0) >= (c.vv | 0))) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
+  // セルフスイッチ A〜D (A は むかしの ゲームと おなじ 名前で しまう)
+  const skey = (e, k) => map.id + ':' + e.ev.id + (k && k !== 'A' ? ':' + k : '');
+  const cmpOk = (x, y, cmp) => ({ eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y })[cmp || 'eq'];
+  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.sw2 && !st.sw[c.sw2]) continue; if (c.self && !st.self[skey(e, c.selfK)]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !cmpOk(V()[c.v] | 0, c.vv | 0, c.vc || 'ge')) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
+  // 自律移動: mt が ないときは むかしの walk / chase を みる
+  const mtOf = pg => pg.mt != null ? pg.mt : pg.chase ? 'chase' : pg.walk ? 'rand' : '';
+  const SPDS = [1.5, 2.2, 3, 4.2, 5.6], FQ = [2.2, 1.5, 1, 0.6, 0.3];
+  const TINTS = { normal: [0, 0, 0, 0], night: [10, 20, 70, 0.45], evening: [255, 120, 40, 0.25], sepia: [112, 66, 20, 0.32], dark: [0, 0, 0, 0.6], red: [160, 0, 0, 0.3] };
   const refresh = () => evs.forEach(e => { const i = pageOf(e); if (i !== e.pi) { e.pi = i; e.pg = i >= 0 ? e.ev.pages[i] : null; e.dir = (e.pg && e.pg.dir) || 0; } });
-  const blocks = e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none' && !['o:stairs_down', 'o:stairs_up', 'o:warp'].includes(e.pg.spr) && !e.pg.through;
+  const blocks = e => e.pg && !e.gone && (e.pg.pri || 'same') === 'same' && e.pg.spr && e.pg.spr !== 'none' && !['o:stairs_down', 'o:stairs_up', 'o:warp'].includes(e.pg.spr) && !e.pg.through;
   const evAt = (x, y) => evs.filter(e => e.pg && !e.gone && e.x === x && e.y === y);
   const pass = (x, y, me) => {
     if (x < 0 || y < 0 || x >= map.w || y >= map.h) return false;
@@ -61,7 +69,7 @@ const ENG = (() => {
   const loadMap = (id, x, y, dir) => {
     map = P.maps.find(m => m.id === id) || P.maps[0]; st.map = map.id; st.x = x; st.y = y; if (dir != null) st.dir = dir;
     pl = { x, y, dir: st.dir || 0, mv: 0, moving: false };
-    evs = map.events.map(ev => ({ ev, x: ev.x, y: ev.y, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false }));
+    mapTok++; evs = map.events.map(ev => ({ ev, x: ev.x, y: ev.y, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }));
     refresh(); ranAuto = new Set(); AU.bgm(map.bgm || 'none');
   };
   const fadeTo = async (v, ms = 260) => { const s = fadeA, t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await sleep(16); } };
@@ -72,13 +80,13 @@ const ENG = (() => {
   };
   const tryMove = d => {
     pl.dir = d; st.dir = d; const nx = pl.x + DX[d], ny = pl.y + DY[d];
-    const bump = evAt(nx, ny).find(e => blocks(e) && e.pg.trig === 'touch'); if (bump) return runEv(bump);
+    const bump = evAt(nx, ny).find(e => blocks(e) && (e.pg.trig === 'touch' || e.pg.trig === 'evtouch')); if (bump) return runEv(bump);
     if (!pass(nx, ny, null)) return;
     pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
   };
   const arrive = () => {
     st.x = pl.x; st.y = pl.y; st.steps = (st.steps || 0) + 1;
-    const e = evAt(pl.x, pl.y).find(e => e.pg.trig === 'touch' && !blocks(e)); if (e) return runEv(e);
+    const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
     const en = map.enc || {}; if (en.rate > 0 && en.list && en.list.length && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][en.rate]) {
       const n = 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))); const ids = Array.from({ length: n }, () => en.list[Math.floor(Math.random() * en.list.length)]);
       guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
@@ -91,9 +99,22 @@ const ENG = (() => {
   })());
   const autoCheck = () => { if (busy || mode !== 'map') return; const e = evs.find(e => e.pg && e.pg.trig === 'auto' && !e.gone && !ranAuto.has(e.ev.id + ':' + e.pi)); if (e) { ranAuto.add(e.ev.id + ':' + e.pi); runEv(e); } };
   const guard = p => p.catch(e => { if (e !== QUIT) { console.error(e); busy = false; } });
+  // 並列処理: ページが かわるか マップを でるまで くりかえす (プレイヤーは うごける)
+  const paraCheck = () => evs.forEach(e => {
+    if (!e.pg || e.gone || e.pg.trig !== 'para' || e.paraRun) return;
+    e.paraRun = true; const tok = mapTok, pg = e.pg;
+    guard((async () => { try { while (alive && tok === mapTok && e.pg === pg && !e.gone) { if (mode === 'map') { const r = await run(pg.cmds || [], e); if (r === 'stop') break; } await sleep(16); } } finally { e.paraRun = false; } })());
+  });
 
   /* ---------- イベントの動き ---------- */
-  const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop' || r === 'break' || r === 'exit') return r; } };
+  const run = async (cmds, e) => {
+    cmds = cmds || []; let jumps = 0;
+    for (let i = 0; i < cmds.length; i++) {
+      const c = cmds[i], f = CMD[c.c]; if (!f) continue; const r = await f(c, e);
+      if (typeof r === 'string' && r.startsWith('jump:')) { const j = cmds.findIndex(x => x.c === 'label' && (x.name || '') === r.slice(5)); if (j < 0) return r; i = j; if (++jumps % 100 === 0) await sleep(16); continue; }
+      if (r === 'stop' || r === 'break' || r === 'exit') return r;
+    }
+  };
   // 移動ルートの 1歩
   const doStep = async (tg, s, skip) => {
     const o = tg === 'pl' ? pl : tg, isP = tg === 'pl', mv = { D: 0, L: 1, R: 2, U: 3 }, tn = { d: 0, l: 1, r: 2, u: 3 };
@@ -112,12 +133,16 @@ const ENG = (() => {
   };
   const CMD = {
     var: c => { const v = V(), n = c.n | 0; if (!n) return; const a = c.a | 0, b = c.b | 0, src = c.src || 'num';
-      const x = src === 'rand' ? Math.floor(rnd(Math.min(a, b), Math.max(a, b) + 1)) : src === 'var' ? (v[c.vn] | 0) : src === 'gold' ? st.gold : src === 'item' ? (st.items[c.id] | 0) : src === 'steps' ? (st.steps | 0) : src === 'lv' ? (st.party[0] ? st.party[0].lv : 0) : src === 'party' ? st.party.length : a;
+      const x = src === 'rand' ? Math.floor(rnd(Math.min(a, b), Math.max(a, b) + 1)) : src === 'var' ? (v[c.vn] | 0) : src === 'gold' ? st.gold : src === 'item' ? (st.items[c.id] | 0) : src === 'steps' ? (st.steps | 0) : src === 'lv' ? (st.party[0] ? st.party[0].lv : 0) : src === 'party' ? st.party.length : src === 'px' ? pl.x : src === 'py' ? pl.y : src === 'timer' ? (st.timer ? Math.ceil(st.timer.t) : 0) : a;
       const o = v[n] | 0; v[n] = { set: x, add: o + x, sub: o - x, mul: o * x, div: x ? Math.trunc(o / x) : o, mod: x ? o % x : o }[c.op || 'set']; refresh(); },
     loop: async (c, e) => { for (let i = 0; alive; i++) { const r = await run((c.br || [])[0], e); if (r === 'break') return; if (r) return r; await sleep(i > 200 ? 16 : 0); } },
+    label: () => {},
+    jump: c => 'jump:' + (c.name || ''),
+    memo: () => {},
     break: () => 'break',
     exit: () => 'exit',
     common: async (c, e) => { const ce = (P.commons || []).find(x => x.id === c.id); if (!ce || depth > 20) return; depth++; try { const r = await run(ce.cmds, e); if (r === 'stop') return 'stop'; } finally { depth--; } },
+    num: async c => { const v = await numInput(Math.max(1, Math.min(6, c.d || 2))); if (c.n) V()[c.n] = v; refresh(); },
     fade: c => fadeTo(c.k === 'in' ? 0 : 1, 500),
     pic: async c => { if (c.k === 'hide') { if (!pic) return; for (let a = 1; a >= 0; a -= 0.1) { pic.a = a; await sleep(16); } pic = null; return; } const im = P.images[c.img] && IMGS.get(P.images[c.img]); if (!im) return; pic = { im, a: 0 }; for (let a = 0; a <= 1.001; a += 0.1) { pic.a = a; await sleep(16); } },
     route: async (c, e) => { const tg = c.who === 'player' ? 'pl' : c.who && c.who.startsWith('ev:') ? evs.find(x => x.ev.id === c.who.slice(3)) : e; if (!tg) return; const job = (async () => { for (const s of c.steps || []) await doStep(tg, s, c.skip !== false); })(); if (c.wait !== false) await job; },
@@ -131,11 +156,17 @@ const ENG = (() => {
     shop: c => shop(c.items || []),
     inn: c => inn(c.price || 0),
     sw: c => { st.sw[c.n] = !!c.on; refresh(); },
-    self: (c, e) => { if (e) st.self[map.id + ':' + e.ev.id] = !!c.on; refresh(); },
+    self: (c, e) => { if (e) st.self[skey(e, c.k)] = !!c.on; refresh(); },
+    hp: async c => { const L = c.a ? st.party.filter(m => m.a === c.a) : st.party, k = c.k === 'mp' ? 'mp' : 'hp', n = c.n | 0; for (const m of L) { const s = stat(m); m[k] = Math.max(k === 'hp' && !c.kill && m.hp > 0 ? 1 : 0, Math.min(s[k], m[k] + n)); } if (n > 0) { AU.se('heal'); flashA = 0.3; } else if (n < 0) { AU.se('hit'); shakeT = 0.25; } if (st.party.length && st.party.every(m => m.hp <= 0)) { await gameOver(); return 'stop'; } },
+    stat: async c => { const L = c.a ? st.party.filter(m => m.a === c.a) : st.party, k = c.k || 'atk', n = c.n | 0, NM = { hp: 'さいだいHP', mp: 'さいだいMP', atk: 'こうげき', def: 'ぼうぎょ', spd: 'すばやさ' }; for (const m of L) { m.bn = m.bn || {}; const a = stat(m); m.bn[k] = (m.bn[k] | 0) + n; const b = stat(m); if (k === 'hp' || k === 'mp') m[k] = Math.max(k === 'hp' && m.hp > 0 ? 1 : 0, Math.min(b[k], m[k] + b[k] - a[k])); if (c.show !== false && n) { AU.se(n > 0 ? 'lvup' : 'buzz'); await message(`${b.name}の ${NM[k]}が ${Math.abs(n)} ${n > 0 ? 'あがった！' : 'さがった…'}`); } } },
+    evpos: (c, e) => { const tg = c.who === 'player' ? pl : c.who && c.who.startsWith('ev:') ? evs.find(x => x.ev.id === c.who.slice(3)) : e; if (!tg) return; let x = c.x | 0, y = c.y | 0; if (c.how === 'front') { x = pl.x + DX[pl.dir]; y = pl.y + DY[pl.dir]; } if (x < 0 || y < 0 || x >= map.w || y >= map.h) return; tg.x = x; tg.y = y; tg.moving = false; tg.mv = 0; if (tg === pl) { st.x = x; st.y = y; } if (c.dir !== '' && c.dir != null) { tg.dir = +c.dir; if (tg === pl) st.dir = +c.dir; } },
+    tint: c => { st.tint = c.k || 'normal'; },
+    weather: c => { st.weather = c.k || 'none'; },
+    timer: c => { st.timer = c.k === 'stop' ? null : { t: Math.max(1, c.t | 0), sw: c.sw | 0 }; },
     join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a)) return; if (st.party.length >= 4) return message('なかまが いっぱいで くわわれなかった…'); st.party.push(newMember(c.a, c.lv)); AU.se('lvup'); await message(`${a.name}が なかまに くわわった！`); },
     leave: async c => { const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
     heal: async () => { st.party.forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
-    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[map.id + ':' + e.ev.id]) === (c.on !== false); else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
+    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
     se: c => AU.se(c.s),
     bgm: c => AU.bgm(c.s),
     wait: c => sleep((c.t || 1) * 1000),
@@ -198,6 +229,15 @@ const ENG = (() => {
         else if (k === 'b' && o.cancel !== false) { AU.se('cancel'); return -1; }
       }
     } finally { rmUI(u); }
+  };
+  // 数を 入れる まど: 上下で 数字・左右で けた・決定で おわり
+  const numInput = async d => {
+    const digs = Array(d).fill(0), u = { sel: d - 1 }, w = d * 14 + 20, x = (W - w) / 2, y = H - 92;
+    u.draw = c => { winBox(c, x, y, w, 30); digs.forEach((n, i) => { const xx = x + 10 + i * 14; tx(c, String(n), xx + 7, y + 10, '#ffffff', 12, 'center'); if (i === u.sel) { tx(c, '▲', xx + 7, y + 1, '#ffe680', 7, 'center'); tx(c, '▼', xx + 7, y + 23, '#ffe680', 7, 'center'); } }); };
+    UI.push(u);
+    try { for (;;) { const k = await key(); if (k === 'up') digs[u.sel] = (digs[u.sel] + 1) % 10; else if (k === 'down') digs[u.sel] = (digs[u.sel] + 9) % 10; else if (k === 'left') u.sel = Math.max(0, u.sel - 1); else if (k === 'right') u.sel = Math.min(d - 1, u.sel + 1); else if (k === 'a') { AU.se('ok'); break; } else continue; AU.se('cursor'); } }
+    finally { rmUI(u); }
+    return parseInt(digs.join(''), 10) || 0;
   };
   const askYN = async q => { const w = showMsg(q, '', true); const i = await choose(['はい', 'いいえ'], { alignR: true, x: W - 8, up: true, y: H - 58 }); rmUI(w); return i === 0; };
   const goldWin = () => ({ draw: c => { winBox(c, W - 84, 4, 80, 20); tx(c, `${st.gold} G`, W - 12, 9, '#ffe680', 10, 'right'); } });
@@ -429,6 +469,15 @@ const ENG = (() => {
     c.font = FONT(sz); c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 4; c.strokeStyle = '#18161f'; c.strokeText(ttl, W / 2, 40); tx(c, ttl, W / 2, 40, '#ffe680', sz, 'center');
     if (P.title.sub) { c.font = FONT(10); c.lineWidth = 3; c.strokeText(P.title.sub, W / 2, 44 + sz + 4); tx(c, P.title.sub, W / 2, 44 + sz + 4, '#ffffff', 10, 'center'); }
   };
+  // 天気・画面の色・タイマー
+  const drawFx = c => {
+    const wt = st.weather || 'none';
+    if (wt === 'rain' || wt === 'storm') { const n = wt === 'storm' ? 140 : 70; c.fillStyle = 'rgba(180,200,255,.6)'; for (let i = 0; i < n; i++) { const y = (i * 37 + t * (wt === 'storm' ? 300 : 200) + i * 13) % (H + 16) - 8, x = ((i * 53) % W - y * 0.25 + W * 2) % W; c.fillRect(x, y, 1, 5); } }
+    if (wt === 'snow') { c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 50; i++) { const y = (i * 29 + t * 25 * (1 + (i % 3) * 0.3)) % (H + 4) - 2, x = ((i * 61 + Math.sin(t + i) * 6) % W + W) % W; c.fillRect(x, y, 2, 2); } }
+    if (tintC[3] > 0.005) { c.fillStyle = `rgba(${tintC[0] | 0},${tintC[1] | 0},${tintC[2] | 0},${tintC[3]})`; c.fillRect(-10, -10, W + 20, H + 20); }
+    if (wt === 'storm' && Math.floor(t * 0.7) % 7 === 0 && (t * 0.7) % 1 < 0.08) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-10, -10, W + 20, H + 20); }
+    if (st.timer) { const s = Math.max(0, Math.ceil(st.timer.t)), txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; winBox(c, W - 52, 4, 48, 18); tx(c, txt, W - 28, 8, '#ffffff', 10, 'center'); }
+  };
   const render = () => {
     const c = cx; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
     const sx = shakeT > 0 ? (Math.random() - 0.5) * 6 : 0, sy = shakeT > 0 ? (Math.random() - 0.5) * 4 : 0;
@@ -438,7 +487,7 @@ const ENG = (() => {
       const mw = map.w * TS, mh = map.h * TS, camX = mw <= W ? (mw - W) / 2 : Math.max(0, Math.min(mw - W, rpx + 8 - W / 2)), camY = mh <= H ? (mh - H) / 2 : Math.max(0, Math.min(mh - H, rpy + 8 - H / 2));
       const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS)), x1 = Math.min(map.w, x0 + VW + 2), y1 = Math.min(map.h, y0 + VH + 2);
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileCv(map.L0[y * map.w + x], fr); if (a) b.drawImage(a, Math.round(x * TS - camX), Math.round(y * TS - camY)); const u = map.L1[y * map.w + x]; if (u && TILES[u] && !TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
-      const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS; return { y: ey + (blocks(e) ? 0 : -100), f: () => drawSprite(b, e.pg.spr, ex - camX, ey - camY - (e.pg.spr.startsWith('o:') ? 0 : 2), e.dir, e.moving ? (e.mv < 0.5 ? 1 + (e.x + e.y) % 2 : 0) : (e.pg.spr.startsWith('o:') ? Math.floor(t * 1.5) : 0), P) }; });
+      const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ob = e.pg.spr.startsWith('o:'); return { y: ey + (e.pg.pri === 'above' ? 1000 : blocks(e) ? 0 : -100), f: () => drawSprite(b, e.pg.spr, ex - camX, ey - camY - (ob ? 0 : 2), e.dir, e.moving ? (e.mv < 0.5 ? 1 + (e.x + e.y) % 2 : 0) : ob ? Math.floor(t * 1.5) : e.pg.step ? [1, 0, 2, 0][Math.floor(t * 5) % 4] : 0, P) }; });
       const lead = st.party[0] ? stat(st.party[0]).spr : 'c:hero';
       ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
       ch.sort((a, b2) => a.y - b2.y).forEach(o => o.f());
@@ -446,6 +495,7 @@ const ENG = (() => {
       c.drawImage(buf, 0, 0, W * K, H * K, sx * S, sy * S, cv.width, cv.height);
     }
     c.setTransform(S, 0, 0, S, sx * S, sy * S);
+    if (mode === 'map' && map) drawFx(c);
     if (mode === 'battle' && B) drawBattle(c);
     if (mode === 'title') drawTitle(c);
     if (mode === 'gameover') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); tx(c, 'GAME OVER', W / 2, H / 2 - 12, '#ff4a4a', 20, 'center'); }
@@ -460,13 +510,41 @@ const ENG = (() => {
     if (mode !== 'map' || !map) return;
     if (pl.moving) { pl.mv += dt * SPD; if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }
     if (!pl.moving && !busy && !UI.length && !waiters.length) { const d = ['down', 'left', 'right', 'up'].findIndex(k => held.has(k)); if (d >= 0) tryMove(d); }
+    // 画面の色・タイマー・並列処理
+    const tg = TINTS[st.tint] || TINTS.normal; for (let i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Math.min(1, dt * 4);
+    if (tintC[3] < 0.01 && tg[3] > 0) for (let i = 0; i < 3; i++) tintC[i] = tg[i];
+    if (st.timer && !busy) { st.timer.t -= dt; if (st.timer.t <= 0) { const sw = st.timer.sw; st.timer = null; if (sw) { st.sw[sw] = true; refresh(); autoCheck(); } } }
+    paraCheck();
     evs.forEach(e => {
-      if (e.moving) { e.mv += dt * 3; if (e.mv >= 1) { e.moving = false; e.mv = 0; } return; }
-      if (!e.pg || e.gone || busy) return;
-      if (e.pg.chase && Math.abs(pl.x - e.x) + Math.abs(pl.y - e.y) <= 8) { e.wt -= dt; if (e.wt > 0) return; e.wt = rnd(0.35, 0.7); const dx = pl.x - e.x, dy = pl.y - e.y, ds = Math.abs(dx) > Math.abs(dy) ? [dx < 0 ? 1 : 2, dy < 0 ? 3 : 0] : [dy < 0 ? 3 : 0, dx < 0 ? 1 : 2]; for (const d of ds) { if ((d === 1 || d === 2) && !dx) continue; if ((d === 0 || d === 3) && !dy) continue; const nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d; if (pl.x === nx && pl.y === ny) { if (e.pg.trig === 'touch' && !pl.moving) runEv(e); return; } if (pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; return; } } return; }
-      if (!e.pg.walk) return; e.wt -= dt; if (e.wt > 0) return; e.wt = rnd(1.2, 3.2);
-      const d = Math.floor(Math.random() * 4), nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d;
-      if (Math.abs(nx - e.ev.x) > 3 || Math.abs(ny - e.ev.y) > 3) return; if (!pass(nx, ny, e) || (pl.x === nx && pl.y === ny)) return; e.x = nx; e.y = ny; e.moving = true; e.mv = 0;
+      const pg = e.pg;
+      if (e.moving) { e.mv += dt * SPDS[((pg && pg.spd) || 3) - 1]; if (e.mv >= 1) { e.moving = false; e.mv = 0; } return; }
+      if (!pg || e.gone || busy) return;
+      const m = mtOf(pg), fq = FQ[(pg.freq || 3) - 1]; if (!m) return;
+      e.wt -= dt; if (e.wt > 0) return;
+      const go = d => { const nx = e.x + DX[d], ny = e.y + DY[d]; if (!pg.fix || m === 'route') e.dir = d; if (pl.x === nx && pl.y === ny) { if ((pg.trig === 'evtouch' || (m === 'chase' && pg.trig === 'touch')) && !pl.moving) runEv(e); return 'pl'; } if (pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; return 'ok'; } return ''; };
+      const near = Math.abs(pl.x - e.x) + Math.abs(pl.y - e.y) <= 8;
+      if ((m === 'chase' || m === 'flee') && near) {
+        e.wt = rnd(0.35, 0.7) * fq; const dx = pl.x - e.x, dy = pl.y - e.y;
+        let ds = Math.abs(dx) > Math.abs(dy) ? [dx < 0 ? 1 : 2, dy < 0 ? 3 : 0] : [dy < 0 ? 3 : 0, dx < 0 ? 1 : 2];
+        if (m === 'flee') ds = ds.map(d => 3 - d).concat([0, 1, 2, 3]);
+        for (const d of ds) { if (m === 'chase') { if ((d === 1 || d === 2) && !dx) continue; if ((d === 0 || d === 3) && !dy) continue; } if (go(d)) return; }
+        return;
+      }
+      if (m === 'route') {
+        const S = pg.mroute || []; if (!S.length) return; e.ri = (e.ri || 0) % S.length; const sp = S[e.ri], mv = { D: 0, L: 1, R: 2, U: 3 }, tn = { d: 0, l: 1, r: 2, u: 3 };
+        e.wt = 0.12 * fq;
+        if (sp === 'W') { e.wt = 0.4 * fq; e.ri++; return; }
+        if (sp in tn) { e.dir = tn[sp]; e.ri++; return; }
+        if (sp === 'T') { const dx = pl.x - e.x, dy = pl.y - e.y; e.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); e.ri++; return; }
+        const d = sp === 'F' ? e.dir : mv[sp]; if (d == null) { e.ri++; return; }
+        if (go(d) === 'ok' || ++e.rt > 20) { e.ri++; e.rt = 0; }
+        return;
+      }
+      if (m !== 'rand' && !pg.walk) return;
+      e.wt = rnd(1.2, 3.2) * fq;
+      const d = Math.floor(Math.random() * 4), nx = e.x + DX[d], ny = e.y + DY[d];
+      if (Math.abs(nx - e.ev.x) > 3 || Math.abs(ny - e.ev.y) > 3) { if (!pg.fix) e.dir = d; return; }
+      go(d);
     });
   };
   const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; update(dt); render(); raf = requestAnimationFrame(loop); };
@@ -485,6 +563,6 @@ const ENG = (() => {
     },
     stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit,
-    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _B: () => B, _UI: () => UI,
+    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
 })();

@@ -108,6 +108,38 @@ namespace RPGAtelier
             finally { RmUI(u); }
         }
         static List<CI> Items(params string[] xs) => xs.Select(x => new CI { t = x }).ToList();
+        // 数を 入れる まど: 上下で 数字・左右で けた・決定で おわり
+        async Task<int> NumInput(int d)
+        {
+            var digs = new int[d]; int sel = d - 1; float w = d * 14 + 20, x = (W - w) / 2, y = H - 92;
+            var u = new UIEl();
+            u.draw = () =>
+            {
+                Gfx.Box(x, y, w, 30);
+                for (int i = 0; i < d; i++)
+                {
+                    float xx = x + 10 + i * 14; Tx(digs[i].ToString(), xx + 7, y + 10, "#ffffff", 12, 1);
+                    if (i == sel) { Tx("▲", xx + 7, y + 1, "#ffe680", 7, 1); Tx("▼", xx + 7, y + 23, "#ffe680", 7, 1); }
+                }
+            };
+            UI.Add(u);
+            try
+            {
+                for (;;)
+                {
+                    var k = await Key();
+                    if (k == "up") digs[sel] = (digs[sel] + 1) % 10;
+                    else if (k == "down") digs[sel] = (digs[sel] + 9) % 10;
+                    else if (k == "left") sel = Math.Max(0, sel - 1);
+                    else if (k == "right") sel = Math.Min(d - 1, sel + 1);
+                    else if (k == "a") { AU.SE("ok"); break; }
+                    else continue;
+                    AU.SE("cursor");
+                }
+            }
+            finally { RmUI(u); }
+            int v = 0; foreach (var n in digs) v = v * 10 + n; return v;
+        }
         async Task<bool> AskYN(string q)
         {
             var w = ShowMsg(q, "", true, null);

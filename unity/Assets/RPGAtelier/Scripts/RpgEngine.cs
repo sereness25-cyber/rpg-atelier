@@ -100,29 +100,59 @@ namespace RPGAtelier
             {
                 var ks = new[] { "down", "left", "right", "up" }; int d = Array.FindIndex(ks, k => held.Contains(k)); if (d >= 0) TryMove(d);
             }
+            // 画面の色・タイマー・並列処理
+            var tg = TINTS.TryGetValue(st["tint"].S, out var tt) ? tt : TINTS["normal"];
+            for (int i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Mathf.Min(1, dt * 4);
+            if (tintC[3] < 0.01f && tg[3] > 0) for (int i = 0; i < 3; i++) tintC[i] = tg[i];
+            if (st["timer"].IsObj && !busy)
+            {
+                double left = st["timer"]["t"].D - dt; st["timer"]["t"] = left;
+                if (left <= 0) { int sw = st["timer"]["sw"].I; st["timer"] = JV.Null; if (sw > 0) { st["sw"][sw.ToString()] = true; Refresh(); AutoCheck(); } }
+            }
+            ParaCheck();
             foreach (var e in evs.ToList())
             {
-                if (e.moving) { e.mv += dt * 3; if (e.mv >= 1) { e.moving = false; e.mv = 0; } continue; }
-                if (e.pg == null || e.gone || busy) continue;
-                if (e.pg["chase"].B && Math.Abs(pl.x - e.x) + Math.Abs(pl.y - e.y) <= 8)
+                var pg = e.pg;
+                if (e.moving) { e.mv += dt * SPDS[pg != null ? Lv5(pg["spd"]) : 2]; if (e.mv >= 1) { e.moving = false; e.mv = 0; } continue; }
+                if (pg == null || e.gone || busy) continue;
+                string m = MtOf(pg); float fq = FQ[Lv5(pg["freq"])]; if (m == "") continue;
+                e.wt -= dt; if (e.wt > 0) continue;
+                string Go(int d)
                 {
-                    e.wt -= dt; if (e.wt > 0) continue; e.wt = (float)Rnd(0.35, 0.7);
-                    int dx = pl.x - e.x, dy = pl.y - e.y;
-                    int[] ds = Math.Abs(dx) > Math.Abs(dy) ? new[] { dx < 0 ? 1 : 2, dy < 0 ? 3 : 0 } : new[] { dy < 0 ? 3 : 0, dx < 0 ? 1 : 2 };
+                    int nx = e.x + DX[d], ny = e.y + DY[d]; if (!pg["fix"].B || m == "route") e.dir = d;
+                    if (pl.x == nx && pl.y == ny) { if ((pg["trig"].S == "evtouch" || (m == "chase" && pg["trig"].S == "touch")) && !pl.moving) RunEv(e); return "pl"; }
+                    if (Pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; return "ok"; }
+                    return "";
+                }
+                bool near = Math.Abs(pl.x - e.x) + Math.Abs(pl.y - e.y) <= 8;
+                if ((m == "chase" || m == "flee") && near)
+                {
+                    e.wt = (float)Rnd(0.35, 0.7) * fq; int dx = pl.x - e.x, dy = pl.y - e.y;
+                    var ds = (Math.Abs(dx) > Math.Abs(dy) ? new[] { dx < 0 ? 1 : 2, dy < 0 ? 3 : 0 } : new[] { dy < 0 ? 3 : 0, dx < 0 ? 1 : 2 }).ToList();
+                    if (m == "flee") { ds = ds.Select(d => 3 - d).ToList(); ds.AddRange(new[] { 0, 1, 2, 3 }); }
                     foreach (var d in ds)
                     {
-                        if ((d == 1 || d == 2) && dx == 0) continue; if ((d == 0 || d == 3) && dy == 0) continue;
-                        int nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d;
-                        if (pl.x == nx && pl.y == ny) { if (e.pg["trig"].S == "touch" && !pl.moving) RunEv(e); break; }
-                        if (Pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; break; }
+                        if (m == "chase") { if ((d == 1 || d == 2) && dx == 0) continue; if ((d == 0 || d == 3) && dy == 0) continue; }
+                        if (Go(d) != "") break;
                     }
                     continue;
                 }
-                if (!e.pg["walk"].B) continue; e.wt -= dt; if (e.wt > 0) continue; e.wt = (float)Rnd(1.2, 3.2);
-                int dd = (int)Math.Floor(Rand() * 4), nx2 = e.x + DX[dd], ny2 = e.y + DY[dd]; e.dir = dd;
-                if (Math.Abs(nx2 - e.ev["x"].I) > 3 || Math.Abs(ny2 - e.ev["y"].I) > 3) continue;
-                if (!Pass(nx2, ny2, e) || (pl.x == nx2 && pl.y == ny2)) continue;
-                e.x = nx2; e.y = ny2; e.moving = true; e.mv = 0;
+                if (m == "route")
+                {
+                    var S = pg["mroute"]; if (!S.IsArr || S.Count == 0) continue; e.ri %= S.Count; string sp = S[e.ri].S;
+                    e.wt = 0.12f * fq;
+                    if (sp == "W") { e.wt = 0.4f * fq; e.ri++; continue; }
+                    if (sp.Length == 1 && "dlru".IndexOf(sp[0]) >= 0) { e.dir = "dlru".IndexOf(sp[0]); e.ri++; continue; }
+                    if (sp == "T") { int dx = pl.x - e.x, dy = pl.y - e.y; e.dir = Math.Abs(dx) > Math.Abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); e.ri++; continue; }
+                    int dd0 = sp == "F" ? e.dir : sp.Length == 1 ? "DLRU".IndexOf(sp[0]) : -1; if (dd0 < 0) { e.ri++; continue; }
+                    if (Go(dd0) == "ok" || ++e.rt > 20) { e.ri++; e.rt = 0; }
+                    continue;
+                }
+                if (m != "rand" && !pg["walk"].B) continue;
+                e.wt = (float)Rnd(1.2, 3.2) * fq;
+                int dd = (int)Math.Floor(Rand() * 4), nx2 = e.x + DX[dd], ny2 = e.y + DY[dd];
+                if (Math.Abs(nx2 - e.ev["x"].I) > 3 || Math.Abs(ny2 - e.ev["y"].I) > 3) { if (!pg["fix"].B) e.dir = dd; continue; }
+                Go(dd);
             }
         }
 
@@ -167,7 +197,7 @@ namespace RPGAtelier
             GUI.BeginClip(new Rect(bx, by, W * Gfx.S, H * Gfx.S)); float cx0 = Gfx.OX - bx, cy0 = Gfx.OY - by; Gfx.OX = cx0; Gfx.OY = cy0;
             try
             {
-                if (mode == "map" && map != null) DrawMap();
+                if (mode == "map" && map != null) { DrawMap(); DrawFx(); }
                 if (mode == "battle" && B != null) DrawBattle();
                 if (mode == "title") DrawTitle();
                 if (mode == "gameover") { Gfx.Rect(0, 0, W, H, Color.black); Tx("GAME OVER", W / 2, H / 2 - 12, "#ff4a4a", 20, 1); }
@@ -204,8 +234,8 @@ namespace RPGAtelier
             {
                 if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none") continue;
                 float ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS;
-                bool obj = sp.StartsWith("o:"); int f = e.moving ? (e.mv < 0.5f ? 1 + (e.x + e.y) % 2 : 0) : (obj ? Mathf.FloorToInt(t * 1.5f) : 0); int dir = e.dir;
-                ch.Add((ey + (Blocks(e) ? 0 : -100), () => G.DrawSprite(sp, ex - camX, ey - camY - (obj ? 0 : 2), dir, f)));
+                bool obj = sp.StartsWith("o:"); int f = e.moving ? (e.mv < 0.5f ? 1 + (e.x + e.y) % 2 : 0) : obj ? Mathf.FloorToInt(t * 1.5f) : e.pg["step"].B ? new[] { 1, 0, 2, 0 }[Mathf.FloorToInt(t * 5) % 4] : 0; int dir = e.dir;
+                ch.Add((ey + (e.pg["pri"].S == "above" ? 1000 : Blocks(e) ? 0 : -100), () => G.DrawSprite(sp, ex - camX, ey - camY - (obj ? 0 : 2), dir, f)));
             }
             string lead = Party.Count > 0 ? StatOf(Party[0]).spr : "c:hero";
             int pf = pl.moving ? (pl.mv < 0.5f ? 1 + (pl.x + pl.y) % 2 : 0) : 0;
@@ -215,6 +245,25 @@ namespace RPGAtelier
                 {
                     int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && ti.over) G.DrawTile(u, fr, Mathf.Round(x * TS - camX), Mathf.Round(y * TS - camY));
                 }
+        }
+        // 天気・画面の色・タイマー
+        void DrawFx()
+        {
+            string wt = st["weather"].Or("none");
+            if (wt == "rain" || wt == "storm")
+            {
+                int n = wt == "storm" ? 140 : 70; var col = new Color(180 / 255f, 200 / 255f, 1, 0.6f);
+                for (int i = 0; i < n; i++) { float y = (i * 37 + t * (wt == "storm" ? 300 : 200) + i * 13) % (H + 16) - 8, x = (((i * 53) % W - y * 0.25f + W * 2) % W); Gfx.Rect(x, y, 1, 5, col); }
+            }
+            if (wt == "snow")
+                for (int i = 0; i < 50; i++) { float y = (i * 29 + t * 25 * (1 + (i % 3) * 0.3f)) % (H + 4) - 2, x = (((i * 61 + Mathf.Sin(t + i) * 6) % W) + W) % W; Gfx.Rect(x, y, 2, 2, new Color(1, 1, 1, 0.85f)); }
+            if (tintC[3] > 0.005f) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(tintC[0] / 255f, tintC[1] / 255f, tintC[2] / 255f, tintC[3]));
+            if (wt == "storm" && Mathf.FloorToInt(t * 0.7f) % 7 == 0 && (t * 0.7f) % 1 < 0.08f) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(1, 1, 1, 0.5f));
+            if (st["timer"].IsObj)
+            {
+                int sec = Math.Max(0, (int)Math.Ceiling(st["timer"]["t"].D));
+                Gfx.Box(W - 52, 4, 48, 18); Tx($"{sec / 60}:{sec % 60:00}", W - 28, 8, "#ffffff", 10, 1);
+            }
         }
         void DrawBattle()
         {

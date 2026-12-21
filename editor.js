@@ -186,9 +186,19 @@ const drawMapTo = (c, m, P, o = {}) => {
 const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`])];
 const varName = (P, n) => (n ? `[${n}] ${(P.varNames || {})[n] || '変数' + n}` : '(変数未設定)');
 const VAR_OPS = [['set', '= にする'], ['add', '+ たす'], ['sub', '- ひく'], ['mul', '× かける'], ['div', '÷ わる'], ['mod', '% わった あまり']];
-const VAR_SRC = [['num', '数字'], ['rand', 'ランダムな数'], ['var', 'ほかの変数'], ['gold', 'お金'], ['item', 'アイテムの数'], ['steps', '歩いた歩数'], ['lv', '先頭の仲間の レベル'], ['party', '仲間の人数']];
+const VAR_SRC = [['num', '数字'], ['rand', 'ランダムな数'], ['var', 'ほかの変数'], ['gold', 'お金'], ['item', 'アイテムの数'], ['steps', '歩いた歩数'], ['lv', '先頭の仲間の レベル'], ['party', '仲間の人数'], ['px', '主人公の よこ (X)'], ['py', '主人公の たて (Y)'], ['timer', 'タイマーの のこり秒']];
+const SELFK = [['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']];
+const STATK = [['hp', 'さいだいHP'], ['mp', 'さいだいMP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ']];
+const TINTK = [['normal', 'ふつう'], ['night', '夜'], ['evening', '夕方'], ['sepia', 'セピア (むかし)'], ['dark', 'くらい'], ['red', '赤い (きけん)']];
+const WEATHERK = [['none', 'なし'], ['rain', '雨'], ['storm', 'あらし'], ['snow', '雪']];
+const TRIGS = [['talk', 'Aボタンで しらべる'], ['touch', '主人公から ふれたら'], ['evtouch', 'イベントから ふれたら'], ['auto', 'マップに 入ったら じどうで'], ['para', '並列処理 (ずっと くりかえす)']];
+const MTYPES = [['', 'うごかない'], ['rand', 'うろうろ'], ['chase', '主人公に ちかづく'], ['flee', '主人公から にげる'], ['route', 'きめた ルートを くりかえす']];
+const LV5 = [[1, '1 とても おそい'], [2, '2 おそい'], [3, '3 ふつう'], [4, '4 はやい'], [5, '5 とても はやい']];
+const FQ5 = [[1, '1 とても すくない'], [2, '2 すくない'], [3, '3 ふつう'], [4, '4 おおい'], [5, '5 とても おおい']];
+const PRIS = [['below', '主人公の 下 (ふめる)'], ['same', '主人公と おなじ (ぶつかる)'], ['above', '主人公の 上 (くぐれる)']];
+const VCMP = [['ge', '≧ 以上'], ['le', '≦ 以下'], ['eq', '= おなじ'], ['ne', '≠ ちがう'], ['gt', '> より大きい'], ['lt', '< より小さい']];
 const RSTEP = { U: ['⬆', 'うえへ'], D: ['⬇', 'したへ'], L: ['⬅', 'ひだりへ'], R: ['➡', 'みぎへ'], F: ['⏫', '1歩まえ'], u: ['△', 'うえを むく'], d: ['▽', 'したを むく'], l: ['◁', 'ひだりを むく'], r: ['▷', 'みぎを むく'], T: ['👀', '主人公を みる'], W: ['💤', 'すこし まつ'] };
-const CMD_GROUPS = [['会話・表示', ['msg', 'choice', 'pic', 'fade', 'flash', 'shake', 'wait', 'se', 'bgm']], ['すすみ方', ['if', 'loop', 'break', 'exit', 'common', 'sw', 'self', 'var']], ['ゲーム', ['item', 'gold', 'join', 'leave', 'heal', 'lv', 'battle', 'shop', 'inn', 'save']], ['マップ・移動', ['move', 'route', 'face', 'erase']], ['おわり', ['end', 'gameover']]];
+const CMD_GROUPS = [['会話・表示', ['msg', 'choice', 'num', 'pic', 'fade', 'tint', 'weather', 'flash', 'shake', 'wait', 'se', 'bgm']], ['すすみ方', ['if', 'loop', 'break', 'label', 'jump', 'exit', 'common', 'sw', 'self', 'var', 'timer', 'memo']], ['ゲーム', ['item', 'gold', 'join', 'leave', 'heal', 'hp', 'stat', 'lv', 'battle', 'shop', 'inn', 'save']], ['マップ・移動', ['move', 'evpos', 'route', 'face', 'erase']], ['おわり', ['end', 'gameover']]];
 const CMDS = {
   var: { n: '変数', i: '🔢', f: [{ k: 'n', t: 'var', l: '変数' }, { k: 'op', t: 'sel', l: 'どうする', opts: VAR_OPS }, { k: 'src', t: 'sel', l: 'なにを', opts: VAR_SRC }, { k: 'a', t: 'num', l: c => c.src === 'rand' ? 'いちばん 小さい数' : '数字', when: c => !c.src || c.src === 'num' || c.src === 'rand' }, { k: 'b', t: 'num', l: 'いちばん 大きい数', when: c => c.src === 'rand' }, { k: 'vn', t: 'var', l: 'ほかの変数', when: c => c.src === 'var' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.src === 'item' }], note: 'せりふに {変数1} と書くと、変数1の 数が 表示されます。', d: () => ({ n: 1, op: 'set', src: 'num', a: 0 }), s: (c, P) => `${varName(P, c.n)} ${(VAR_OPS.find(x => x[0] === (c.op || 'set')) || ['', '='])[1].split(' ')[0]} ${c.src === 'rand' ? `ランダム(${c.a | 0}〜${c.b | 0})` : c.src === 'var' ? varName(P, c.vn) : c.src === 'item' ? nm(P.items, c.id) + 'の数' : c.src && c.src !== 'num' ? (VAR_SRC.find(x => x[0] === c.src) || ['', ''])[1] : c.a | 0}` },
   loop: { n: 'くりかえし', i: '🔁', f: [], d: () => ({ br: [[]] }), s: () => '「くりかえしを ぬける」まで くりかえす', br: () => ['くりかえす 中身'] },
@@ -201,7 +211,7 @@ const CMDS = {
   lv: { n: 'レベルアップ', i: '⬆️', f: [{ k: 'a', t: 'actor', l: '仲間 (えらばないと 全員)' }, { k: 'n', t: 'num', l: 'あげる レベル', min: 1, max: 98 }], d: () => ({ a: '', n: 1 }), s: (c, P) => `${c.a ? nm(P.actors, c.a) : 'みんな'}の レベルを ${c.n || 1} あげる` },
   msg: { n: '会話', i: '💬', f: [{ k: 'face', t: 'msgFace', l: '顔' }, { k: 'ex', t: 'msgEx', l: '表情' }, { k: 'name', t: 'text', l: '話す人の名前', ph: 'なくてもOK' }, { k: 'text', t: 'area', l: 'せりふ', ph: '{主人公} と書くと 主人公の名前になります', rows: 4 }], d: () => ({ name: '', text: '' }), s: c => `${c.face && c.face !== '-' ? '🙂 ' : ''}${c.ex ? '(' + EXN[c.ex] + ') ' : ''}${c.name ? c.name + '「' : '「'}${(c.text || '').replace(/\n/g, ' ').slice(0, 30)}」` },
   choice: { n: 'はい/いいえ', i: '❓', f: [{ k: 'q', t: 'area', l: '問いかけ(なくてもOK)', rows: 2 }, { k: 'opts', t: 'opts', l: 'せんたくし' }], d: () => ({ q: '', opts: ['はい', 'いいえ'], br: [[], []] }), s: c => `${c.q ? c.q.slice(0, 16) + ' ' : ''}[${(c.opts || []).join(' / ')}]`, br: c => (c.opts || []).map(o => `「${o}」のとき`) },
-  if: { n: 'もしも…', i: '🔀', f: [{ k: 'k', t: 'sel', l: 'しらべること', opts: [['sw', 'スイッチ'], ['var', '変数'], ['self', 'セルフスイッチ'], ['item', 'アイテムを もっている'], ['gold', 'お金が ある'], ['party', '仲間に いる'], ['rand', '確率 (運だめし)'], ['dir', '主人公の むき']] }, { k: 'vn', t: 'var', l: '変数', when: c => c.k === 'var' }, { k: 'cmp', t: 'sel', l: 'くらべ方', opts: [['eq', '= おなじ'], ['ne', '≠ ちがう'], ['ge', '≧ 以上'], ['le', '≦ 以下'], ['gt', '> より大きい'], ['lt', '< より小さい']], when: c => c.k === 'var' }, { k: 'val', t: 'num', l: 'くらべる数', when: c => c.k === 'var' }, { k: 'pct', t: 'num', l: '何% で そうなる', min: 0, max: 100, when: c => c.k === 'rand' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS.slice(1), numv: 1, when: c => c.k === 'dir' }, { k: 'n', t: 'sw', l: 'スイッチ', when: c => c.k === 'sw' }, { k: 'on', t: 'bool', l: 'ONのとき (チェックなしで OFFのとき)', when: c => c.k === 'sw' || c.k === 'self' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.k === 'item' }, { k: 'n', t: 'num', l: 'いくら以上', min: 0, when: c => c.k === 'gold' }, { k: 'a', t: 'actor', l: '仲間', when: c => c.k === 'party' }], d: () => ({ k: 'sw', n: 1, on: true, br: [[], []] }), s: (c, P) => c.k === 'var' ? `${varName(P, c.vn)} ${({ eq: '=', ne: '≠', ge: '≧', le: '≦', gt: '>', lt: '<' })[c.cmp || 'eq']} ${c.val | 0}？` : c.k === 'self' ? `セルフスイッチが ${c.on !== false ? 'ON' : 'OFF'}？` : c.k === 'rand' ? `${c.pct | 0}% の 確率で？` : c.k === 'dir' ? `主人公が ${(DIRS.find(x => +x[0] === (c.dir | 0)) || ['', '?'])[1]} むき？` : c.k === 'item' ? `${nm(P.items, c.id)}を もっている？` : c.k === 'gold' ? `お金が ${c.n}G 以上？` : c.k === 'party' ? `${nm(P.actors, c.a)}が 仲間？` : `${swName(P, c.n)} が ${c.on !== false ? 'ON' : 'OFF'}？`, br: () => ['そうなら', 'ちがったら'] },
+  if: { n: 'もしも…', i: '🔀', f: [{ k: 'k', t: 'sel', l: 'しらべること', opts: [['sw', 'スイッチ'], ['var', '変数'], ['self', 'セルフスイッチ'], ['item', 'アイテムを もっている'], ['gold', 'お金が ある'], ['party', '仲間に いる'], ['rand', '確率 (運だめし)'], ['dir', '主人公の むき'], ['timer', 'タイマーが うごいている']] }, { k: 'vn', t: 'var', l: '変数', when: c => c.k === 'var' }, { k: 'sk', t: 'sel', l: 'セルフスイッチ', opts: SELFK, when: c => c.k === 'self' }, { k: 'cmp', t: 'sel', l: 'くらべ方', opts: [['eq', '= おなじ'], ['ne', '≠ ちがう'], ['ge', '≧ 以上'], ['le', '≦ 以下'], ['gt', '> より大きい'], ['lt', '< より小さい']], when: c => c.k === 'var' }, { k: 'val', t: 'num', l: 'くらべる数', when: c => c.k === 'var' }, { k: 'pct', t: 'num', l: '何% で そうなる', min: 0, max: 100, when: c => c.k === 'rand' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS.slice(1), numv: 1, when: c => c.k === 'dir' }, { k: 'n', t: 'sw', l: 'スイッチ', when: c => c.k === 'sw' }, { k: 'on', t: 'bool', l: 'ONのとき (チェックなしで OFFのとき)', when: c => c.k === 'sw' || c.k === 'self' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.k === 'item' }, { k: 'n', t: 'num', l: 'いくら以上', min: 0, when: c => c.k === 'gold' }, { k: 'a', t: 'actor', l: '仲間', when: c => c.k === 'party' }], d: () => ({ k: 'sw', n: 1, on: true, br: [[], []] }), s: (c, P) => c.k === 'var' ? `${varName(P, c.vn)} ${({ eq: '=', ne: '≠', ge: '≧', le: '≦', gt: '>', lt: '<' })[c.cmp || 'eq']} ${c.val | 0}？` : c.k === 'self' ? `セルフスイッチ${c.sk || 'A'}が ${c.on !== false ? 'ON' : 'OFF'}？` : c.k === 'timer' ? 'タイマーが うごいている？' : c.k === 'rand' ? `${c.pct | 0}% の 確率で？` : c.k === 'dir' ? `主人公が ${(DIRS.find(x => +x[0] === (c.dir | 0)) || ['', '?'])[1]} むき？` : c.k === 'item' ? `${nm(P.items, c.id)}を もっている？` : c.k === 'gold' ? `お金が ${c.n}G 以上？` : c.k === 'party' ? `${nm(P.actors, c.a)}が 仲間？` : `${swName(P, c.n)} が ${c.on !== false ? 'ON' : 'OFF'}？`, br: () => ['そうなら', 'ちがったら'] },
   item: { n: 'アイテム', i: '🎁', f: [{ k: 'id', t: 'item', l: 'アイテム' }, { k: 'n', t: 'num', l: 'かず (マイナスで へらす)' }], d: P => ({ id: (P.items[0] || {}).id, n: 1 }), s: (c, P) => `${nm(P.items, c.id)} ${c.n >= 0 ? '+' : ''}${c.n}` },
   gold: { n: 'お金', i: '💰', f: [{ k: 'n', t: 'num', l: 'ゴールド (マイナスで へらす)' }], d: () => ({ n: 50 }), s: c => `${c.n >= 0 ? '+' : ''}${c.n} G` },
   move: { n: '場所移動', i: '🚪', f: [{ k: 'pos', t: 'pos', l: 'いく場所' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], d: P => ({ map: P.maps[0].id, x: 0, y: 0, dir: '' }), s: (c, P) => `${nm(P.maps, c.map)} (${c.x}, ${c.y})` },
@@ -209,7 +219,17 @@ const CMDS = {
   shop: { n: 'お店', i: '🏪', f: [{ k: 'items', t: 'itemsM', l: '売るもの' }], d: P => ({ items: P.items.filter(i => i.kind !== 'key').slice(0, 4).map(i => i.id) }), s: (c, P) => (c.items || []).map(id => nm(P.items, id)).join('・') },
   inn: { n: '宿屋', i: '🛏', f: [{ k: 'price', t: 'num', l: 'ねだん', min: 0 }], d: () => ({ price: 10 }), s: c => `${c.price}G` },
   sw: { n: 'スイッチ', i: '🔘', f: [{ k: 'n', t: 'sw', l: 'スイッチ', none: '(えらぶ)' }, { k: 'on', t: 'bool', l: 'ONにする (チェックなしで OFF)' }], d: () => ({ n: 1, on: true }), s: (c, P) => `${swName(P, c.n)} を ${c.on ? 'ON' : 'OFF'}`, note: 'スイッチは「イベントのページ」の条件に つかえます。' },
-  self: { n: 'セルフスイッチ', i: '🔸', f: [{ k: 'on', t: 'bool', l: 'ONにする' }], d: () => ({ on: true }), s: c => `このイベントだけの スイッチを ${c.on ? 'ON' : 'OFF'}` },
+  self: { n: 'セルフスイッチ', i: '🔸', f: [{ k: 'k', t: 'sel', l: 'セルフスイッチ', opts: SELFK }, { k: 'on', t: 'bool', l: 'ONにする' }], note: 'このイベントだけの スイッチです。A〜D の 4つ あります。', d: () => ({ k: 'A', on: true }), s: c => `セルフスイッチ${c.k || 'A'} を ${c.on ? 'ON' : 'OFF'}` },
+  label: { n: 'ラベル', i: '🏷', f: [{ k: 'name', t: 'text', l: 'ラベルの 名前' }], note: '「ラベルへ ジャンプ」で ここに とべます。', d: () => ({ name: 'ここ' }), s: c => `🏷 ${c.name || ''}` },
+  jump: { n: 'ラベルへ ジャンプ', i: '↪️', f: [{ k: 'name', t: 'text', l: 'とびさきの ラベルの 名前' }], note: 'おなじ ならびの 中に ある ラベルへ とびます。', d: () => ({ name: 'ここ' }), s: c => `「${c.name || ''}」へ とぶ` },
+  memo: { n: 'メモ', i: '📝', f: [{ k: 'text', t: 'area', l: 'メモ (ゲームには でません)' }], d: () => ({ text: '' }), s: c => '📝 ' + (c.text || '').replace(/\n/g, ' ').slice(0, 30) },
+  timer: { n: 'タイマー', i: '⏱', f: [{ k: 'k', t: 'sel', l: 'どうする', opts: [['start', 'スタート'], ['stop', 'とめる']] }, { k: 't', t: 'num', l: '秒', min: 1, max: 5999, when: c => c.k !== 'stop' }, { k: 'sw', t: 'sw', l: '0に なったら ONにする スイッチ', none: '(なし)', when: c => c.k !== 'stop' }], note: '画面の 右上に のこり時間が でます。', d: () => ({ k: 'start', t: 60, sw: 0 }), s: (c, P) => c.k === 'stop' ? 'タイマーを とめる' : `${c.t | 0}秒 → ${c.sw ? swName(P, c.sw) + ' を ON' : '(なし)'}` },
+  num: { n: '数の入力', i: '🔢', f: [{ k: 'n', t: 'var', l: '入れた数を しまう 変数' }, { k: 'd', t: 'num', l: 'けた数', min: 1, max: 6 }], note: 'うえ・した で 数字、ひだり・みぎ で けたを かえて、決定で おわり。', d: () => ({ n: 1, d: 2 }), s: (c, P) => `${c.d || 2}けた → ${varName(P, c.n)}` },
+  tint: { n: '画面の色', i: '🎨', f: [{ k: 'k', t: 'sel', l: '色', opts: TINTK }], d: () => ({ k: 'night' }), s: c => (TINTK.find(x => x[0] === c.k) || ['', ''])[1] + ' に する' },
+  weather: { n: '天気', i: '🌧', f: [{ k: 'k', t: 'sel', l: '天気', opts: WEATHERK }], d: () => ({ k: 'rain' }), s: c => (WEATHERK.find(x => x[0] === c.k) || ['', ''])[1] },
+  hp: { n: 'HP・MPを かえる', i: '💗', f: [{ k: 'a', t: 'actor', l: '仲間 (えらばないと 全員)' }, { k: 'k', t: 'sel', l: 'どれ', opts: [['hp', 'HP'], ['mp', 'MP']] }, { k: 'n', t: 'num', l: 'ふやす数 (マイナスで へらす)' }, { k: 'kill', t: 'bool', l: 'HPが 0に なっても いい (たおれる)', when: c => c.k !== 'mp' }], d: () => ({ a: '', k: 'hp', n: -10 }), s: (c, P) => `${c.a ? nm(P.actors, c.a) : 'みんな'}の ${c.k === 'mp' ? 'MP' : 'HP'} ${(c.n | 0) >= 0 ? '+' : ''}${c.n | 0}` },
+  stat: { n: 'つよさを かえる', i: '💪', f: [{ k: 'a', t: 'actor', l: '仲間 (えらばないと 全員)' }, { k: 'k', t: 'sel', l: 'どれ', opts: STATK }, { k: 'n', t: 'num', l: 'あげる数 (マイナスで さげる)' }, { k: 'show', t: 'bool', l: 'メッセージを だす' }], d: () => ({ a: '', k: 'atk', n: 5, show: true }), s: (c, P) => `${c.a ? nm(P.actors, c.a) : 'みんな'}の ${(STATK.find(x => x[0] === c.k) || ['', ''])[1]} ${(c.n | 0) >= 0 ? '+' : ''}${c.n | 0}` },
+  evpos: { n: 'イベントの 場所', i: '📌', f: [{ k: 'who', t: 'sel', l: 'うごかすのは', opts: () => [['this', 'このイベント'], ['player', '主人公'], ...((Editor.m && Editor.m.events) || []).map(e => ['ev:' + e.id, 'イベント: ' + (e.name || '?')])] }, { k: 'how', t: 'sel', l: 'どこへ', opts: [['xy', 'このマップの 場所'], ['front', '主人公の 目の前']] }, { k: 'x', t: 'num', l: 'X (よこ)', min: 0, when: c => c.how !== 'front' }, { k: 'y', t: 'num', l: 'Y (たて)', min: 0, when: c => c.how !== 'front' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], note: 'おなじ マップの 中で すぐに ワープします。場所は マップの マスの 番号です。', d: () => ({ who: 'this', how: 'xy', x: 0, y: 0, dir: '' }), s: c => `${c.who === 'player' ? '主人公' : c.who && c.who.startsWith('ev:') ? 'ほかのイベント' : 'このイベント'} → ${c.how === 'front' ? '主人公の 目の前' : `(${c.x | 0}, ${c.y | 0})`}` },
   join: { n: '仲間がふえる', i: '🤝', f: [{ k: 'a', t: 'actor', l: '仲間' }, { k: 'lv', t: 'num', l: 'レベル (0で はじめの レベル)', min: 0, max: 99 }], d: P => ({ a: (P.actors[1] || P.actors[0] || {}).id, lv: 0 }), s: (c, P) => `${nm(P.actors, c.a)} が 仲間に` },
   leave: { n: '仲間がはなれる', i: '👋', f: [{ k: 'a', t: 'actor', l: '仲間' }], d: P => ({ a: (P.actors[1] || {}).id }), s: (c, P) => `${nm(P.actors, c.a)} が はなれる` },
   heal: { n: '全回復', i: '💖', f: [], d: () => ({}), s: () => 'みんなの HP・MP を まんたんに' },
@@ -292,25 +312,43 @@ const editEvent = (P, m, ev, onDone) => {
   };
   const page = () => {
     const p = w.pages[pi], b = $('#pbody', body); b.innerHTML = '';
-    p.cond = p.cond || {};
+    p.cond = p.cond || {}; if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
     b.append(h(`<p class="note">ページは うしろほど 強い。条件に あう いちばん うしろの ページが つかわれます。</p>`));
-    b.append(Form(p, [
-      { k: 'spr', t: 'spr', l: '見た目' },
-      { k: 'trig', t: 'sel', l: 'はじまり方', opts: [['talk', 'Aボタンで しらべる'], ['touch', 'ふれたら'], ['auto', 'マップに 入ったら じどうで']] },
-      { k: 'dir', t: 'sel', l: 'さいしょの むき', opts: DIRS.slice(1), numv: 1 },
-      { k: 'walk', t: 'bool', l: 'うろうろ 歩く' },
-      { k: 'fix', t: 'bool', l: '話しかけても ふりむかない' },
-      { k: 'through', t: 'bool', l: 'すりぬけられる' },
-      { k: 'chase', t: 'bool', l: '主人公に ちかづいてくる' },
-    ], P));
     b.append(h(`<div class="sgrp">このページが でる 条件</div>`));
     b.append(Form(p.cond, [
       { k: 'sw', t: 'sw', l: 'スイッチが ON' },
-      { k: 'self', t: 'bool', l: 'このイベントの セルフスイッチが ON' },
-      { k: 'item', t: 'item', l: 'アイテムを もっている' },
+      { k: 'sw2', t: 'sw', l: 'もう1つの スイッチも ON' },
       { k: 'v', t: 'var', l: '変数が', none: '(なし)' },
-      { k: 'vv', t: 'num', l: 'この数 以上', when: c => c.v },
+      { k: 'vc', t: 'sel', l: 'くらべ方', opts: VCMP, when: c => c.v },
+      { k: 'vv', t: 'num', l: 'くらべる数', when: c => c.v },
+      { k: 'self', t: 'bool', l: 'このイベントの セルフスイッチが ON' },
+      { k: 'selfK', t: 'sel', l: 'どの セルフスイッチ', opts: SELFK, when: c => c.self },
+      { k: 'item', t: 'item', l: 'アイテムを もっている' },
       { k: 'actor', t: 'actor', l: '仲間に いる' },
+    ], P));
+    b.append(h(`<div class="sgrp">見た目</div>`));
+    b.append(Form(p, [
+      { k: 'spr', t: 'spr', l: '見た目' },
+      { k: 'dir', t: 'sel', l: 'さいしょの むき', opts: DIRS.slice(1), numv: 1 },
+    ], P));
+    b.append(h(`<div class="sgrp">うごき方 (自律移動)</div>`));
+    b.append(Form(p, [
+      { k: 'mt', t: 'sel', l: 'うごき方', opts: MTYPES, wide: true },
+      { k: 'mroute', t: 'route', l: 'くりかえす ルート', when: c => c.mt === 'route' },
+      { k: 'spd', t: 'sel', l: 'はやさ', opts: LV5, numv: 1, when: c => !!c.mt },
+      { k: 'freq', t: 'sel', l: 'うごく 回数', opts: FQ5, numv: 1, when: c => !!c.mt },
+      { k: 'walk', t: 'bool', l: '主人公が とおくに いる時は うろうろ', when: c => c.mt === 'chase' || c.mt === 'flee' },
+    ], P));
+    b.append(h(`<div class="sgrp">オプション</div>`));
+    b.append(Form(p, [
+      { k: 'pri', t: 'sel', l: '主人公との かさなり', opts: PRIS, wide: true },
+      { k: 'step', t: 'bool', l: 'とまっていても 足ぶみ する' },
+      { k: 'fix', t: 'bool', l: 'むきを かえない (話しかけても ふりむかない)' },
+      { k: 'through', t: 'bool', l: 'すりぬけられる' },
+    ], P));
+    b.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`));
+    b.append(Form(p, [
+      { k: 'trig', t: 'sel', l: 'はじまり方', opts: TRIGS, wide: true },
     ], P));
     b.append(h(`<div class="sgrp">すること</div>`));
     p.cmds = p.cmds || []; b.append(CmdList(P, p.cmds));

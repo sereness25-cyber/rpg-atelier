@@ -75,7 +75,7 @@ namespace RPGAtelier.Tools
         GameData G; JV P;
         bool dirty;
         int tab;
-        static readonly string[] TABS = { "🗺 マップ", "🎭 イベント", "📦 データ", "⚙️ コモンイベント", "🔧 ゲームの設定" };
+        static readonly string[] TABS = { "🗺 マップ と イベント", "📦 データ", "⚙️ コモンイベント", "🔧 ゲームの設定" };
         readonly List<Action> pending = new List<Action>();
         Vector2 sc0, sc1, sc2, sc3;
 
@@ -134,10 +134,9 @@ namespace RPGAtelier.Tools
                 switch (tab)
                 {
                     case 0: MapTab(); break;
-                    case 1: EventTab(); break;
-                    case 2: DataTab(); break;
-                    case 3: CommonTab(); break;
-                    case 4: SettingsTab(); break;
+                    case 1: DataTab(); break;
+                    case 2: CommonTab(); break;
+                    case 3: SettingsTab(); break;
                 }
             }
             Flush();
