@@ -98,6 +98,16 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .sprb canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 .sprb.big canvas { width: 64px; height: 64px; }
 .posb { justify-content: flex-start; }
+.frow.hdr { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.frow.hdr .fl { font-size: 15px; color: var(--tx); }
+.faceb { justify-content: flex-start; gap: 14px; padding: 10px; }
+.fbox { width: 96px; height: 96px; border-radius: 14px; overflow: hidden; background: var(--bg); flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line); }
+.fbox img { width: 100%; height: 100%; object-fit: cover; }
+.fbox .fph { width: 64px; height: 64px; image-rendering: pixelated; opacity: .55; }
+.ftx { display: flex; flex-direction: column; align-items: flex-start; }
+.ftx small { color: var(--tx2); font-weight: 400; font-size: 12px; }
+.fgrid .scell img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; image-rendering: auto; }
+.fnone { font-size: 15px; color: var(--tx2); }
 .sgrp { font-weight: 700; margin: 14px 0 6px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .sgrp small { color: var(--tx2); font-weight: 400; }
 .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }

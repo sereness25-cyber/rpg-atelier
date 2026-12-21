@@ -33,6 +33,8 @@ const Form = (o, spec, P, onCh) => {
         case 'skillLv': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="skl"></div>`); a.forEach((x, i) => { const r = h(`<div class="sklr"></div>`), s = sel(P.skills.map(s => [s.id, s.name]), x.s), n = h(`<input class="inp num" type="number" min="1" max="99" value="${x.lv}">`), d = h(`<button class="btn sm ic">✕</button>`); s.onchange = () => { x.s = s.value; onCh && onCh(f.k); }; n.oninput = () => { x.lv = Math.max(1, +n.value || 1); onCh && onCh(f.k); }; d.onclick = e => { e.preventDefault(); a.splice(i, 1); set(a, 1); }; r.append(s, h('<span>レベル</span>'), n, h('<span>で</span>'), d); inp.append(r); }); const add = h(`<button class="btn sm">＋ おぼえる わざ</button>`); add.onclick = e => { e.preventDefault(); if (P.skills[0]) { a.push({ s: P.skills[0].id, lv: 1 }); set(a, 1); } }; inp.append(add); break; }
         case 'opts': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = ['はい', 'いいえ']); inp = h(`<div class="optl"></div>`); a.forEach((x, i) => { const r = h(`<div class="sklr"><input class="inp" value="${esc(x)}"></div>`); $('input', r).oninput = e => { a[i] = e.target.value; onCh && onCh(f.k); }; if (a.length > 2) { const d = h(`<button class="btn sm ic">✕</button>`); d.onclick = e => { e.preventDefault(); a.splice(i, 1); if (o.br) o.br.splice(i, 1); set(a, 1); }; r.append(d); } inp.append(r); }); if (a.length < 4) { const add = h(`<button class="btn sm">＋ せんたくし</button>`); add.onclick = e => { e.preventDefault(); a.push('?'); if (o.br) o.br.push([]); set(a, 1); }; inp.append(add); } break; }
         case 'pos': { row.classList.add('wide'); const m = P.maps.find(m => m.id === o.map); inp = h(`<button class="btn posb">📍 ${esc(m ? m.name : '(えらんでね)')} ${m ? `(${o.x}, ${o.y})` : ''}</button>`); inp.onclick = async e => { e.preventDefault(); const r = await pickPos(P, o.map, o.x, o.y); if (r) { o.map = r.map; o.x = r.x; o.y = r.y; onCh && onCh('pos'); draw(); } }; break; }
+        case 'hdr': row.classList.add('wide', 'hdr'); break;
+        case 'face': { row.classList.add('wide'); inp = h(`<button class="btn faceb"><span class="fbox"></span><span class="ftx"><b>${v ? '顔を かえる' : '顔を えらぶ'}</b><small>タップして 画像を えらぶ</small></span></button>`); drawFace($('.fbox', inp), o, P); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v); if (r != null) set(r, 1); }; break; }
         case 'spr': { inp = h(`<button class="btn sprb"><canvas width="32" height="32"></canvas><span>${esc(spriteName(v || 'none'))}</span></button>`); drawSpr($('canvas', inp), v); inp.onclick = async e => { e.preventDefault(); const r = await pickSprite(P, v, f.chars); if (r != null) set(r, 1); }; break; }
         case 'art': { row.classList.add('wide'); inp = h(`<button class="btn sprb big"><canvas width="64" height="64"></canvas><span>えらぶ</span></button>`); const c = $('canvas', inp).getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(enemyCv(o, P), 0, 0, 64, 64); inp.onclick = async e => { e.preventDefault(); const r = await pickArt(P, o); if (r) { Object.assign(o, r); EC.clear(); onCh && onCh('art'); draw(); } }; break; }
       }
@@ -45,6 +47,24 @@ const Form = (o, spec, P, onCh) => {
 };
 const swOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}: ${P.swNames[i + 1] || 'スイッチ' + (i + 1)}`])];
 const drawSpr = (cv, id, P2) => { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false; const s = id && id !== 'none' && spriteSheet(id, P2 || Editor.P); if (s) c.drawImage(s, 0, 0, 16, 16, 0, 0, cv.width, cv.height); else { c.strokeStyle = '#99a'; c.setLineDash([3, 3]); c.strokeRect(2, 2, cv.width - 4, cv.height - 4); } };
+
+/* ---------- 顔 ---------- */
+// 顔の画像があれば それを、なければ 歩くすがたを 大きくして 仮の顔に
+const drawFace = (box, a, P) => {
+  box.innerHTML = ''; const u = a.face && P.images[a.face];
+  if (u) { box.append(h(`<img src="${u}" alt="">`)); return; }
+  const c = h('<canvas width="64" height="64" class="fph"></canvas>'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; const s = a.spr && spriteSheet(a.spr, P); if (s) x.drawImage(s, 2, 0, 12, 10, 4, 6, 56, 47); box.append(c);
+};
+const faceFromImg = im => { const S = 160, c = mkc(S, S), x = c.getContext('2d'), w = im.naturalWidth || im.width, hh = im.naturalHeight || im.height, k = Math.min(w, hh); x.imageSmoothingQuality = 'high'; x.drawImage(im, (w - k) / 2, (hh - k) / 2, k, k, 0, 0, S, S); return c.toDataURL('image/png'); };
+const pickFace = (P, cur) => new Promise(ok => {
+  let done = false; const body = h(`<div><div class="sgrid fgrid" id="fg"></div><p class="note">画像は まんなかを 正方形に 切りとって つかいます。</p></div>`);
+  const s = sheet({ title: '顔をえらぶ', body, full: true, onClose: () => { if (!done) ok(null); } });
+  const g = $('#fg', body);
+  const add = h(`<button class="scell add"><b>＋</b><small>画像から</small></button>`); g.append(add);
+  const none = h(`<button class="scell ${!cur ? 'on' : ''}"><b class="fnone">なし</b><small>歩くすがたを つかう</small></button>`); none.onclick = () => { done = true; ok(''); s.close(); }; g.append(none);
+  Object.keys(P.images).filter(k => k.startsWith('f')).forEach(k => { const b = h(`<button class="scell ${cur === k ? 'on' : ''}"><img src="${P.images[k]}" alt=""><small>顔</small></button>`); b.onclick = () => { done = true; ok(k); s.close(); }; g.append(b); });
+  add.onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { const im = await readImg(f), id = 'f' + uid(); P.images[id] = faceFromImg(im); await loadImgs(P); done = true; ok(id); s.close(); } catch { toast('画像を よめませんでした'); } };
+});
 
 /* ---------- えらぶ画面 ---------- */
 const pickSprite = (P, cur, onlyChars) => new Promise(ok => {
@@ -401,7 +421,7 @@ const Editor = {
       const sub = k === 'actors' ? `Lv${o.lv} HP${o.hp} MP${o.mp} こうげき${o.atk} ぼうぎょ${o.def}` : k === 'enemies' ? `HP${o.hp} こうげき${o.atk} けいけんち${o.exp} ${o.gold}G` : k === 'items' ? `${(ITEM_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・${o.price}G` : `${(SKILL_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・MP${o.mp}`;
       const r = h(`<button class="drow"><canvas width="40" height="40"></canvas><div><b>${esc(o.name)}</b><small>${esc(sub)}</small></div>${k === 'actors' && P.party.includes(o.id) ? '<span class="tag">さいしょの仲間</span>' : ''}</button>`);
       const c = $('canvas', r).getContext('2d'); c.imageSmoothingEnabled = false;
-      if (k === 'actors') { const s = spriteSheet(o.spr, P); if (s) c.drawImage(s, 0, 0, 16, 16, 4, 4, 32, 32); }
+      if (k === 'actors') { const fi = o.face && IMGS.get(P.images[o.face]); if (fi) { c.imageSmoothingEnabled = true; c.drawImage(fi, 0, 0, 40, 40); } else { const s = spriteSheet(o.spr, P); if (s) c.drawImage(s, 0, 0, 16, 16, 4, 4, 32, 32); } }
       else if (k === 'enemies') c.drawImage(enemyCv(o, P), 4, 4, 32, 32);
       else { c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k === 'items' ? { heal: '🌿', mp: '💧', revive: '🍃', weapon: '🗡️', armor: '🛡️', key: '🔑' }[o.kind] || '📦' : { atk: '🔥', all: '⚡', heal: '💚', healall: '💖' }[o.kind] || '✨', 20, 22); }
       r.onclick = () => Editor.editData(k, o);
@@ -417,7 +437,7 @@ const Editor = {
   editData(k, o, isNew) {
     const P = Editor.P, w = clone(o); let done = false;
     const spec = {
-      actors: [{ k: 'name', t: 'text', l: '名前' }, { k: 'spr', t: 'spr', l: '見た目', chars: true }, { k: 'lv', t: 'num', l: 'はじめのレベル', min: 1, max: 99 }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 9999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'skills', t: 'skillLv', l: 'おぼえる わざ' }],
+      actors: [{ k: 'face', t: 'face', l: '顔' }, { k: 'name', t: 'text', l: '名前', wide: true }, { k: 'lv', t: 'num', l: 'はじめのレベル', min: 1, max: 99 }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 9999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'skills', t: 'skillLv', l: 'おぼえる わざ' }, { t: 'hdr', l: 'マップで 歩く すがた' }, { k: 'spr', t: 'spr', l: 'フィールドや 町を 歩くときの すがた', chars: true, wide: true }],
       enemies: [{ k: 'name', t: 'text', l: '名前' }, { k: 'art', t: 'art', l: '見た目' }, { k: 'big', t: 'bool', l: '大きく 表示する (ボス用)' }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 99999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'exp', t: 'num', l: 'けいけんち', min: 0, max: 99999 }, { k: 'gold', t: 'num', l: 'お金', min: 0, max: 99999 }, { k: 'drop', t: 'item', l: 'おとすアイテム' }, { k: 'rate', t: 'num', l: 'おとす確率(%)', min: 0, max: 100, when: x => x.drop }, { k: 'skills', t: 'skillsM', l: 'つかう わざ' }],
       items: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: ITEM_KINDS }, { k: 'val', t: 'num', l: o => ({ heal: 'かいふくする HP', mp: 'かいふくする MP', revive: 'いきかえった時の HP(%)', weapon: 'こうげき +', armor: 'ぼうぎょ +', key: '(つかわない)' }[o.kind]), min: 0, max: 9999 }, { k: 'price', t: 'num', l: 'ねだん', min: 0, max: 99999 }, { k: 'desc', t: 'text', l: 'せつめい' }],
       skills: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: SKILL_KINDS }, { k: 'mp', t: 'num', l: 'つかう MP', min: 0, max: 999 }, { k: 'power', t: 'num', l: 'いりょく', min: 0, max: 9999 }, { k: 'phys', t: 'bool', l: 'こうげき力で ダメージが かわる (剣わざ)', when: x => x.kind === 'atk' || x.kind === 'all' }, { k: 'desc', t: 'text', l: 'せつめい' }],
