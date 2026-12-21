@@ -138,18 +138,27 @@ const spriteSheet = (id, P) => {
   SC.set(id, c); return c;
 };
 const IMGS = new Map();   // dataURL → Image
-const loadImgs = P => Promise.all([...pcUsed(P).flatMap(k => [pcLoad(k, P), pcLoad(k + '_face', P)]), ...Object.values((P && P.images) || {}).map(u => IMGS.has(u) ? 0 : new Promise(ok => { const im = new Image(); im.onload = () => { IMGS.set(u, im); ok(); }; im.onerror = ok; im.src = u; }))]);
+const loadImgs = P => Promise.all([...pcUsed(P).flatMap(pcFiles).map(n => pcLoad(n, P)), ...Object.values((P && P.images) || {}).map(u => IMGS.has(u) ? 0 : new Promise(ok => { const im = new Image(); im.onload = () => { IMGS.set(u, im); ok(); }; im.onerror = ok; im.src = u; }))]);
 // イラストのキャラ 'pc:<key>' → chars/<key>.png (96x128 のコマ 3列×4方向 / 列: 一歩・立ち・一歩)
 const PCHARS = [["squire", "見習い騎士"], ["traveler", "旅の少女"], ["cookgirl", "コックの女の子"], ["miner", "鉱夫"], ["bookgirl", "本好きの少女"], ["lady", "お嬢さま"], ["waitress", "看板娘"], ["postman", "郵便屋さん"], ["tailor", "仕立て屋"], ["grandpa", "おじいさん"], ["grandma", "おばあさん"], ["florist", "花かんむりの少女"], ["sunny", "ひまわりの女の子"], ["villageboy", "村の少年"], ["farmgirl", "村娘"], ["cook", "コックさん"], ["farmboy", "農家の少年"], ["forestboy", "森の少年"], ["monk", "修行僧"], ["catmaid", "ネコ耳メイド"], ["dancer", "おどり子"], ["pirate", "女海賊"], ["ninja", "くノ一"], ["alchemist", "錬金術師"], ["samurai", "わかざむらい"], ["elf", "エルフ"], ["smith", "かじ屋"], ["queen", "女王さま"], ["baker", "パン屋の娘"], ["sailor", "水兵"], ["witch", "魔女っ子"], ["rogue", "黒の剣士"], ["hero", "勇者"]];
-const PCN = Object.fromEntries(PCHARS);
+// 顔だけの キャラ
+const PFONLY = [["bard", "吟遊詩人"], ["carpenter", "大工"], ["darklord", "魔王"], ["doctor", "博士"], ["dragoon", "竜騎士"], ["fisher", "漁師のおじいさん"], ["fruit", "くだもの屋さん"], ["merchant", "旅の商人"], ["priest", "神官"], ["prince", "王子さま"], ["ranger", "狩人"], ["sage", "賢者"]];
+const PCN = Object.fromEntries([...PCHARS, ...PFONLY]);
+const PCS = new Set(PCHARS.map(a => a[0]));
+// 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
+const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ'];
+const PEX = new Set(['alchemist', 'cook', 'bard', 'waitress', 'forestboy', 'carpenter', 'catmaid', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'fisher', 'florist', 'fruit', 'sunny', 'grandma', 'grandpa', 'squire', 'postman', 'monk', 'farmgirl', 'ninja', 'pirate', 'queen', 'bard', 'baker', 'hero', 'witch', 'merchant', 'priest', 'prince', 'ranger', 'sage', 'sailor', 'samurai']);
+const hasEx = k => !!k && k.startsWith('pc:') && PEX.has(k.slice(3));
+const pcFaceFile = (k, ex) => k + (ex > 0 && PEX.has(k) ? '_e' + ex : '_face');
+const pcFiles = k => [...(PCS.has(k) ? [k] : []), k + '_face', ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : [])];
 const PCI = new Map();
 const pcSrc = (k, P) => (P && P.pcData && P.pcData[k]) || (window.PC_BASE || '') + 'chars/' + k + '.png';
 const pcImg = (k, P) => { let im = PCI.get(k); if (!im) { im = new Image(); im.src = pcSrc(k, P); PCI.set(k, im); } return im.complete && im.naturalWidth ? im : null; };
 const pcLoad = (k, P) => new Promise(ok => { pcImg(k, P); const im = PCI.get(k); if (im.complete && im.naturalWidth) return ok(); im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); });
 const pcUsed = P => [...new Set((JSON.stringify(P || {}).match(/pc:[a-z0-9_]+/g) || []).map(s => s.slice(3)))].filter(k => PCN[k]);
 // 顔: 'pc:<key>' はプリセット, それ以外は P.images
-const faceSrc = (k, P) => !k || k === '-' ? '' : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcSrc(k.slice(3) + '_face', P) : '') : (P.images && P.images[k]) || '';
-const faceImg = (k, P) => !k || k === '-' ? null : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcImg(k.slice(3) + '_face', P) : null) : (P.images && P.images[k] && IMGS.get(P.images[k])) || null;
+const faceSrc = (k, P, ex = 0) => !k || k === '-' ? '' : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcSrc(pcFaceFile(k.slice(3), ex), P) : '') : (P.images && P.images[k]) || '';
+const faceImg = (k, P, ex = 0) => !k || k === '-' ? null : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcImg(pcFaceFile(k.slice(3), ex), P) : null) : (P.images && P.images[k] && IMGS.get(P.images[k])) || null;
 const PCW = 22, PCH = PCW * 128 / 96;
 // f: 0=立ち 1,2=一歩 (古い 2コマの絵は 1/2 → 1)
 const drawSprite = (ctx, id, x, y, dir = 0, f = 0, P) => {

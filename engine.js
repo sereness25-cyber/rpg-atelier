@@ -31,7 +31,7 @@ const ENG = (() => {
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
   // → 話しかけた相手が イラストのキャラなら その顔
   const faceOf = (c, e) => {
-    const img = k => faceImg(k, P);
+    const img = k => faceImg(k, P, c.ex | 0);
     if (c.face === '-') return null; if (c.face) return img(c.face);
     if (!c.name) return null;
     const af = a => img(a.face || (a.spr && a.spr.startsWith('pc:') ? a.spr : ''));
@@ -94,7 +94,7 @@ const ENG = (() => {
   /* ---------- イベントの動き ---------- */
   const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop') return 'stop'; } };
   const CMD = {
-    msg: (c, e) => message(fill(c.text), c.name ? fill(c.name) : '', faceOf(c, e)),
+    msg: async (c, e) => { let f = faceOf(c, e); if (!f) { const w = [...PCI.values()].filter(im => !im.complete); if (w.length) { await Promise.race([Promise.all(w.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 3000))]); f = faceOf(c, e); } } return message(fill(c.text), c.name ? fill(c.name) : '', f); },
     choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose(c.opts || ['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
     gold: async c => { st.gold = Math.max(0, st.gold + (c.n || 0)); if (c.n > 0 && c.show !== false) { AU.se('item'); await message(`${c.n}ゴールドを てにいれた！`); } },
