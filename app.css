@@ -249,3 +249,11 @@ body.solo #playX { display: none; }
 .bc span b { font-size: 16px; }
 .bc em { position: absolute; right: 10px; top: 8px; font-style: normal; font-weight: 700; color: var(--bc); }
 .bc.easy { --bc: #4aa8ff; } .bc.ok { --bc: #5ad06a; } .bc.hard { --bc: #ffc23a; } .bc.vhard { --bc: #ff5a5a; }
+
+.rte { display: flex; flex-direction: column; gap: 8px; }
+.rlist { display: flex; flex-wrap: wrap; gap: 4px; min-height: 36px; background: var(--bg); border-radius: 10px; padding: 6px; }
+.rlist span { background: var(--bg3); border-radius: 6px; padding: 2px 6px; font-size: 16px; }
+.rbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.rbtns button { background: var(--bg3); border: 1px solid var(--line); border-radius: 10px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; color: var(--tx); }
+.rbtns b { font-size: 18px; } .rbtns small { font-size: 9px; color: var(--tx2); }
+.picb { display: flex; align-items: center; gap: 8px; } .picb img { width: 48px; height: 36px; object-fit: cover; border-radius: 6px; }

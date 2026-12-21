@@ -26,6 +26,14 @@ const Form = (o, spec, P, onCh) => {
         case 'item': inp = sel([['', '(えらぶ)'], ...P.items.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
         case 'actor': inp = sel([['', '(えらぶ)'], ...P.actors.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
         case 'skill': inp = sel([['', '(えらぶ)'], ...P.skills.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
+        case 'var': inp = sel(varOpts(P, f.none || '(えらぶ)'), v || ''); inp.onchange = () => set(inp.value ? +inp.value : 0); break;
+        case 'pic': { inp = h(`<button class="btn picb">${v && P.images[v] ? `<img src="${P.images[v]}" alt="">` : '🖼'} <span>${v ? '画像を かえる' : '画像を えらぶ'}</span></button>`); inp.onclick = async e => { e.preventDefault(); const fl = await pickFile('image/*'); if (!fl) return; try { const im = await readImg(fl), w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height, k = Math.min(1, 480 / Math.max(w0, h0)), c = mkc(Math.round(w0 * k), Math.round(h0 * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const id = 'p' + uid(); P.images[id] = c.toDataURL('image/jpeg', 0.85); await loadImgs(P); set(id, 1); } catch { toast('画像を よめませんでした'); } }; break; }
+        case 'route': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="rte"><div class="rlist"></div><div class="rbtns">${Object.entries(RSTEP).map(([k, [ic, n]]) => `<button data-s="${k}"><b>${ic}</b><small>${n}</small></button>`).join('')}</div><div class="row2"><button class="btn sm" data-o="back">↩ 1つ もどす</button><button class="btn sm" data-o="clr">ぜんぶ けす</button></div></div>`);
+          const show = () => { const L = inp.querySelector('.rlist'); L.innerHTML = a.length ? a.map(s => `<span>${(RSTEP[s] || ['?'])[0]}</span>`).join('') : '<small class="note">下の ボタンで うごきを 追加</small>'; };
+          inp.querySelectorAll('[data-s]').forEach(b => b.onclick = e => { e.preventDefault(); a.push(b.dataset.s); show(); onCh && onCh(f.k); });
+          inp.querySelector('[data-o=back]').onclick = e => { e.preventDefault(); a.pop(); show(); };
+          inp.querySelector('[data-o=clr]').onclick = e => { e.preventDefault(); a.length = 0; show(); };
+          show(); break; }
         case 'sw': inp = sel(swOpts(P, f.none), v || ''); inp.onchange = () => set(inp.value ? +inp.value : 0); break;
         case 'enemies': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="chips"></div>`); a.forEach((id, i) => { const e = P.enemies.find(e => e.id === id); const ch = h(`<span class="chip">${esc(e ? e.name : '?')} <b>✕</b></span>`); $('b', ch).onclick = ev => { ev.preventDefault(); a.splice(i, 1); set(a, 1); }; inp.append(ch); }); if (a.length < (f.max || 6)) { const s = sel([['', '＋ 追加'], ...P.enemies.map(e => [e.id, e.name])], ''); s.classList.add('add'); s.onchange = () => { if (s.value) { a.push(s.value); set(a, 1); } }; inp.append(s); } break; }
         case 'itemsM': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="checks"></div>`); P.items.filter(i => i.kind !== 'key').forEach(it => { const c = h(`<label class="ck"><input type="checkbox" ${a.includes(it.id) ? 'checked' : ''}> ${esc(it.name)} <small>${it.price}G</small></label>`); $('input', c).onchange = e => { const i = a.indexOf(it.id); if (e.target.checked && i < 0) a.push(it.id); if (!e.target.checked && i >= 0) a.splice(i, 1); onCh && onCh(f.k); }; inp.append(c); }); break; }
@@ -175,10 +183,25 @@ const drawMapTo = (c, m, P, o = {}) => {
 };
 
 /* ---------- イベントのコマンド ---------- */
+const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`])];
+const varName = (P, n) => (n ? `[${n}] ${(P.varNames || {})[n] || '変数' + n}` : '(変数未設定)');
+const VAR_OPS = [['set', '= にする'], ['add', '+ たす'], ['sub', '- ひく'], ['mul', '× かける'], ['div', '÷ わる'], ['mod', '% わった あまり']];
+const VAR_SRC = [['num', '数字'], ['rand', 'ランダムな数'], ['var', 'ほかの変数'], ['gold', 'お金'], ['item', 'アイテムの数'], ['steps', '歩いた歩数'], ['lv', '先頭の仲間の レベル'], ['party', '仲間の人数']];
+const RSTEP = { U: ['⬆', 'うえへ'], D: ['⬇', 'したへ'], L: ['⬅', 'ひだりへ'], R: ['➡', 'みぎへ'], F: ['⏫', '1歩まえ'], u: ['△', 'うえを むく'], d: ['▽', 'したを むく'], l: ['◁', 'ひだりを むく'], r: ['▷', 'みぎを むく'], T: ['👀', '主人公を みる'], W: ['💤', 'すこし まつ'] };
+const CMD_GROUPS = [['会話・表示', ['msg', 'choice', 'pic', 'fade', 'flash', 'shake', 'wait', 'se', 'bgm']], ['すすみ方', ['if', 'loop', 'break', 'exit', 'common', 'sw', 'self', 'var']], ['ゲーム', ['item', 'gold', 'join', 'leave', 'heal', 'lv', 'battle', 'shop', 'inn', 'save']], ['マップ・移動', ['move', 'route', 'face', 'erase']], ['おわり', ['end', 'gameover']]];
 const CMDS = {
+  var: { n: '変数', i: '🔢', f: [{ k: 'n', t: 'var', l: '変数' }, { k: 'op', t: 'sel', l: 'どうする', opts: VAR_OPS }, { k: 'src', t: 'sel', l: 'なにを', opts: VAR_SRC }, { k: 'a', t: 'num', l: c => c.src === 'rand' ? 'いちばん 小さい数' : '数字', when: c => !c.src || c.src === 'num' || c.src === 'rand' }, { k: 'b', t: 'num', l: 'いちばん 大きい数', when: c => c.src === 'rand' }, { k: 'vn', t: 'var', l: 'ほかの変数', when: c => c.src === 'var' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.src === 'item' }], note: 'せりふに {変数1} と書くと、変数1の 数が 表示されます。', d: () => ({ n: 1, op: 'set', src: 'num', a: 0 }), s: (c, P) => `${varName(P, c.n)} ${(VAR_OPS.find(x => x[0] === (c.op || 'set')) || ['', '='])[1].split(' ')[0]} ${c.src === 'rand' ? `ランダム(${c.a | 0}〜${c.b | 0})` : c.src === 'var' ? varName(P, c.vn) : c.src === 'item' ? nm(P.items, c.id) + 'の数' : c.src && c.src !== 'num' ? (VAR_SRC.find(x => x[0] === c.src) || ['', ''])[1] : c.a | 0}` },
+  loop: { n: 'くりかえし', i: '🔁', f: [], d: () => ({ br: [[]] }), s: () => '「くりかえしを ぬける」まで くりかえす', br: () => ['くりかえす 中身'] },
+  break: { n: 'くりかえしを ぬける', i: '⏹', f: [], d: () => ({}), s: () => 'いちばん ちかい くりかえしを おわる' },
+  exit: { n: 'イベントを おわる', i: '🛑', f: [], d: () => ({}), s: () => 'ここで このイベントを おしまいにする' },
+  common: { n: 'コモンイベント', i: '⚙️', f: [{ k: 'id', t: 'sel', l: 'よびだす コモンイベント', opts: () => [['', '(えらぶ)'], ...(Editor.P.commons || []).map(c => [c.id, c.name])] }], note: 'コモンイベントは 「データ」→「コモン」で 作れます。', d: P => ({ id: ((P.commons || [])[0] || {}).id || '' }), s: (c, P) => nm(P.commons || [], c.id) + ' を よびだす' },
+  fade: { n: 'フェード', i: '🌓', f: [{ k: 'k', t: 'sel', l: 'どうする', opts: [['out', 'フェードアウト (くらくする)'], ['in', 'フェードイン (あかるくする)']] }], d: () => ({ k: 'out' }), s: c => c.k === 'in' ? '画面を あかるく もどす' : '画面を くらくする' },
+  pic: { n: 'ピクチャ', i: '🖼', f: [{ k: 'k', t: 'sel', l: 'どうする', opts: [['show', '画像を 表示する'], ['hide', '画像を けす']] }, { k: 'img', t: 'pic', l: '画像', when: c => c.k !== 'hide' }], d: () => ({ k: 'show', img: '' }), s: c => c.k === 'hide' ? '画像を けす' : c.img ? '画像を 表示する' : '(画像を えらんでね)' },
+  route: { n: '移動ルート', i: '👣', f: [{ k: 'who', t: 'sel', l: 'うごかすのは', opts: () => [['this', 'このイベント'], ['player', '主人公'], ...((Editor.m && Editor.m.events) || []).map(e => ['ev:' + e.id, 'イベント: ' + (e.name || '?')])] }, { k: 'steps', t: 'route', l: 'うごき (タップで 追加)' }, { k: 'wait', t: 'bool', l: 'うごき おわるまで まつ' }, { k: 'skip', t: 'bool', l: 'すすめない時は とばす' }], d: () => ({ who: 'this', steps: [], wait: true, skip: true }), s: c => `${c.who === 'player' ? '主人公' : c.who && c.who.startsWith('ev:') ? 'ほかのイベント' : 'このイベント'}: ${(c.steps || []).map(s => (RSTEP[s] || ['?'])[0]).join('') || '(なし)'}` },
+  lv: { n: 'レベルアップ', i: '⬆️', f: [{ k: 'a', t: 'actor', l: '仲間 (えらばないと 全員)' }, { k: 'n', t: 'num', l: 'あげる レベル', min: 1, max: 98 }], d: () => ({ a: '', n: 1 }), s: (c, P) => `${c.a ? nm(P.actors, c.a) : 'みんな'}の レベルを ${c.n || 1} あげる` },
   msg: { n: '会話', i: '💬', f: [{ k: 'face', t: 'msgFace', l: '顔' }, { k: 'ex', t: 'msgEx', l: '表情' }, { k: 'name', t: 'text', l: '話す人の名前', ph: 'なくてもOK' }, { k: 'text', t: 'area', l: 'せりふ', ph: '{主人公} と書くと 主人公の名前になります', rows: 4 }], d: () => ({ name: '', text: '' }), s: c => `${c.face && c.face !== '-' ? '🙂 ' : ''}${c.ex ? '(' + EXN[c.ex] + ') ' : ''}${c.name ? c.name + '「' : '「'}${(c.text || '').replace(/\n/g, ' ').slice(0, 30)}」` },
   choice: { n: 'はい/いいえ', i: '❓', f: [{ k: 'q', t: 'area', l: '問いかけ(なくてもOK)', rows: 2 }, { k: 'opts', t: 'opts', l: 'せんたくし' }], d: () => ({ q: '', opts: ['はい', 'いいえ'], br: [[], []] }), s: c => `${c.q ? c.q.slice(0, 16) + ' ' : ''}[${(c.opts || []).join(' / ')}]`, br: c => (c.opts || []).map(o => `「${o}」のとき`) },
-  if: { n: 'もしも…', i: '🔀', f: [{ k: 'k', t: 'sel', l: 'しらべること', opts: [['sw', 'スイッチ'], ['item', 'アイテムを もっている'], ['gold', 'お金が ある'], ['party', '仲間に いる']] }, { k: 'n', t: 'sw', l: 'スイッチ', when: c => c.k === 'sw' }, { k: 'on', t: 'bool', l: 'ONのとき (チェックなしで OFFのとき)', when: c => c.k === 'sw' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.k === 'item' }, { k: 'n', t: 'num', l: 'いくら以上', min: 0, when: c => c.k === 'gold' }, { k: 'a', t: 'actor', l: '仲間', when: c => c.k === 'party' }], d: () => ({ k: 'sw', n: 1, on: true, br: [[], []] }), s: (c, P) => c.k === 'item' ? `${nm(P.items, c.id)}を もっている？` : c.k === 'gold' ? `お金が ${c.n}G 以上？` : c.k === 'party' ? `${nm(P.actors, c.a)}が 仲間？` : `${swName(P, c.n)} が ${c.on !== false ? 'ON' : 'OFF'}？`, br: () => ['そうなら', 'ちがったら'] },
+  if: { n: 'もしも…', i: '🔀', f: [{ k: 'k', t: 'sel', l: 'しらべること', opts: [['sw', 'スイッチ'], ['var', '変数'], ['self', 'セルフスイッチ'], ['item', 'アイテムを もっている'], ['gold', 'お金が ある'], ['party', '仲間に いる'], ['rand', '確率 (運だめし)'], ['dir', '主人公の むき']] }, { k: 'vn', t: 'var', l: '変数', when: c => c.k === 'var' }, { k: 'cmp', t: 'sel', l: 'くらべ方', opts: [['eq', '= おなじ'], ['ne', '≠ ちがう'], ['ge', '≧ 以上'], ['le', '≦ 以下'], ['gt', '> より大きい'], ['lt', '< より小さい']], when: c => c.k === 'var' }, { k: 'val', t: 'num', l: 'くらべる数', when: c => c.k === 'var' }, { k: 'pct', t: 'num', l: '何% で そうなる', min: 0, max: 100, when: c => c.k === 'rand' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS.slice(1), numv: 1, when: c => c.k === 'dir' }, { k: 'n', t: 'sw', l: 'スイッチ', when: c => c.k === 'sw' }, { k: 'on', t: 'bool', l: 'ONのとき (チェックなしで OFFのとき)', when: c => c.k === 'sw' || c.k === 'self' }, { k: 'id', t: 'item', l: 'アイテム', when: c => c.k === 'item' }, { k: 'n', t: 'num', l: 'いくら以上', min: 0, when: c => c.k === 'gold' }, { k: 'a', t: 'actor', l: '仲間', when: c => c.k === 'party' }], d: () => ({ k: 'sw', n: 1, on: true, br: [[], []] }), s: (c, P) => c.k === 'var' ? `${varName(P, c.vn)} ${({ eq: '=', ne: '≠', ge: '≧', le: '≦', gt: '>', lt: '<' })[c.cmp || 'eq']} ${c.val | 0}？` : c.k === 'self' ? `セルフスイッチが ${c.on !== false ? 'ON' : 'OFF'}？` : c.k === 'rand' ? `${c.pct | 0}% の 確率で？` : c.k === 'dir' ? `主人公が ${(DIRS.find(x => +x[0] === (c.dir | 0)) || ['', '?'])[1]} むき？` : c.k === 'item' ? `${nm(P.items, c.id)}を もっている？` : c.k === 'gold' ? `お金が ${c.n}G 以上？` : c.k === 'party' ? `${nm(P.actors, c.a)}が 仲間？` : `${swName(P, c.n)} が ${c.on !== false ? 'ON' : 'OFF'}？`, br: () => ['そうなら', 'ちがったら'] },
   item: { n: 'アイテム', i: '🎁', f: [{ k: 'id', t: 'item', l: 'アイテム' }, { k: 'n', t: 'num', l: 'かず (マイナスで へらす)' }], d: P => ({ id: (P.items[0] || {}).id, n: 1 }), s: (c, P) => `${nm(P.items, c.id)} ${c.n >= 0 ? '+' : ''}${c.n}` },
   gold: { n: 'お金', i: '💰', f: [{ k: 'n', t: 'num', l: 'ゴールド (マイナスで へらす)' }], d: () => ({ n: 50 }), s: c => `${c.n >= 0 ? '+' : ''}${c.n} G` },
   move: { n: '場所移動', i: '🚪', f: [{ k: 'pos', t: 'pos', l: 'いく場所' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], d: P => ({ map: P.maps[0].id, x: 0, y: 0, dir: '' }), s: (c, P) => `${nm(P.maps, c.map)} (${c.x}, ${c.y})` },
@@ -212,8 +235,8 @@ const editCmd = (P, c, isNew) => new Promise(ok => {
   $('#cOk', s).onclick = () => { Object.keys(c).forEach(k => delete c[k]); Object.assign(c, w); done = true; ok(true); s.close(); };
 });
 const pickCmd = () => new Promise(ok => {
-  let done = false; const body = h(`<div class="cgrid">${Object.entries(CMDS).map(([k, d]) => `<button class="cbtn" data-k="${k}"><span>${d.i}</span>${esc(d.n)}</button>`).join('')}</div>`);
-  const s = sheet({ title: 'なにをする？', body, onClose: () => { if (!done) ok(null); } });
+  let done = false; const seen = new Set(CMD_GROUPS.flatMap(g => g[1])), groups = [...CMD_GROUPS, ['そのほか', Object.keys(CMDS).filter(k => !seen.has(k))]].filter(g => g[1].length); const body = h(`<div>${groups.map(([gn, ks]) => `<div class="sgrp">${esc(gn)}</div><div class="cgrid">${ks.filter(k => CMDS[k]).map(k => `<button class="cbtn" data-k="${k}"><span>${CMDS[k].i}</span>${esc(CMDS[k].n)}</button>`).join('')}</div>`).join('')}</div>`);
+  const s = sheet({ title: 'なにをする？', body, full: true, onClose: () => { if (!done) ok(null); } });
   $$('[data-k]', body).forEach(b => (b.onclick = () => { done = true; ok(b.dataset.k); s.close(); }));
 });
 const CmdList = (P, list, onCh) => {
@@ -278,12 +301,16 @@ const editEvent = (P, m, ev, onDone) => {
       { k: 'walk', t: 'bool', l: 'うろうろ 歩く' },
       { k: 'fix', t: 'bool', l: '話しかけても ふりむかない' },
       { k: 'through', t: 'bool', l: 'すりぬけられる' },
+      { k: 'chase', t: 'bool', l: '主人公に ちかづいてくる' },
     ], P));
     b.append(h(`<div class="sgrp">このページが でる 条件</div>`));
     b.append(Form(p.cond, [
       { k: 'sw', t: 'sw', l: 'スイッチが ON' },
       { k: 'self', t: 'bool', l: 'このイベントの セルフスイッチが ON' },
       { k: 'item', t: 'item', l: 'アイテムを もっている' },
+      { k: 'v', t: 'var', l: '変数が', none: '(なし)' },
+      { k: 'vv', t: 'num', l: 'この数 以上', when: c => c.v },
+      { k: 'actor', t: 'actor', l: '仲間に いる' },
     ], P));
     b.append(h(`<div class="sgrp">すること</div>`));
     p.cmds = p.cmds || []; b.append(CmdList(P, p.cmds));
@@ -489,18 +516,19 @@ const Editor = {
     const P = Editor.P, k = Editor.dset, box = $('#dlist'); $$('#dseg [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === k)); box.innerHTML = '';
     const L = P[k];
     L.forEach((o, i) => {
-      const sub = k === 'actors' ? `Lv${o.lv} HP${o.hp} MP${o.mp} こうげき${o.atk} ぼうぎょ${o.def}` : k === 'enemies' ? `HP${o.hp} こうげき${o.atk} けいけんち${o.exp} ${o.gold}G` : k === 'items' ? `${(ITEM_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・${o.price}G` : `${(SKILL_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・MP${o.mp}`;
+      const sub = k === 'commons' ? `${(o.cmds || []).length}この コマンド` : k === 'actors' ? `Lv${o.lv} HP${o.hp} MP${o.mp} こうげき${o.atk} ぼうぎょ${o.def}` : k === 'enemies' ? `HP${o.hp} こうげき${o.atk} けいけんち${o.exp} ${o.gold}G` : k === 'items' ? `${(ITEM_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・${o.price}G` : `${(SKILL_KINDS.find(x => x[0] === o.kind) || ['', ''])[1]}・MP${o.mp}`;
       const r = h(`<button class="drow"><canvas width="40" height="40"></canvas><div><b>${esc(o.name)}</b><small>${esc(sub)}</small></div>${k === 'actors' && P.party.includes(o.id) ? '<span class="tag">さいしょの仲間</span>' : ''}</button>`);
       const c = $('canvas', r).getContext('2d'); c.imageSmoothingEnabled = false;
       if (k === 'actors') { const fk = faceKey(o), fu = faceSrc(fk, P); if (fu) { const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = true; c.drawImage(im, 0, 0, 40, 40); }; im.src = fu; } else drawSpr($('canvas', r), o.spr, P); }
       else if (k === 'enemies') c.drawImage(enemyCv(o, P), 4, 4, 32, 32);
+      else if (k === 'commons') { c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚙️', 20, 22); }
       else { c.font = '24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k === 'items' ? { heal: '🌿', mp: '💧', revive: '🍃', weapon: '🗡️', armor: '🛡️', key: '🔑' }[o.kind] || '📦' : { atk: '🔥', all: '⚡', heal: '💚', healall: '💖' }[o.kind] || '✨', 20, 22); }
       r.onclick = () => Editor.editData(k, o);
       box.append(r);
     });
     const add = h(`<button class="btn wide">＋ 追加する</button>`); add.onclick = () => {
-      const id = { actors: 'a', enemies: 'e', items: 'i', skills: 's' }[k] + uid();
-      const o = { actors: { id, name: 'あたらしい仲間', spr: 'c:boy', lv: 1, hp: 30, mp: 5, atk: 10, def: 8, spd: 8, skills: [] }, enemies: { id, name: 'あたらしい敵', art: 'slime', col: '#e0a03a', hp: 20, mp: 0, atk: 10, def: 5, spd: 5, exp: 5, gold: 5, drop: '', rate: 0, skills: [], lv: 1, gr: 'normal' }, items: { id, name: 'あたらしいアイテム', kind: 'heal', val: 20, price: 10, desc: '' }, skills: { id, name: 'あたらしいわざ', mp: 3, kind: 'atk', power: 15, desc: '' } }[k];
+      const id = { actors: 'a', enemies: 'e', items: 'i', skills: 's', commons: 'c' }[k] + uid();
+      const o = { commons: { id, name: 'コモンイベント', cmds: [] }, actors: { id, name: 'あたらしい仲間', spr: 'c:boy', lv: 1, hp: 30, mp: 5, atk: 10, def: 8, spd: 8, skills: [] }, enemies: { id, name: 'あたらしい敵', art: 'slime', col: '#e0a03a', hp: 20, mp: 0, atk: 10, def: 5, spd: 5, exp: 5, gold: 5, drop: '', rate: 0, skills: [], lv: 1, gr: 'normal' }, items: { id, name: 'あたらしいアイテム', kind: 'heal', val: 20, price: 10, desc: '' }, skills: { id, name: 'あたらしいわざ', mp: 3, kind: 'atk', power: 15, desc: '' } }[k];
       L.push(o); Editor.save(); Editor.editData(k, o, true);
     };
     box.append(add);
@@ -513,12 +541,12 @@ const Editor = {
       items: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: ITEM_KINDS }, { k: 'val', t: 'num', l: o => ({ heal: 'かいふくする HP', mp: 'かいふくする MP', revive: 'いきかえった時の HP(%)', weapon: 'こうげき +', armor: 'ぼうぎょ +', key: '(つかわない)' }[o.kind]), min: 0, max: 9999 }, { k: 'price', t: 'num', l: 'ねだん', min: 0, max: 99999 }, { k: 'desc', t: 'text', l: 'せつめい' }],
       skills: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: SKILL_KINDS }, { k: 'mp', t: 'num', l: 'つかう MP', min: 0, max: 999 }, { k: 'power', t: 'num', l: 'いりょく', min: 0, max: 9999 }, { k: 'phys', t: 'bool', l: 'こうげき力で ダメージが かわる (剣わざ)', when: x => x.kind === 'atk' || x.kind === 'all' }, { k: 'desc', t: 'text', l: 'せつめい' }],
     }[k];
-    const body = h('<div></div>'); body.append(Form(w, spec, P));
+    const body = h('<div></div>'); if (k === 'commons') { body.append(Form(w, [{ k: 'name', t: 'text', l: '名前', wide: true }], P)); body.append(h('<p class="note">いろいろな イベントから 「コモンイベント」コマンドで よびだせます。おなじ 処理を 何回も 書かなくて すみます。</p>')); body.append(h('<div class="sgrp">すること</div>')); w.cmds = w.cmds || []; body.append(CmdList(P, w.cmds)); } else body.append(Form(w, spec, P));
     if (k === 'actors') { const c = h(`<label class="frow chk"><input type="checkbox" ${P.party.includes(o.id) ? 'checked' : ''}><span class="fl">さいしょから 仲間</span></label>`); $('input', c).onchange = e => { const i = P.party.indexOf(o.id); if (e.target.checked && i < 0 && P.party.length < 4) P.party.push(o.id); if (!e.target.checked && i >= 0 && P.party.length > 1) P.party.splice(i, 1); e.target.checked = P.party.includes(o.id); }; body.append(c); }
-    const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
+    const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ', commons: 'コモンイベント' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
     $('#dOk', s).onclick = () => { Object.assign(o, w); SC.clear(); EC.clear(); Editor.save(); done = true; s.close(); Editor.data(); };
     $('#dDup', s).onclick = () => { const c = clone(w); c.id = o.id[0] + uid(); c.name += '2'; P[k].push(c); Editor.save(); done = true; s.close(); Editor.data(); toast('コピーしました'); };
-    $('#dDel', s).onclick = async () => { if (P[k].length < 2) return toast('さいごの 1つは けせません'); if (!(await ask(`「${o.name}」を けしますか？`, 'けす', 'やめる', true))) return; P[k].splice(P[k].indexOf(o), 1); if (k === 'actors') { P.party = P.party.filter(id => id !== o.id); if (!P.party.length) P.party = [P.actors[0].id]; } Editor.save(); done = true; s.close(); Editor.data(); };
+    $('#dDel', s).onclick = async () => { if (k !== 'commons' && P[k].length < 2) return toast('さいごの 1つは けせません'); if (!(await ask(`「${o.name}」を けしますか？`, 'けす', 'やめる', true))) return; P[k].splice(P[k].indexOf(o), 1); if (k === 'actors') { P.party = P.party.filter(id => id !== o.id); if (!P.party.length) P.party = [P.actors[0].id]; } Editor.save(); done = true; s.close(); Editor.data(); };
   },
   /* --- 設定 --- */
   settings() {
@@ -539,6 +567,8 @@ const Editor = {
     const used = new Set(); const scan = L => (L || []).forEach(c => { if ((c.c === 'sw' || (c.c === 'if' && c.k === 'sw')) && c.n) used.add(c.n); (c.br || []).forEach(scan); }); P.maps.forEach(m => m.events.forEach(e => e.pages.forEach(p => { scan(p.cmds); if (p.cond && p.cond.sw) used.add(p.cond.sw); })));
     const n = Math.max(5, ...used, ...Object.keys(P.swNames).map(Number)) + 1;
     const sw = h('<div class="swl"></div>'); for (let i = 1; i <= Math.min(30, n); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}${used.has(i) ? ' (つかっています)' : ''}"></label>`); $('input', r).value = P.swNames[i] || ''; $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } box.append(sw);
+    box.append(h('<div class="sgrp">変数の名前 <small>(わかりやすく メモ)</small></div>'));
+    P.varNames = P.varNames || {}; const vl = h('<div class="swl"></div>'); for (let i = 1; i <= Math.min(30, Math.max(5, ...Object.keys(P.varNames).map(Number)) + 1); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="変数${i}"></label>`); r.querySelector('input').value = P.varNames[i] || ''; r.querySelector('input').oninput = e => { if (e.target.value) P.varNames[i] = e.target.value; else delete P.varNames[i]; Editor.save(); }; vl.append(r); } box.append(vl);
     box.append(h('<div class="sgrp">書き出し</div>'));
     const ex = h(`<div class="list"><button class="li" data-k="html">📱 遊べるファイルで 書き出す<small>家族のスマホに送ると、ブラウザだけで 遊べます(ネットにつながっていれば もじも きれい)</small></button><button class="li" data-k="json">💾 作りかけを 書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button></div>`); box.append(ex);
     $$('[data-k]', ex).forEach(b => (b.onclick = () => (b.dataset.k === 'html' ? Exporter.html(P) : Exporter.json(P))));

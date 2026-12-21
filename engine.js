@@ -3,7 +3,7 @@
 const ENG = (() => {
   const VW = 15, VH = 11, W = VW * TS, H = VH * TS, DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
   const QUIT = { quit: 1 };
-  const K = 4; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
+  const K = 4; let pic = null, depth = 0; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
   let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set();
   const held = new Set(); let waiters = [], rep = null;
 
@@ -40,12 +40,13 @@ const ENG = (() => {
     const sp = e && e.pg && e.pg.spr; return sp && sp.startsWith('pc:') ? img(sp) : null;
   };
   const leader = () => st.party[0] ? stat(st.party[0]).name : '';
-  const fill = s => String(s || '').replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
+  const V = () => st.v || (st.v = {});
+  const fill = s => String(s || '').replace(/\{変数(\d+)\}/g, (_, n) => V()[n] | 0).replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   /* ---------- マップ ---------- */
   const tileAt = (L, x, y) => map[L][y * map.w + x];
-  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.self && !st.self[map.id + ':' + e.ev.id]) continue; if (c.item && !(st.items[c.item] > 0)) continue; return i; } return -1; };
+  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.self && !st.self[map.id + ':' + e.ev.id]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !((V()[c.v] | 0) >= (c.vv | 0))) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
   const refresh = () => evs.forEach(e => { const i = pageOf(e); if (i !== e.pi) { e.pi = i; e.pg = i >= 0 ? e.ev.pages[i] : null; e.dir = (e.pg && e.pg.dir) || 0; } });
   const blocks = e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none' && !['o:stairs_down', 'o:stairs_up', 'o:warp'].includes(e.pg.spr) && !e.pg.through;
   const evAt = (x, y) => evs.filter(e => e.pg && !e.gone && e.x === x && e.y === y);
@@ -92,8 +93,35 @@ const ENG = (() => {
   const guard = p => p.catch(e => { if (e !== QUIT) { console.error(e); busy = false; } });
 
   /* ---------- イベントの動き ---------- */
-  const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop') return 'stop'; } };
+  const run = async (cmds, e) => { for (const c of cmds || []) { const f = CMD[c.c]; if (!f) continue; const r = await f(c, e); if (r === 'stop' || r === 'break' || r === 'exit') return r; } };
+  // 移動ルートの 1歩
+  const doStep = async (tg, s, skip) => {
+    const o = tg === 'pl' ? pl : tg, isP = tg === 'pl', mv = { D: 0, L: 1, R: 2, U: 3 }, tn = { d: 0, l: 1, r: 2, u: 3 };
+    const setDir = d => { o.dir = d; if (isP) st.dir = d; };
+    if (s === 'W') return sleep(400);
+    if (s in tn) { setDir(tn[s]); return sleep(120); }
+    if (s === 'T') { if (isP) return; const dx = pl.x - o.x, dy = pl.y - o.y; setDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0)); return sleep(120); }
+    const d = s === 'F' ? o.dir : mv[s]; if (d == null) return; setDir(d);
+    const nx = o.x + DX[d], ny = o.y + DY[d];
+    for (let tries = 0; ; tries++) {
+      const ok = isP ? pass(nx, ny, null) : pass(nx, ny, o) && !(pl.x === nx && pl.y === ny);
+      if (ok) break; if (skip || tries > 120) return; await sleep(50);
+    }
+    o.x = nx; o.y = ny; o.moving = true; o.mv = 0; if (isP) pl.noArr = true;
+    while (o.moving && alive) await sleep(16);
+  };
   const CMD = {
+    var: c => { const v = V(), n = c.n | 0; if (!n) return; const a = c.a | 0, b = c.b | 0, src = c.src || 'num';
+      const x = src === 'rand' ? Math.floor(rnd(Math.min(a, b), Math.max(a, b) + 1)) : src === 'var' ? (v[c.vn] | 0) : src === 'gold' ? st.gold : src === 'item' ? (st.items[c.id] | 0) : src === 'steps' ? (st.steps | 0) : src === 'lv' ? (st.party[0] ? st.party[0].lv : 0) : src === 'party' ? st.party.length : a;
+      const o = v[n] | 0; v[n] = { set: x, add: o + x, sub: o - x, mul: o * x, div: x ? Math.trunc(o / x) : o, mod: x ? o % x : o }[c.op || 'set']; refresh(); },
+    loop: async (c, e) => { for (let i = 0; alive; i++) { const r = await run((c.br || [])[0], e); if (r === 'break') return; if (r) return r; await sleep(i > 200 ? 16 : 0); } },
+    break: () => 'break',
+    exit: () => 'exit',
+    common: async (c, e) => { const ce = (P.commons || []).find(x => x.id === c.id); if (!ce || depth > 20) return; depth++; try { const r = await run(ce.cmds, e); if (r === 'stop') return 'stop'; } finally { depth--; } },
+    fade: c => fadeTo(c.k === 'in' ? 0 : 1, 500),
+    pic: async c => { if (c.k === 'hide') { if (!pic) return; for (let a = 1; a >= 0; a -= 0.1) { pic.a = a; await sleep(16); } pic = null; return; } const im = P.images[c.img] && IMGS.get(P.images[c.img]); if (!im) return; pic = { im, a: 0 }; for (let a = 0; a <= 1.001; a += 0.1) { pic.a = a; await sleep(16); } },
+    route: async (c, e) => { const tg = c.who === 'player' ? 'pl' : c.who && c.who.startsWith('ev:') ? evs.find(x => x.ev.id === c.who.slice(3)) : e; if (!tg) return; const job = (async () => { for (const s of c.steps || []) await doStep(tg, s, c.skip !== false); })(); if (c.wait !== false) await job; },
+    lv: async c => { const L = c.a ? st.party.filter(m => m.a === c.a) : st.party; for (const m of L) { const a = stat(m); for (let i = 0; i < (c.n || 1) && m.lv < 99; i++) { m.lv++; m.exp = Math.max(m.exp, expFor(m.lv, m)); } const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; AU.se('lvup'); await message(`${b.name}は レベル${m.lv}に あがった！`); } },
     msg: async (c, e) => { let f = faceOf(c, e); if (!f) { const w = [...PCI.values()].filter(im => !im.complete); if (w.length) { await Promise.race([Promise.all(w.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 3000))]); f = faceOf(c, e); } } return message(fill(c.text), c.name ? fill(c.name) : '', f); },
     choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose(c.opts || ['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
@@ -107,7 +135,7 @@ const ENG = (() => {
     join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a)) return; if (st.party.length >= 4) return message('なかまが いっぱいで くわわれなかった…'); st.party.push(newMember(c.a, c.lv)); AU.se('lvup'); await message(`${a.name}が なかまに くわわった！`); },
     leave: async c => { const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
     heal: async () => { st.party.forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
-    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
+    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[map.id + ':' + e.ev.id]) === (c.on !== false); else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
     se: c => AU.se(c.s),
     bgm: c => AU.bgm(c.s),
     wait: c => sleep((c.t || 1) * 1000),
@@ -356,7 +384,7 @@ const ENG = (() => {
   const SAVE = () => 'rpgatelier-save:' + P.id + (opts.test ? ':test' : '');
   const save = () => { try { localStorage.setItem(SAVE(), JSON.stringify(st)); } catch {} };
   const hasSave = () => { try { return !!localStorage.getItem(SAVE()); } catch { return false; } };
-  const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, steps: 0 });
+  const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, v: {}, steps: 0 });
   const title = async () => {
     mode = 'title'; busy = true; UI = []; fadeA = 0; B = null; AU.bgm(P.title.bgm || 'title');
     for (;;) {
@@ -422,6 +450,7 @@ const ENG = (() => {
     if (mode === 'title') drawTitle(c);
     if (mode === 'gameover') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); tx(c, 'GAME OVER', W / 2, H / 2 - 12, '#ff4a4a', 20, 'center'); }
     if (mode === 'end') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); const k = Math.min(1, (performance.now() - endT) / 1500); c.globalAlpha = k; const L = wrap(endText, W - 30, 12); L.forEach((l, i) => tx(c, l, W / 2, H / 2 - L.length * 9 + i * 18, '#ffffff', 12, 'center')); c.globalAlpha = 1; }
+    if (pic && pic.im) { const im = pic.im, k = Math.min(W / im.width, H / im.height); c.save(); c.globalAlpha = pic.a; c.imageSmoothingEnabled = true; c.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); c.restore(); }
     UI.forEach(u => u.draw && u.draw(c));
     if (flashA > 0) { c.fillStyle = `rgba(255,255,255,${flashA})`; c.fillRect(-10, -10, W + 20, H + 20); }
     if (fadeA > 0) { c.fillStyle = `rgba(0,0,0,${fadeA})`; c.fillRect(-10, -10, W + 20, H + 20); }
@@ -429,11 +458,13 @@ const ENG = (() => {
   const update = dt => {
     t += dt; if (shakeT > 0) shakeT -= dt; if (flashA > 0 && mode !== 'battle') flashA = Math.max(0, flashA - dt * 2); else if (flashA > 0) flashA = Math.max(0, flashA - dt * 2.5);
     if (mode !== 'map' || !map) return;
-    if (pl.moving) { pl.mv += dt * SPD; if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; arrive(); } }
+    if (pl.moving) { pl.mv += dt * SPD; if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }
     if (!pl.moving && !busy && !UI.length && !waiters.length) { const d = ['down', 'left', 'right', 'up'].findIndex(k => held.has(k)); if (d >= 0) tryMove(d); }
     evs.forEach(e => {
       if (e.moving) { e.mv += dt * 3; if (e.mv >= 1) { e.moving = false; e.mv = 0; } return; }
-      if (!e.pg || !e.pg.walk || e.gone || busy) return; e.wt -= dt; if (e.wt > 0) return; e.wt = rnd(1.2, 3.2);
+      if (!e.pg || e.gone || busy) return;
+      if (e.pg.chase && Math.abs(pl.x - e.x) + Math.abs(pl.y - e.y) <= 8) { e.wt -= dt; if (e.wt > 0) return; e.wt = rnd(0.35, 0.7); const dx = pl.x - e.x, dy = pl.y - e.y, ds = Math.abs(dx) > Math.abs(dy) ? [dx < 0 ? 1 : 2, dy < 0 ? 3 : 0] : [dy < 0 ? 3 : 0, dx < 0 ? 1 : 2]; for (const d of ds) { if ((d === 1 || d === 2) && !dx) continue; if ((d === 0 || d === 3) && !dy) continue; const nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d; if (pl.x === nx && pl.y === ny) { if (e.pg.trig === 'touch' && !pl.moving) runEv(e); return; } if (pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; return; } } return; }
+      if (!e.pg.walk) return; e.wt -= dt; if (e.wt > 0) return; e.wt = rnd(1.2, 3.2);
       const d = Math.floor(Math.random() * 4), nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d;
       if (Math.abs(nx - e.ev.x) > 3 || Math.abs(ny - e.ev.y) > 3) return; if (!pass(nx, ny, e) || (pl.x === nx && pl.y === ny)) return; e.x = nx; e.y = ny; e.moving = true; e.mv = 0;
     });
