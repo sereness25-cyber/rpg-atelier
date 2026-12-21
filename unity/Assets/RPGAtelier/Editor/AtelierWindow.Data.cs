@@ -1,0 +1,230 @@
+// RPGアトリエ for Unity — エディタ: データ (仲間・敵・アイテム・わざ)・コモンイベント・ゲームの設定
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace RPGAtelier.Tools
+{
+    public partial class AtelierWindow
+    {
+        int dseg; int dsel; int csel;
+        static readonly string[] DSEG = { "🧑 仲間", "👾 敵", "🎁 アイテム", "✨ わざ" };
+        static readonly string[] DKEY = { "actors", "enemies", "items", "skills" };
+        static readonly string[] GK = { "hp", "mp", "atk", "def", "spd" };
+        static readonly string[] GN = { "HP", "MP", "こうげき", "ぼうぎょ", "すばやさ" };
+
+        JV NewData(string key)
+        {
+            var o = JV.Obj();
+            switch (key)
+            {
+                case "actors": o["id"] = "a" + Uid(); o["name"] = "あたらしい仲間"; o["lv"] = 1; o["hp"] = 30; o["mp"] = 5; o["atk"] = 8; o["def"] = 6; o["spd"] = 6; o["skills"] = JV.Arr(); o["spr"] = "pc:squire"; o["face"] = ""; o["g"] = JV.Obj(); o["g"]["type"] = "normal"; break;
+                case "enemies": o["id"] = "e" + Uid(); o["name"] = "あたらしい敵"; o["art"] = "slime"; o["col"] = "#4ab0e0"; o["hp"] = 20; o["mp"] = 0; o["atk"] = 8; o["def"] = 4; o["spd"] = 5; o["exp"] = 5; o["gold"] = 5; o["drop"] = ""; o["rate"] = 0; o["skills"] = JV.Arr(); o["lv"] = 1; o["gr"] = "normal"; break;
+                case "items": o["id"] = "i" + Uid(); o["name"] = "あたらしい アイテム"; o["kind"] = "heal"; o["val"] = 30; o["price"] = 10; o["desc"] = ""; break;
+                default: o["id"] = "s" + Uid(); o["name"] = "あたらしい わざ"; o["kind"] = "atk"; o["mp"] = 3; o["power"] = 15; o["desc"] = ""; break;
+            }
+            return o;
+        }
+
+        void DataTab()
+        {
+            int ns = GUILayout.Toolbar(dseg, DSEG); if (ns != dseg) Do(() => { dseg = ns; dsel = 0; });
+            var key = DKEY[dseg]; var list = P[key];
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.BeginVertical(GUILayout.Width(240));
+            sc0 = EditorGUILayout.BeginScrollView(sc0);
+            for (int i = 0; i < list.Count; i++) { int ii = i; if (GUILayout.Toggle(i == dsel, list[i]["name"].S, EditorStyles.miniButton) && i != dsel) Do(() => dsel = ii); }
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("＋ 新しく")) Do(() => { list.Add(NewData(key)); dsel = list.Count - 1; });
+            GUI.enabled = list.Count > 0;
+            if (GUILayout.Button("⧉ コピー")) Do(() => { var c = list[dsel].Clone(); c["id"] = key.Substring(0, 1) + Uid(); c["name"] = c["name"].S + "2"; list.Items.Insert(dsel + 1, c); dsel++; });
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{list[dsel]["name"].S}」を けしますか？\n(イベントで つかっていると うごかなくなります)", "けす", "やめる")) { list.RemoveAt(dsel); dsel = Mathf.Max(0, dsel - 1); } });
+            GUI.enabled = true;
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.BeginVertical();
+            sc1 = EditorGUILayout.BeginScrollView(sc1);
+            if (list.Count > 0)
+            {
+                dsel = Mathf.Clamp(dsel, 0, list.Count - 1); var o = list[dsel];
+                switch (key)
+                {
+                    case "actors": ActorForm(o); break;
+                    case "enemies": EnemyForm(o); break;
+                    case "items": ItemForm(o); break;
+                    default: SkillForm(o); break;
+                }
+            }
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        void ActorForm(JV a)
+        {
+            FaceField("顔", a, "face", false);
+            TextF("名前", a, "name");
+            IntF("はじめの レベル", a, "lv", 1, 99);
+            for (int i = 0; i < GK.Length; i++) IntF(GN[i] + " (レベル1)", a, GK[i], 0, 99999);
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("成長曲線", EditorStyles.boldLabel);
+            if (!a["g"].IsObj) { Do(() => a["g"] = JV.Obj()); return; }
+            var g = a["g"];
+            PopupJV("のび方", g, "type", Pairs(L("gtypes")));
+            PopupJV("レベルの あがりやすさ", g, "exp", Pairs(L("etypes")));
+            EditorGUILayout.LabelField("レベル99 の つよさ (からっぽ = 自動)", EditorStyles.miniLabel);
+            for (int i = 0; i < GK.Length; i++)
+            {
+                string k = GK[i]; EditorGUILayout.BeginHorizontal();
+                string cur = g[k].IsNull ? "" : g[k].S;
+                string nv = EditorGUILayout.TextField(GN[i] + " Lv99", cur);
+                GUILayout.Label("自動: " + GameData.GrowAuto(a, k), EditorStyles.miniLabel, GUILayout.Width(80));
+                if (nv != cur) { var kk = k; if (nv.Trim() == "") Do(() => g.Remove(kk)); else if (int.TryParse(nv, out var n)) Set(g, k, n); }
+                EditorGUILayout.EndHorizontal();
+            }
+            // つよさの 表
+            var lvs = new[] { 1, 10, 20, 30, 50, 70, 99 };
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal(); GUILayout.Label("レベル", GUILayout.Width(70)); foreach (var lv in lvs) GUILayout.Label(lv.ToString(), GUILayout.Width(48)); EditorGUILayout.EndHorizontal();
+            for (int i = 0; i < GK.Length; i++) { EditorGUILayout.BeginHorizontal(); GUILayout.Label(GN[i], GUILayout.Width(70)); foreach (var lv in lvs) GUILayout.Label(GameData.GrowVal(a, GK[i], lv).ToString(), GUILayout.Width(48)); EditorGUILayout.EndHorizontal(); }
+            EditorGUILayout.BeginHorizontal(); GUILayout.Label("けいけんち", GUILayout.Width(70)); foreach (var lv in lvs) GUILayout.Label(GameData.ExpNeed(a, lv).ToString(), GUILayout.Width(48)); EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("おぼえる わざ", EditorStyles.boldLabel);
+            if (!a["skills"].IsArr) { Do(() => a["skills"] = JV.Arr()); return; }
+            var sk = a["skills"];
+            for (int i = 0; i < sk.Count; i++)
+            {
+                int ii = i; EditorGUILayout.BeginHorizontal();
+                IntF("レベル", sk[i], "lv", 1, 99); PopupJV(null, sk[i], "s", IdList("skills"));
+                if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => sk.RemoveAt(ii));
+                EditorGUILayout.EndHorizontal();
+            }
+            if (GUILayout.Button("＋ わざを 追加", GUILayout.Width(120)) && P["skills"].Count > 0) Do(() => { var s = JV.Obj(); s["lv"] = 1; s["s"] = P["skills"][0]["id"]; sk.Add(s); });
+            EditorGUILayout.Space(6);
+            SpriteField("マップで 歩く すがた", a, "spr");
+        }
+
+        void EnemyForm(JV e)
+        {
+            TextF("名前", e, "name");
+            EditorGUILayout.BeginHorizontal();
+            var r = GUILayoutUtility.GetRect(96, 96, GUILayout.Width(96), GUILayout.Height(96));
+            EditorGUI.DrawRect(r, new Color(0.2f, 0.3f, 0.2f)); var tex = G.Enemy(e); if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit);
+            EditorGUILayout.BeginVertical();
+            bool own = e["img"].B;
+            int mode = GUILayout.Toolbar(own ? 1 : 0, new[] { "ドット絵", "自分の絵" });
+            if (mode == 1 && !own) Do(() => { var k = AddImage("e"); if (k != null) e["img"] = k; });
+            if (mode == 0 && own) Set(e, "img", "");
+            if (!own)
+            {
+                PopupJV("見た目", e, "art", EnemyArt.Keys.Select((k, i) => ((JV)k, EnemyArt.Names[i])).ToList());
+                var col = Gfx.Hex(e["col"].Or("#4ab0e0")); var nc = EditorGUILayout.ColorField("いろ", col);
+                if (nc != col) Set(e, "col", "#" + ColorUtility.ToHtmlStringRGB(nc).ToLower());
+            }
+            else ImageField("画像", e, "img", "e");
+            BoolF("大きく 表示 (ボス用)", e, "big");
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+            foreach (var (k, n, max) in new[] { ("hp", "HP", 99999), ("mp", "MP", 999), ("atk", "こうげき", 9999), ("def", "ぼうぎょ", 9999), ("spd", "すばやさ", 999), ("exp", "けいけんち", 99999), ("gold", "お金", 99999) }) IntF(n, e, k, 0, max);
+            PopupJV("おとす アイテム", e, "drop", IdList("items", "(なし)"));
+            if (e["drop"].B) IntF("おとす 確率 (%)", e, "rate", 0, 100);
+            MultiF("つかう わざ", e, "skills", "skills");
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("レベルと バランス", EditorStyles.boldLabel);
+            IntF("この敵の レベル", e, "lv", 1, 99);
+            PopupJV("レベルでの 伸び方", e, "gr", Pairs(L("egr")));
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal(); GUILayout.Label("レベル", GUILayout.Width(60)); foreach (var n in new[] { "HP", "こうげき", "ぼうぎょ", "けいけんち" }) GUILayout.Label(n, GUILayout.Width(64)); EditorGUILayout.EndHorizontal();
+            foreach (var lv in new[] { 1, 5, 10, 20, 30, 50, 99 })
+            {
+                var x = GameData.EnemyAt(e, lv, P["diff"].S); EditorGUILayout.BeginHorizontal(); GUILayout.Label(lv.ToString(), GUILayout.Width(60));
+                foreach (var k in new[] { "hp", "atk", "def", "exp" }) GUILayout.Label(x[k].I.ToString(), GUILayout.Width(64)); EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.EndVertical();
+        }
+        void ItemForm(JV o)
+        {
+            TextF("名前", o, "name");
+            PopupJV("しゅるい", o, "kind", Pairs(L("itemKinds")));
+            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)" };
+            IntF(vl.TryGetValue(o["kind"].S, out var lab) ? lab : "あたい", o, "val", 0, 99999);
+            IntF("ねだん", o, "price", 0, 999999);
+            TextF("せつめい", o, "desc");
+        }
+        void SkillForm(JV o)
+        {
+            TextF("名前", o, "name");
+            PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
+            IntF("つかう MP", o, "mp", 0, 999); IntF("いりょく", o, "power", 0, 99999);
+            if (o["kind"].S == "atk" || o["kind"].S == "all") BoolF("こうげき力で ダメージが かわる (剣わざ)", o, "phys");
+            TextF("せつめい", o, "desc");
+        }
+
+        // ---------- コモンイベント ----------
+        void CommonTab()
+        {
+            var list = P["commons"];
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.BeginVertical(GUILayout.Width(240));
+            EditorGUILayout.HelpBox("何回も つかう うごきを 1つに まとめて、イベントの「コモンイベント」コマンドで よびだせます。", MessageType.None);
+            for (int i = 0; i < list.Count; i++) { int ii = i; if (GUILayout.Toggle(i == csel, list[i]["name"].S, EditorStyles.miniButton) && i != csel) Do(() => { csel = ii; selCmd = null; }); }
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("＋ 新しく")) Do(() => { var c = JV.Obj(); c["id"] = "c" + Uid(); c["name"] = "コモン" + (list.Count + 1); c["cmds"] = JV.Arr(); list.Add(c); csel = list.Count - 1; });
+            GUI.enabled = list.Count > 0;
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", "けしますか？", "けす", "やめる")) { list.RemoveAt(csel); csel = Mathf.Max(0, csel - 1); } });
+            GUI.enabled = true;
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.BeginVertical();
+            sc3 = EditorGUILayout.BeginScrollView(sc3);
+            if (list.Count > 0)
+            {
+                csel = Mathf.Clamp(csel, 0, list.Count - 1); var c = list[csel];
+                TextF("名前", c, "name");
+                if (!c["cmds"].IsArr) Do(() => c["cmds"] = JV.Arr()); else CmdList(c["cmds"], 0, CurMap);
+            }
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        // ---------- ゲームの設定 ----------
+        void SettingsTab()
+        {
+            sc3 = EditorGUILayout.BeginScrollView(sc3);
+            EditorGUILayout.LabelField("タイトル画面", EditorStyles.boldLabel);
+            var t = P["title"];
+            TextF("ゲームの 名前", t, "name"); TextF("サブタイトル", t, "sub");
+            PopupJV("タイトルの 曲", t, "bgm", Pairs(L("bgms")));
+            PopupJV("背景", t, "bg", Pairs(L("bbgs")));
+            ImageField("タイトルの 絵", t, "img", "t");
+            TextF("ファイルの 名前 (一覧用)", P, "name");
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("はじまり", EditorStyles.boldLabel);
+            var s = P["start"];
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("スタート地点", $"{NameOf(P["maps"], s["map"].S)} ({s["x"].I}, {s["y"].I})");
+            if (GUILayout.Button("🎯 マップで えらぶ", GUILayout.Width(130))) Do(() => StartPick(s));
+            EditorGUILayout.EndHorizontal();
+            MultiF("はじめの 仲間 (4人まで)", P, "party", "actors", 4);
+            IntF("はじめの お金", P, "gold", 0, 9999999);
+            PopupJV("むずかしさ", P, "diff", Pairs(L("diffs")));
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("スイッチの 名前", EditorStyles.boldLabel);
+            NameTable(P["swNames"], "スイッチ");
+            EditorGUILayout.LabelField("変数の 名前", EditorStyles.boldLabel);
+            NameTable(P["varNames"], "変数");
+            EditorGUILayout.EndScrollView();
+        }
+        bool showAllNames;
+        void NameTable(JV names, string def)
+        {
+            int n = showAllNames ? 50 : 10;
+            for (int i = 1; i <= n; i++) { var k = i.ToString(); string cur = names[k].S, nv = EditorGUILayout.TextField($"{i}", cur, GUILayout.MaxWidth(420)); if (nv != cur) Set(names, k, nv); }
+            if (!showAllNames && GUILayout.Button("50まで 出す", GUILayout.Width(100))) Do(() => showAllNames = true);
+        }
+    }
+}

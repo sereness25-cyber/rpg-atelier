@@ -11,10 +11,12 @@ namespace RPGAtelier
     public partial class RpgEngine
     {
         /* ---------- はじめる・おわる ---------- */
-        public void StartGame(GameData g)
+        /// <summary>atMap を わたすと タイトルを とばして その場所から はじめる (テストプレイ)</summary>
+        public void StartGame(GameData g, string atMap = null, int ax = 0, int ay = 0)
         {
             G = g; P = g.P; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
-            Guard(Title());
+            if (atMap != null) { st = NewGame(); fadeA = 1; Begin(atMap, ax, ay); Guard(FadeTo(0, 300)); }
+            else Guard(Title());
         }
         public void StopGame()
         {

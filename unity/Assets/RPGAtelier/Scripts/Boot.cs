@@ -43,6 +43,10 @@ namespace RPGAtelier
             eng = gameObject.AddComponent<RpgEngine>();
             eng.AU = au;
             games = GameData.FindGames(); titles = games.ConvertAll(GameData.PeekTitle);
+            // エディタの「テストプレイ」から きたとき
+            var tp = PlayerPrefs.GetString("RPGAtelier.play", ""); var at = PlayerPrefs.GetString("RPGAtelier.at", "");
+            PlayerPrefs.DeleteKey("RPGAtelier.play"); PlayerPrefs.DeleteKey("RPGAtelier.at");
+            if (tp != "" && Directory.Exists(tp)) { Play(tp, at); return; }
             if (games.Count == 1) Play(games[0]);
         }
         static AudioListener FindAnyListener()
@@ -54,9 +58,13 @@ namespace RPGAtelier
 #endif
         }
 
-        void Play(string dir)
+        void Play(string dir, string at = "")
         {
-            try { error = null; eng.StartGame(GameData.Load(dir)); }
+            try
+            {
+                error = null; var g = GameData.Load(dir); var p = at.Split(',');
+                if (p.Length == 3) eng.StartGame(g, p[0], int.Parse(p[1]), int.Parse(p[2])); else eng.StartGame(g);
+            }
             catch (System.Exception e) { Debug.LogException(e); error = "読みこめませんでした: " + Path.GetFileName(dir) + "\n" + e.Message; }
         }
 

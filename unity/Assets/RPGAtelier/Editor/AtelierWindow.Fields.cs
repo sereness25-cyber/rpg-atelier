@@ -1,0 +1,380 @@
+// RPGアトリエ for Unity — エディタ: 入力の部品とコマンドの一覧
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEngine;
+
+namespace RPGAtelier.Tools
+{
+    public partial class AtelierWindow
+    {
+        // ---------- 小さな部品 ----------
+        static string NameOf(JV list, string id) { foreach (var x in list.Items) if (x["id"].S == id) return x["name"].S; return "(なし)"; }
+
+        /// <summary>[値, 名前] の リストから えらぶ</summary>
+        void PopupJV(string label, JV o, string k, IList<(JV v, string n)> opts)
+        {
+            string cur = o[k].S; int idx = -1;
+            for (int i = 0; i < opts.Count; i++) if (opts[i].v.S == cur) { idx = i; break; }
+            var names = opts.Select(x => x.n).ToArray();
+            if (idx < 0) { names = names.Concat(new[] { cur == "" ? "(えらんでね)" : "? " + cur }).ToArray(); idx = names.Length - 1; }
+            int ni = label != null ? EditorGUILayout.Popup(label, idx, names) : EditorGUILayout.Popup(idx, names);
+            if (ni != idx && ni < opts.Count) Set(o, k, opts[ni].v.Clone());
+        }
+        static List<(JV v, string n)> Pairs(JV arr) => arr.Items.Select(x => (x[0], x[1].S)).ToList();
+        List<(JV v, string n)> IdList(string key, string none = null)
+        {
+            var r = new List<(JV, string)>(); if (none != null) r.Add(("", none));
+            foreach (var x in P[key].Items) r.Add((x["id"], x["name"].S)); return r;
+        }
+        List<(JV v, string n)> VarList(string none = "(なし)")
+        {
+            var r = new List<(JV, string)> { (0, none) };
+            for (int i = 1; i <= 50; i++) r.Add((i, $"{i}: {P["varNames"][i.ToString()].Or("変数" + i)}")); return r;
+        }
+        List<(JV v, string n)> SwList(string none = "(なし)")
+        {
+            var r = new List<(JV, string)> { (0, none) };
+            for (int i = 1; i <= 50; i++) r.Add((i, $"{i}: {P["swNames"][i.ToString()].Or("スイッチ" + i)}")); return r;
+        }
+        void IntF(string label, JV o, string k, int min = int.MinValue, int max = int.MaxValue)
+        {
+            int cur = o[k].I, nv = Mathf.Clamp(EditorGUILayout.IntField(label, cur), min, max);
+            if (nv != cur || o[k].IsNull) { if (nv != cur) Set(o, k, nv); }
+        }
+        void TextF(string label, JV o, string k, bool area = false)
+        {
+            string cur = o[k].S, nv;
+            if (area) { EditorGUILayout.LabelField(label); nv = EditorGUILayout.TextArea(cur, new GUIStyle(EditorStyles.textArea) { wordWrap = true }, GUILayout.MinHeight(52)); }
+            else nv = EditorGUILayout.TextField(label, cur);
+            if (nv != cur) Set(o, k, nv);
+        }
+        void BoolF(string label, JV o, string k) { bool cur = o[k].B, nv = EditorGUILayout.Toggle(label, cur); if (nv != cur) Set(o, k, nv); }
+        /// <summary>id の リスト (敵・アイテム・わざ)</summary>
+        void MultiF(string label, JV o, string k, string listKey, int max = 99)
+        {
+            if (!o[k].IsArr) Set(o, k, JV.Arr());
+            EditorGUILayout.LabelField(label);
+            var arr = o[k];
+            for (int i = 0; i < arr.Count; i++)
+            {
+                EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+                EditorGUILayout.LabelField("・" + NameOf(P[listKey], arr[i].S));
+                int ii = i; if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => arr.RemoveAt(ii));
+                EditorGUILayout.EndHorizontal();
+            }
+            if (arr.Count < max)
+            {
+                EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+                var opts = new[] { "＋ 追加" }.Concat(P[listKey].Items.Select(x => x["name"].S)).ToArray();
+                int sel = EditorGUILayout.Popup(0, opts);
+                if (sel > 0) { var id = P[listKey][sel - 1]["id"]; Do(() => { if (!o[k].IsArr) o[k] = JV.Arr(); o[k].Add(id.Clone()); }); }
+                EditorGUILayout.EndHorizontal();
+            }
+        }
+
+        // ---------- 絵の小窓 ----------
+        void SpritePreview(string spr, float size)
+        {
+            var r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+            EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
+            DrawSpriteIn(r, spr, 0);
+        }
+        void DrawSpriteIn(Rect r, string spr, int dir)
+        {
+            if (string.IsNullOrEmpty(spr) || spr == "none" || G == null) return;
+            if (spr.StartsWith("pc:"))
+            {
+                var t = G.PC(spr.Substring(3)); if (t == null) return; float k = Mathf.Min(r.width / 96f, r.height / 128f);
+                var rr = new Rect(r.x + (r.width - 96 * k) / 2, r.y + (r.height - 128 * k) / 2, 96 * k, 128 * k);
+                GUI.DrawTextureWithTexCoords(rr, t, new Rect(96f / 288, 1 - (dir + 1) * 128f / 512, 96f / 288, 128f / 512));
+                return;
+            }
+            if (G.sprites.TryGetValue(spr, out var s)) GUI.DrawTextureWithTexCoords(r, s, new Rect(0, 1 - (dir + 1) * 16f / 64, 0.5f, 16f / 64));
+        }
+        void FacePreview(string face, int ex, float size)
+        {
+            var r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+            EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
+            var t = G.Face(face, ex); if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
+        }
+        static string SprName(string spr)
+        {
+            if (string.IsNullOrEmpty(spr) || spr == "none") return "なし (見えない)";
+            foreach (var g in new[] { "chars", "objs" }) foreach (var x in L(g).Items) if (x[0].S == spr) return x[1].S;
+            if (spr.StartsWith("pc:")) foreach (var g in new[] { "pcChars", "pcFace" }) foreach (var x in L(g).Items) if ("pc:" + x[0].S == spr) return x[1].S;
+            return spr;
+        }
+        void SpriteField(string label, JV o, string k)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PrefixLabel(label);
+            SpritePreview(o[k].S, 40);
+            if (GUILayout.Button(SprName(o[k].S) + " ▾", GUILayout.Height(22)))
+            {
+                var m = new GenericMenu();
+                m.AddItem(new GUIContent("なし (見えない)"), o[k].S == "none", () => Set(o, k, "none"));
+                foreach (var x in L("pcChars").Items) { var v = "pc:" + x[0].S; m.AddItem(new GUIContent("イラストのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
+                foreach (var x in L("chars").Items) { var v = x[0].S; m.AddItem(new GUIContent("ドットのキャラ/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
+                foreach (var x in L("objs").Items) { var v = x[0].S; m.AddItem(new GUIContent("もの/" + x[1].S), o[k].S == v, () => Set(o, k, v)); }
+                foreach (var s in G.sprites.Keys.Where(s => s.StartsWith("img:"))) { var v = s; m.AddItem(new GUIContent("自分の絵/" + s.Substring(4)), o[k].S == v, () => Set(o, k, v)); }
+                m.ShowAsContext();
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+        /// <summary>顔 (auto: "" = 自動 を出す)</summary>
+        void FaceField(string label, JV o, string k, bool auto, int ex = 0)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PrefixLabel(label);
+            FacePreview(o[k].S, ex, 48);
+            string cur = o[k].S, nm = cur == "" ? (auto ? "(自動)" : "(なし)") : cur == "-" ? "(なし)" : cur.StartsWith("pc:") ? SprName(cur) : "自分の絵 " + cur;
+            if (GUILayout.Button(nm + " ▾", GUILayout.Height(22)))
+            {
+                var m = new GenericMenu();
+                if (auto) { m.AddItem(new GUIContent("(自動) 名前から さがす"), cur == "", () => Set(o, k, "")); m.AddItem(new GUIContent("(なし)"), cur == "-", () => Set(o, k, "-")); }
+                else m.AddItem(new GUIContent("(なし)"), cur == "", () => Set(o, k, ""));
+                foreach (var g in new[] { "pcChars", "pcFace" }) foreach (var x in L(g).Items) { var v = "pc:" + x[0].S; m.AddItem(new GUIContent("イラスト/" + x[1].S), cur == v, () => Set(o, k, v)); }
+                foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var v = key; m.AddItem(new GUIContent("自分の絵/" + key), cur == v, () => Set(o, k, v)); }
+                m.AddSeparator(""); m.AddItem(new GUIContent("画像ファイルから 追加…"), false, () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; }));
+                m.ShowAsContext();
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+        void ImageField(string label, JV o, string k, string prefix)
+        {
+            EditorGUILayout.BeginHorizontal();
+            var keys = new List<(JV, string)> { ("", "(なし)") };
+            foreach (var kv in P["images"].Pairs) keys.Add((kv.Key, kv.Key));
+            PopupJV(label, o, k, keys);
+            if (GUILayout.Button("追加…", GUILayout.Width(56))) Do(() => { var key = AddImage(prefix); if (key != null) o[k] = key; });
+            EditorGUILayout.EndHorizontal();
+            var t = G.Image(o[k].S); if (t != null) { var r = GUILayoutUtility.GetRect(120, 80, GUILayout.Width(120), GUILayout.Height(80)); GUI.DrawTexture(r, t, ScaleMode.ScaleToFit); }
+        }
+
+        // ---------- コマンド ----------
+        JV selCmd;
+        static readonly Regex WHEN_EQ = new Regex(@"^c\.(\w+)\s*(===|!==)\s*'([^']*)'$");
+        static bool When(string w, JV c)
+        {
+            if (string.IsNullOrEmpty(w)) return true;
+            foreach (var raw in w.Split(new[] { "||" }, StringSplitOptions.None))
+            {
+                var term = raw.Trim();
+                if (term.StartsWith("!c.")) { if (!c[term.Substring(3)].B) return true; continue; }
+                var m = WHEN_EQ.Match(term); if (!m.Success) return true;
+                bool eq = c[m.Groups[1].Value].S == m.Groups[3].Value;
+                if (m.Groups[2].Value == "===" ? eq : !eq) return true;
+            }
+            return false;
+        }
+        List<string> BrLabels(JV c)
+        {
+            switch (c["c"].S)
+            {
+                case "choice": return c["opts"].Items.Select(o => $"「{o.S}」のとき").ToList();
+                case "if": return new List<string> { "そうなら", "ちがうなら" };
+                case "loop": return new List<string> { "くりかえす 中身" };
+            }
+            return new List<string>();
+        }
+        string Summary(JV c, JV spec)
+        {
+            string k = c["c"].S;
+            if (k == "msg") return (c["name"].B ? c["name"].S + "「" : "「") + Short(c["text"].S, 26) + "」";
+            if (k == "choice") return "[" + string.Join(" / ", c["opts"].Items.Select(x => x.S)) + "]";
+            if (k == "move") return $"{NameOf(P["maps"], c["map"].S)} ({c["x"].I}, {c["y"].I})";
+            if (k == "battle") return string.Join("・", c["en"].Items.Select(x => NameOf(P["enemies"], x.S))) + (c["boss"].B ? " (ボス)" : "");
+            if (k == "shop") return string.Join("・", c["items"].Items.Select(x => NameOf(P["items"], x.S)));
+            if (k == "route") return string.Concat(c["steps"].Items.Select(s => L("rstep").Items.FirstOrDefault(r => r[0].S == s.S)?[1].S ?? "?"));
+            var parts = new List<string>();
+            foreach (var f in spec["f"].Items)
+            {
+                if (!When(f["when"].S, c)) continue; var v = c[f["k"].S]; string t = f["t"].S, s;
+                switch (t)
+                {
+                    case "item": s = NameOf(P["items"], v.S); break;
+                    case "actor": s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S); break;
+                    case "var": s = "変数" + v.I + (P["varNames"][v.S].B ? ":" + P["varNames"][v.S].S : ""); break;
+                    case "sw": s = "スイッチ" + v.I + (P["swNames"][v.S].B ? ":" + P["swNames"][v.S].S : ""); break;
+                    case "bool": s = v.B ? "✓" + Short(f["l"].S, 8) : null; break;
+                    case "sel":
+                        s = v.S; if (f["opts"].IsArr) foreach (var o in f["opts"].Items) if (o[0].S == v.S) s = o[1].S;
+                        if (k == "common") s = NameOf(P["commons"], v.S); break;
+                    case "area": case "text": s = Short(v.S, 20); break;
+                    default: s = v.IsArr || v.IsObj ? null : v.S; break;
+                }
+                if (!string.IsNullOrEmpty(s)) parts.Add(s);
+            }
+            return string.Join("  ", parts);
+        }
+        static string Short(string s, int n) { s = (s ?? "").Replace("\n", " "); return s.Length > n ? s.Substring(0, n) + "…" : s; }
+
+        static GUIStyle rowStyle, rowSel, brStyle;
+        static void Styles()
+        {
+            if (rowStyle != null) return;
+            rowStyle = new GUIStyle(EditorStyles.helpBox) { alignment = TextAnchor.MiddleLeft, fontSize = 12, richText = false, padding = new RectOffset(6, 6, 3, 3), wordWrap = false };
+            rowSel = new GUIStyle(rowStyle); rowSel.normal.background = Solid(new Color(0.24f, 0.4f, 0.7f, 0.85f)); rowSel.normal.textColor = Color.white;
+            brStyle = new GUIStyle(EditorStyles.miniBoldLabel); brStyle.normal.textColor = new Color(0.95f, 0.8f, 0.4f);
+        }
+        static Texture2D Solid(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); t.hideFlags = HideFlags.HideAndDontSave; return t; }
+
+        /// <summary>コマンドの 一覧 (中の 分かれ道も)</summary>
+        void CmdList(JV list, int depth, JV mapForRoute)
+        {
+            Styles();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i]; var spec = Defs["cmds"][c["c"].S]; if (spec.IsNull) continue;
+                bool sel = ReferenceEquals(selCmd, c); int ii = i;
+                EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16);
+                if (GUILayout.Button($"{spec["i"].S} {spec["n"].S}   {Summary(c, spec)}", sel ? rowSel : rowStyle, GUILayout.MinWidth(120))) Do(() => selCmd = sel ? null : c);
+                if (GUILayout.Button("↑", GUILayout.Width(22)) && i > 0) Do(() => { var t = list[ii - 1]; list[ii - 1] = list[ii]; list[ii] = t; });
+                if (GUILayout.Button("↓", GUILayout.Width(22)) && i < list.Count - 1) Do(() => { var t = list[ii + 1]; list[ii + 1] = list[ii]; list[ii] = t; });
+                if (GUILayout.Button("⧉", GUILayout.Width(22))) Do(() => list.Items.Insert(ii + 1, c.Clone()));
+                if (GUILayout.Button("✕", GUILayout.Width(22))) Do(() => { list.RemoveAt(ii); if (ReferenceEquals(selCmd, c)) selCmd = null; });
+                EditorGUILayout.EndHorizontal();
+                if (sel)
+                {
+                    EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16 + 12);
+                    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                    CmdFields(c, spec, mapForRoute);
+                    if (spec["note"].B) EditorGUILayout.HelpBox(spec["note"].S, MessageType.None);
+                    EditorGUILayout.EndVertical(); EditorGUILayout.EndHorizontal();
+                }
+                if (spec["br"].B)
+                {
+                    var labels = BrLabels(c);
+                    if (!c["br"].IsArr || c["br"].Count < labels.Count) { Do(() => { if (!c["br"].IsArr) c["br"] = JV.Arr(); while (c["br"].Count < labels.Count) c["br"].Add(JV.Arr()); }); continue; }
+                    for (int j = 0; j < labels.Count; j++)
+                    {
+                        EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16 + 8); GUILayout.Label("▸ " + labels[j], brStyle); EditorGUILayout.EndHorizontal();
+                        CmdList(c["br"][j], depth + 1, mapForRoute);
+                    }
+                    EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16 + 8); GUILayout.Label("◂ ここまで", brStyle); EditorGUILayout.EndHorizontal();
+                }
+            }
+            EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16);
+            if (GUILayout.Button(depth > 0 ? "＋ ここに コマンド" : "＋ コマンドを 追加", EditorStyles.miniButton, GUILayout.Width(150))) CmdMenu(list);
+            EditorGUILayout.EndHorizontal();
+        }
+        void CmdMenu(JV list)
+        {
+            var m = new GenericMenu();
+            foreach (var g in Defs["groups"].Items)
+                foreach (var k in g[1].Items)
+                {
+                    var spec = Defs["cmds"][k.S]; if (spec.IsNull) continue; var key = k.S;
+                    m.AddItem(new GUIContent($"{g[0].S}/{spec["i"].S} {spec["n"].S}"), false, () => Do(() => { var c = NewCmd(key); list.Add(c); selCmd = c; }));
+                }
+            m.ShowAsContext();
+        }
+        JV NewCmd(string key)
+        {
+            var c = JV.Obj(); c["c"] = key;
+            foreach (var kv in Defs["cmds"][key]["d"].Pairs) c[kv.Key] = kv.Value.Clone();
+            FixIds(c); return c;
+        }
+        // サンプルの id が このゲームに ないときは 先頭のものに かえる
+        void FixIds(JV c)
+        {
+            string First(string list) => P[list].Count > 0 ? P[list][0]["id"].S : "";
+            bool Has(string list, string id) => P[list].Items.Any(x => x["id"].S == id);
+            switch (c["c"].S)
+            {
+                case "item": if (!Has("items", c["id"].S)) c["id"] = First("items"); break;
+                case "join": case "leave": if (c["a"].B && !Has("actors", c["a"].S)) c["a"] = First("actors"); break;
+                case "move": if (!Has("maps", c["map"].S)) c["map"] = CurMap != null ? CurMap["id"].S : First("maps"); break;
+                case "common": if (!Has("commons", c["id"].S)) c["id"] = First("commons"); break;
+                case "battle": c["en"] = JV.Arr(c["en"].Items.Where(x => Has("enemies", x.S)).Select(x => x.Clone())); if (c["en"].Count == 0 && P["enemies"].Count > 0) c["en"].Add(First("enemies")); break;
+                case "shop": c["items"] = JV.Arr(c["items"].Items.Where(x => Has("items", x.S)).Select(x => x.Clone())); break;
+            }
+            foreach (var b in c["br"].Items) foreach (var x in b.Items) FixIds(x);
+        }
+
+        void CmdFields(JV c, JV spec, JV mapForRoute)
+        {
+            foreach (var f in spec["f"].Items)
+            {
+                if (!When(f["when"].S, c)) continue;
+                string k = f["k"].S, t = f["t"].S, l = f["l"].S;
+                switch (t)
+                {
+                    case "text": TextF(l, c, k); break;
+                    case "area": TextF(l, c, k, true); break;
+                    case "num": IntF(l, c, k, f["min"].IsNull ? int.MinValue : f["min"].I, f["max"].IsNull ? int.MaxValue : f["max"].I); break;
+                    case "bool": BoolF(l, c, k); break;
+                    case "var": PopupJV(l, c, k, VarList()); break;
+                    case "sw": PopupJV(l, c, k, SwList("(えらぶ)")); break;
+                    case "item": PopupJV(l, c, k, IdList("items")); break;
+                    case "actor": PopupJV(l, c, k, IdList("actors", "(えらばない)")); break;
+                    case "enemies": MultiF(l, c, k, "enemies", 6); break;
+                    case "itemsM": MultiF(l, c, k, "items"); break;
+                    case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;
+                    case "msgEx":
+                        if (c["face"].S.StartsWith("pc:") || c["face"].S == "") PopupJV(l, c, k, L("ex").Items.Select((x, i) => ((JV)i, x.S)).ToList());
+                        break;
+                    case "pic": ImageField(l, c, k, "p"); break;
+                    case "sel":
+                        if (f["opts"].S == "DYN")
+                        {
+                            if (k == "id") PopupJV(l, c, k, IdList("commons"));
+                            else if (k == "who")
+                            {
+                                var o = new List<(JV, string)> { ("this", "このイベント"), ("player", "主人公") };
+                                if (mapForRoute != null) foreach (var ev in mapForRoute["events"].Items) o.Add(("ev:" + ev["id"].S, "イベント: " + ev["name"].Or("?")));
+                                PopupJV(l, c, k, o);
+                            }
+                        }
+                        else PopupJV(l, c, k, Pairs(f["opts"]));
+                        break;
+                    case "opts":
+                        {
+                            EditorGUILayout.LabelField(l); var arr = c[k];
+                            for (int i = 0; i < arr.Count; i++)
+                            {
+                                EditorGUILayout.BeginHorizontal(); GUILayout.Space(16); int ii = i;
+                                var nv = EditorGUILayout.TextField(arr[i].S); if (nv != arr[i].S) Do(() => arr[ii] = nv);
+                                if (arr.Count > 1 && GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { arr.RemoveAt(ii); if (c["br"].IsArr) c["br"].RemoveAt(ii); });
+                                EditorGUILayout.EndHorizontal();
+                            }
+                            if (arr.Count < 6) { EditorGUILayout.BeginHorizontal(); GUILayout.Space(16); if (GUILayout.Button("＋ せんたくしを ふやす", GUILayout.Width(160))) Do(() => { arr.Add("あたらしい せんたくし"); if (!c["br"].IsArr) c["br"] = JV.Arr(); c["br"].Add(JV.Arr()); }); EditorGUILayout.EndHorizontal(); }
+                            break;
+                        }
+                    case "pos":
+                        {
+                            PopupJV("マップ", c, "map", IdList("maps"));
+                            EditorGUILayout.BeginHorizontal();
+                            IntF("X", c, "x", 0); IntF("Y", c, "y", 0);
+                            if (GUILayout.Button("🎯 マップで えらぶ", GUILayout.Width(130))) Do(() => StartPick(c));
+                            EditorGUILayout.EndHorizontal();
+                            break;
+                        }
+                    case "route":
+                        {
+                            if (!c[k].IsArr) { Set(c, k, JV.Arr()); break; }
+                            var arr = c[k];
+                            EditorGUILayout.LabelField(l, string.Concat(arr.Items.Select(s => L("rstep").Items.FirstOrDefault(r => r[0].S == s.S)?[1].S ?? "?")), EditorStyles.wordWrappedLabel);
+                            int n = 0; EditorGUILayout.BeginHorizontal();
+                            foreach (var r in L("rstep").Items)
+                            {
+                                var code = r[0].S;
+                                if (GUILayout.Button(new GUIContent(r[1].S, r[2].S), GUILayout.Width(34))) Do(() => arr.Add(code));
+                                if (++n % 6 == 0) { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
+                            }
+                            EditorGUILayout.EndHorizontal();
+                            EditorGUILayout.BeginHorizontal();
+                            if (GUILayout.Button("1つ けす", GUILayout.Width(80)) && arr.Count > 0) Do(() => arr.RemoveAt(arr.Count - 1));
+                            if (GUILayout.Button("ぜんぶ けす", GUILayout.Width(80))) Do(() => c[k] = JV.Arr());
+                            EditorGUILayout.EndHorizontal();
+                            break;
+                        }
+                    default: EditorGUILayout.LabelField(l, c[k].S); break;
+                }
+            }
+        }
+    }
+}

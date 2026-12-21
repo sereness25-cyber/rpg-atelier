@@ -50,7 +50,6 @@ namespace RPGAtelier
                 var n = Path.GetFileNameWithoutExtension(f); int u = n.IndexOf('_');
                 if (u > 0) g.sprites[n.Substring(0, u) + ":" + n.Substring(u + 1)] = Tex(f, FilterMode.Point);
             }
-            foreach (var f in Files(dir, "pc")) g.pc[Path.GetFileNameWithoutExtension(f)] = Tex(f, FilterMode.Bilinear);
             foreach (var f in Files(dir, "enemies")) g.enemies[Path.GetFileNameWithoutExtension(f)] = Tex(f, FilterMode.Point);
             foreach (var kv in g.P["images"].Pairs)
             {
@@ -64,7 +63,7 @@ namespace RPGAtelier
             var d = Path.Combine(dir, sub);
             return Directory.Exists(d) ? Directory.GetFiles(d, "*.png") : Array.Empty<string>();
         }
-        static Texture2D Tex(string path, FilterMode fm)
+        public static Texture2D Tex(string path, FilterMode fm)
         {
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             if (File.Exists(path)) t.LoadImage(File.ReadAllBytes(path));
@@ -85,13 +84,35 @@ namespace RPGAtelier
             if (k.StartsWith("pc:"))
             {
                 var key = k.Substring(3);
-                if (ex > 0 && pc.TryGetValue(key + "_e" + ex, out var e)) return e;
-                return pc.TryGetValue(key + "_face", out var f) ? f : null;
+                if (ex > 0) { var e = PC(key + "_e" + ex); if (e != null) return e; }
+                return PC(key + "_face");
             }
             return images.TryGetValue(k, out var im) ? im : null;
         }
         public Texture2D Image(string k) => !string.IsNullOrEmpty(k) && images.TryGetValue(k, out var t) ? t : null;
-        public Texture2D Enemy(JV e) => enemies.TryGetValue(Safe(e["id"].S), out var t) ? t : null;
+        /// <summary>敵の絵: 自分の絵なら その画像、ちがえば 見た目と色から作る</summary>
+        public Texture2D Enemy(JV e)
+        {
+            if (e["img"].B)
+            {
+                if (enemies.TryGetValue(Safe(e["id"].S), out var t)) return t;
+                var im = Image(e["img"].S); if (im != null) return im;
+            }
+            var key = "art:" + e["art"].Or("slime") + e["col"].S;
+            if (!enemies.TryGetValue(key, out var a)) enemies[key] = a = EnemyArt.Make(e["art"].Or("slime"), e["col"].S);
+            return a;
+        }
+
+        // イラストのキャラ: ゲームのフォルダ → 共通フォルダ (StreamingAssets/RPGAtelier/chars) の じゅんに さがす
+        public static string CharsRoot => Path.Combine(Application.streamingAssetsPath, "RPGAtelier", "chars");
+        public Texture2D PC(string name)
+        {
+            if (pc.TryGetValue(name, out var t)) return t;
+            string f = Path.Combine(dir, "pc", name + ".png");
+            if (!File.Exists(f)) f = Path.Combine(CharsRoot, name + ".png");
+            t = File.Exists(f) ? Tex(f, FilterMode.Bilinear) : null;
+            pc[name] = t; return t;
+        }
 
         public const float PCW = 22, PCH = PCW * 128 / 96;
         /// <summary>キャラを描く。f: 0=立ち 1,2=一歩</summary>
@@ -101,7 +122,7 @@ namespace RPGAtelier
             dir = ((dir % 4) + 4) % 4;
             if (id.StartsWith("pc:"))
             {
-                if (!pc.TryGetValue(id.Substring(3), out var im)) return;
+                var im = PC(id.Substring(3)); if (im == null) return;
                 int col = new[] { 1, 0, 2 }[((f % 3) + 3) % 3];
                 Gfx.Img(im, col * 96, dir * 128, 96, 128, x + 8 - PCW / 2, y + 18 - PCH, PCW, PCH, 1, false);
                 return;
