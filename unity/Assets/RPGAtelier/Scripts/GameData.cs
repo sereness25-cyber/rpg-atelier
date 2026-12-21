@@ -50,11 +50,11 @@ namespace RPGAtelier
                 var n = Path.GetFileNameWithoutExtension(f); int u = n.IndexOf('_');
                 if (u > 0) g.sprites[n.Substring(0, u) + ":" + n.Substring(u + 1)] = Tex(f, FilterMode.Point);
             }
-            foreach (var f in Files(dir, "enemies")) g.enemies[Path.GetFileNameWithoutExtension(f)] = Tex(f, FilterMode.Point);
+            foreach (var f in Files(dir, "enemies")) g.enemies[Path.GetFileNameWithoutExtension(f)] = Smooth(Tex(f, FilterMode.Point));
             foreach (var kv in g.P["images"].Pairs)
             {
                 var f = Path.Combine(dir, "images", kv.Value.S + ".png");
-                if (File.Exists(f)) g.images[kv.Key] = Tex(f, FilterMode.Point);
+                if (File.Exists(f)) { var tx = Tex(f, FilterMode.Point); g.images[kv.Key] = kv.Key.StartsWith("e") ? Smooth(tx) : tx; }
             }
             return g;
         }
@@ -63,6 +63,8 @@ namespace RPGAtelier
             var d = Path.Combine(dir, sub);
             return Directory.Exists(d) ? Directory.GetFiles(d, "*.png") : Array.Empty<string>();
         }
+        /// <summary>大きい絵 (イラスト) は なめらかに、小さい ドット絵は くっきり</summary>
+        static Texture2D Smooth(Texture2D t) { if (t != null && t.width > 64) t.filterMode = FilterMode.Bilinear; return t; }
         public static Texture2D Tex(string path, FilterMode fm)
         {
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);

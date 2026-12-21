@@ -217,6 +217,25 @@ const pixelize = (img, size, cut) => {
   x.putImageData(d, 0, 0); if (cut) outline(c); return c.toDataURL('image/png');
 };
 
+// 写真・イラスト → 敵の絵 (イラストのまま 256×256。cut=まわりの 背景を けす)
+const artFromImg = (img, cut, S = 256) => {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k0 = Math.min(1, 512 / Math.max(iw, ih)), w = Math.max(1, Math.round(iw * k0)), h = Math.max(1, Math.round(ih * k0));
+  const c0 = mkc(w, h), x0 = c0.getContext('2d'); x0.imageSmoothingQuality = 'high'; x0.drawImage(img, 0, 0, w, h);
+  const d = x0.getImageData(0, 0, w, h), p = d.data;
+  if (cut) {   // すみの 色に にた ところを、すみから たどって けす
+    const seen = new Uint8Array(w * h), st = [0, w - 1, w * h - 1, w * (h - 1)], base = st.map(i => [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]);
+    const near = i => p[i * 4 + 3] < 20 || base.some(b => Math.abs(p[i * 4] - b[0]) + Math.abs(p[i * 4 + 1] - b[1]) + Math.abs(p[i * 4 + 2] - b[2]) < 60);
+    while (st.length) { const i = st.pop(); if (seen[i] || !near(i)) continue; seen[i] = 1; p[i * 4 + 3] = 0; const X = i % w, Y = (i / w) | 0; if (X > 0) st.push(i - 1); if (X < w - 1) st.push(i + 1); if (Y > 0) st.push(i - w); if (Y < h - 1) st.push(i + w); }
+    x0.putImageData(d, 0, 0);
+  }
+  let l = w, t = h, r = -1, b = -1;   // 絵の ある ところだけ
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 20) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  if (r < 0) { l = 0; t = 0; r = w - 1; b = h - 1; }
+  const cw = r - l + 1, ch = b - t + 1, k = (S - 12) / Math.max(cw, ch), ow = Math.round(cw * k), oh = Math.round(ch * k);
+  const c = mkc(S, S), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c0, l, t, cw, ch, (S - ow) / 2, S - 6 - oh, ow, oh);
+  return c.toDataURL('image/png');
+};
+
 /* ---------- はじめのデータ ---------- */
 // 成長曲線: Lv1 の値(a.hp など) → Lv99 の値(a.g.hp など, なければ じどう)を 成長タイプの カーブで つなぐ
 const GSHAPE = { early: 0.55, normal: 1, late: 1.8 };

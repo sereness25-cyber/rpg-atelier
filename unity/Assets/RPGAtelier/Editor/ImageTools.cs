@@ -62,6 +62,30 @@ namespace RPGAtelier.Tools
                 }
             foreach (var i in add) p[i] = col;
         }
+        /// <summary>敵の絵: イラストのまま 256×256 (下 そろえ)。cut=まわりの 背景を けす</summary>
+        public static Texture2D Illust(Texture2D img, bool cut, int S = 256)
+        {
+            int iw = img.width, ih = img.height; double k0 = Math.Min(1, 512.0 / Math.Max(iw, ih)); int w = Math.Max(1, (int)Math.Round(iw * k0)), h = Math.Max(1, (int)Math.Round(ih * k0));
+            var p = Resample(TopDown(img), iw, ih, 0, 0, iw, ih, w, h);
+            if (cut)
+            {
+                var seen = new bool[w * h]; var st = new Stack<int>(new[] { 0, w - 1, w * h - 1, w * (h - 1) });
+                var bas = new List<Color32> { p[0], p[w - 1], p[w * h - 1], p[w * (h - 1)] };
+                bool Near(int i) { if (p[i].a < 20) return true; foreach (var b in bas) if (Math.Abs(p[i].r - b.r) + Math.Abs(p[i].g - b.g) + Math.Abs(p[i].b - b.b) < 60) return true; return false; }
+                while (st.Count > 0)
+                {
+                    int i = st.Pop(); if (seen[i] || !Near(i)) continue; seen[i] = true; p[i].a = 0; int X = i % w, Y = i / w;
+                    if (X > 0) st.Push(i - 1); if (X < w - 1) st.Push(i + 1); if (Y > 0) st.Push(i - w); if (Y < h - 1) st.Push(i + w);
+                }
+            }
+            int l = w, t = h, r = -1, bt = -1;
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (p[y * w + x].a > 20) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y; }
+            if (r < 0) { l = 0; t = 0; r = w - 1; bt = h - 1; }
+            int cw = r - l + 1, ch = bt - t + 1; double k = (S - 12.0) / Math.Max(cw, ch); int ow = Math.Max(1, (int)Math.Round(cw * k)), oh = Math.Max(1, (int)Math.Round(ch * k));
+            var part = Resample(p, w, h, l, t, cw, ch, ow, oh); var o = new Color32[S * S]; int ox = (S - ow) / 2, oy = S - 6 - oh;
+            for (int y = 0; y < oh; y++) Array.Copy(part, y * ow, o, (oy + y) * S + ox, ow);
+            return FromTopDown(o, S, S, FilterMode.Bilinear);
+        }
         /// <summary>顔: まんなかを正方形に切って 160×160</summary>
         public static Texture2D Face(Texture2D img)
         {

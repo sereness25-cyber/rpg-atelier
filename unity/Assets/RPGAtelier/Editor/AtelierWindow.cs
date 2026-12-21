@@ -268,14 +268,19 @@ namespace RPGAtelier.Tools
             {
                 case "f": t = ImageTools.Face(src); break;
                 case "t": t = ImageTools.Pixelize(src, 176, false); break;
-                case "e": t = ImageTools.Pixelize(src, 32, EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
+                case "e":
+                    {
+                        int how = EditorUtility.DisplayDialogComplex("RPGアトリエ", "敵の絵を どう つかいますか？", "イラストのまま", "やめる", "ドット絵にする"); if (how == 1) return null;
+                        bool cut = EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま");
+                        t = how == 0 ? ImageTools.Illust(src, cut) : ImageTools.Pixelize(src, 32, cut); break;
+                    }
                 case "s": t = ImageTools.Pixelize(src, 16, EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
                 default: t = ImageTools.Picture(src); break;
             }
             var key = prefix + Uid(); Directory.CreateDirectory(Path.Combine(G.dir, "images"));
             var f = Path.Combine(G.dir, "images", key + ".png"); File.WriteAllBytes(f, t.EncodeToPNG());
             if (t != src) DestroyImmediate(src);
-            P["images"][key] = key; G.images[key] = GameData.Tex(f, prefix == "f" || prefix == "p" ? FilterMode.Bilinear : FilterMode.Point); dirty = true; return key;
+            P["images"][key] = key; G.images[key] = GameData.Tex(f, prefix == "f" || prefix == "p" || (prefix == "e" && t.width > 64) ? FilterMode.Bilinear : FilterMode.Point); dirty = true; return key;
         }
     }
 }

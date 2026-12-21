@@ -116,7 +116,7 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(r, new Color(0.2f, 0.3f, 0.2f)); var tex = G.Enemy(e); if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit);
             EditorGUILayout.BeginVertical();
             bool own = e["img"].B;
-            int mode = GUILayout.Toolbar(own ? 1 : 0, new[] { "ドット絵", "自分の絵" });
+            int mode = GUILayout.Toolbar(own ? 1 : 0, new[] { "用意された絵", "自分の絵" });
             if (mode == 1 && !own) Do(() => { var k = AddImage("e"); if (k != null) e["img"] = k; });
             if (mode == 0 && own) Set(e, "img", "");
             if (!own)
