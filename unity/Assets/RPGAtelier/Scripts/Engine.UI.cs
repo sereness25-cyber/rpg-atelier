@@ -1,0 +1,300 @@
+// RPGアトリエ for Unity — 2/4: 画面のまど・メニュー・お店・宿屋
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace RPGAtelier
+{
+    public class CI { public string t = "", r, h, id; public bool dis; }
+    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; }
+
+    public partial class RpgEngine
+    {
+        static readonly Color WHITE = Color.white;
+        void RmUI(UIEl u) => UI.Remove(u);
+        static void Tx(string s, float x, float y, string col = "#ffffff", float size = 10, int al = 0) => Gfx.Text(s, x, y, col, size, al);
+
+        const string NOBREAK = "、。，．！？!?」』）)ー…っゃゅょぁぃぅぇぉ";
+        static List<string> Wrap(string s, float maxW, float size = 10)
+        {
+            var output = new List<string>();
+            foreach (var par in (s ?? "").Replace("\r", "").Split('\n'))
+            {
+                string line = "";
+                foreach (var ch in par)
+                {
+                    if (Gfx.Measure(line + ch, size) > maxW && line != "" && NOBREAK.IndexOf(ch) < 0) { output.Add(line); line = ch.ToString(); }
+                    else line += ch;
+                }
+                output.Add(line);
+            }
+            return output;
+        }
+
+        class MsgWin : UIEl { public string name; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
+        MsgWin ShowMsg(string text, string name, bool waitless, Texture2D face)
+        {
+            var lines = Wrap(text, face != null ? W - 74 : W - 28); var pages = new List<List<string>>();
+            for (int i = 0; i < lines.Count; i += 3) pages.Add(lines.Skip(i).Take(3).ToList());
+            var u = new MsgWin { name = name, fi = face, pages = pages, t0 = Now, full = waitless, waitless = waitless };
+            u.draw = () =>
+            {
+                float y = H - 54; Gfx.Box(4, y, W - 8, 50);
+                if (!string.IsNullOrEmpty(u.name)) { float w = Gfx.Measure(u.name, 9) + 12; Gfx.Box(8, y - 15, w, 16); Tx(u.name, 14, y - 12, "#ffe680", 9); }
+                var p = u.pg < u.pages.Count ? u.pages[u.pg] : new List<string>(); int all = p.Sum(l => l.Length);
+                int n = u.full ? 1000000000 : (int)Math.Floor((Now - u.t0) / 28);
+                if (n >= all) u.full = true;
+                float ox = u.fi != null ? 58 : 12;
+                if (u.fi != null) { Gfx.Img(u.fi, 9, y + 4, 42, 42, 1, false); Gfx.Frame(9, y + 4, 42, 42, new Color(1, 1, 1, 0.7f), 1); }
+                for (int i = 0; i < p.Count; i++) { var l = p[i]; Tx(l.Substring(0, Math.Max(0, Math.Min(l.Length, n))), ox, y + 7 + i * 13); n -= l.Length; }
+                if (u.full && !u.waitless && Mathf.FloorToInt(t * 3) % 2 == 1) Tx("▼", W - 18, y + 38, "#ffffff", 8);
+            };
+            UI.Add(u);
+            u.done = waitless ? Task.CompletedTask : MsgLoop(u);
+            return u;
+        }
+        async Task MsgLoop(MsgWin u)
+        {
+            for (;;)
+            {
+                var k = await Key(); if (k != "a" && k != "b") continue;
+                if (!u.full) { u.full = true; continue; }
+                if (u.pg < u.pages.Count - 1) { u.pg++; u.full = false; u.t0 = Now; AU.SE("cursor"); continue; }
+                return;
+            }
+        }
+        async Task Message(string text, string name = "", Texture2D face = null) { var u = ShowMsg(text, name, false, face); await u.done; RmUI(u); }
+
+        // 選ぶまど
+        async Task<int> Choose(List<CI> its, CO o)
+        {
+            int cols = o.cols, rows = Math.Min((int)Math.Ceiling(its.Count / (double)cols), o.rows);
+            var u = new UIEl(); int sel = Math.Min(o.sel, its.Count - 1), off = 0;
+            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Gfx.Measure(x.t, 10) + (x.r != null ? Gfx.Measure(x.r, 10) + 16 : 0))) + 26), h = rows * 13 + 10;
+            float x0 = o.alignR ? (o.x ?? W - 4) - w : (o.x ?? 4), y0 = o.up ? (o.y ?? H - 4) - h : (o.y ?? 4);
+            u.draw = () =>
+            {
+                if (o.title != null) { Gfx.Box(x0, y0 - 17, w, 17); Tx(o.title, x0 + 8, y0 - 13, "#ffe680", 9); }
+                Gfx.Box(x0, y0, w, h);
+                int sr = sel / cols; if (sr < off) off = sr; if (sr >= off + rows) off = sr - rows + 1;
+                float cw = (w - 4) / cols;
+                for (int r = 0; r < rows; r++) for (int q = 0; q < cols; q++)
+                    {
+                        int idx = (off + r) * cols + q; if (idx >= its.Count) break; var it = its[idx];
+                        float yy = y0 + 5 + r * 13, xx = x0 + q * cw; string col = it.dis ? "#7a7f99" : "#ffffff";
+                        Tx(it.t, xx + 16, yy, col); if (it.r != null) Tx(it.r, xx + cw - 6, yy, col, 10, 2);
+                        if (idx == sel && (Mathf.FloorToInt(t * 3) % 3 != 0 || o.still)) Tx("▶", xx + 5, yy, "#ffffff", 9);
+                    }
+                int nr = (int)Math.Ceiling(its.Count / (double)cols);
+                if (off > 0) Tx("▲", x0 + w / 2, y0 - 2, "#ffffff", 7, 1);
+                if (off + rows < nr) Tx("▼", x0 + w / 2, y0 + h - 7, "#ffffff", 7, 1);
+                if (o.help && sel >= 0 && sel < its.Count && !string.IsNullOrEmpty(its[sel].h)) { Gfx.Box(4, H - 26, W - 8, 22); Tx(its[sel].h, 12, H - 20, "#ffffff", 9); }
+            };
+            UI.Add(u);
+            try
+            {
+                for (;;)
+                {
+                    var k = await Key(); int n = its.Count, rowsAll = (int)Math.Ceiling(n / (double)cols);
+                    if (k == "up") { sel = cols > 1 ? (sel - cols + n * cols) % (rowsAll * cols) : (sel + n - 1) % n; if (sel >= n) sel = n - 1; AU.SE("cursor"); }
+                    else if (k == "down") { sel = cols > 1 ? (sel + cols) % (rowsAll * cols) : (sel + 1) % n; if (sel >= n) sel = cols > 1 ? sel % cols : 0; AU.SE("cursor"); }
+                    else if (cols > 1 && (k == "left" || k == "right")) { sel = k == "left" ? (sel + n - 1) % n : (sel + 1) % n; AU.SE("cursor"); }
+                    else if (k == "a") { if (its[sel].dis) { AU.SE("buzz"); continue; } AU.SE("ok"); return sel; }
+                    else if (k == "b" && o.cancel) { AU.SE("cancel"); return -1; }
+                }
+            }
+            finally { RmUI(u); }
+        }
+        static List<CI> Items(params string[] xs) => xs.Select(x => new CI { t = x }).ToList();
+        async Task<bool> AskYN(string q)
+        {
+            var w = ShowMsg(q, "", true, null);
+            int i = await Choose(Items("はい", "いいえ"), new CO { alignR = true, x = W - 8, up = true, y = H - 58 });
+            RmUI(w); return i == 0;
+        }
+        UIEl GoldWin() => new UIEl { draw = () => { Gfx.Box(W - 84, 4, 80, 20); Tx($"{st["gold"].I} G", W - 12, 9, "#ffe680", 10, 2); } };
+        UIEl PartyWin(bool top)
+        {
+            var o = new UIEl();
+            o.draw = () =>
+            {
+                int n = Party.Count; float w = (W - 8f) / Math.Max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12;
+                for (int i = 0; i < n; i++)
+                {
+                    var m = Party[i]; var s = StatOf(m); float x = 4 + i * w;
+                    Gfx.Box(x, y0, w - 2, hh);
+                    if (i == o.hi) Gfx.Frame(x + 1, y0 + 1, w - 4, hh - 2, Gfx.Hex("#ffe680"), 1.5f);
+                    bool dead = m["hp"].I <= 0;
+                    Tx(s.name, x + 5, y0 + 4, dead ? "#ff7a7a" : "#ffffff", 9);
+                    Tx($"HP{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
+                    Tx($"MP{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
+                    Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
+                }
+            };
+            return o;
+        }
+        async Task<int> PickMember(string title, bool aliveOnly = false, int sel = 0)
+        {
+            var L = Party.Select(m => { var s = StatOf(m); return new CI { t = s.name, r = $"HP{m["hp"].I}/{s.hp}", dis = aliveOnly && m["hp"].I <= 0 }; }).ToList();
+            return await Choose(L, new CO { title = title, x = 4, y = 24, sel = sel });
+        }
+
+        /* ---------- メニュー ---------- */
+        async Task<bool> UseItem(string id)
+        {
+            var it = IT(id); if (it == null) return false; string kind = it["kind"].S;
+            if (kind == "weapon" || kind == "armor") { await Message("「そうび」から そうびしてね。"); return false; }
+            if (kind == "key") { await Message(it["desc"].Or("だいじなものだ。")); return false; }
+            int i = await PickMember($"{it["name"].S}を だれに？"); if (i < 0) return false;
+            var m = Party[i]; var s = StatOf(m);
+            if (kind == "revive")
+            {
+                if (m["hp"].I > 0) { AU.SE("buzz"); await Message("なにも おこらなかった。"); return false; }
+                m["hp"] = Math.Max(1, (int)Round(s.hp * it["val"].Or(50) / 100));
+            }
+            else
+            {
+                if (m["hp"].I <= 0) { AU.SE("buzz"); await Message($"{s.name}は たおれている。"); return false; }
+                if (kind == "mp") m["mp"] = Math.Min(s.mp, m["mp"].I + it["val"].I); else m["hp"] = Math.Min(s.hp, m["hp"].I + it["val"].I);
+            }
+            st["items"][id] = st["items"][id].I - 1; AU.SE("heal"); await Message($"{s.name}は {it["name"].S}を つかった！"); return true;
+        }
+        List<CI> ItemList(Func<JV, bool> filt = null)
+        {
+            var r = new List<CI>();
+            foreach (var kv in st["items"].Pairs)
+            {
+                var it = IT(kv.Key); if (kv.Value.I <= 0 || it == null || (filt != null && !filt(it))) continue;
+                r.Add(new CI { id = kv.Key, t = it["name"].S, r = "×" + kv.Value.I, h = it["desc"].S });
+            }
+            return r;
+        }
+        async Task Menu()
+        {
+            busy = true; AU.SE("ok"); var pw = PartyWin(false); var gw = GoldWin(); UI.Add(pw); UI.Add(gw);
+            try
+            {
+                for (;;)
+                {
+                    int k = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
+                    if (k < 0) break;
+                    if (k == 0)
+                    {
+                        for (;;)
+                        {
+                            var L = ItemList(); if (L.Count == 0) { await Message("どうぐを もっていない。"); break; }
+                            int i = await Choose(L, new CO { x = 4, y = 4, w = 170, help = true, rows = 6 }); if (i < 0) break;
+                            await UseItem(L[i].id);
+                        }
+                    }
+                    if (k == 1)
+                    {
+                        int mi = await PickMember("だれの わざ？"); if (mi < 0) continue;
+                        var m = Party[mi]; var L = SkillsOf(m); if (L.Count == 0) { await Message("つかえる わざが ない。"); continue; }
+                        int j = await Choose(L.Select(s => new CI { t = s["name"].S, r = s["mp"].I + "MP", dis = !(s["kind"].S == "heal" || s["kind"].S == "healall") || m["mp"].I < s["mp"].I || m["hp"].I <= 0, h = s["desc"].S }).ToList(), new CO { x = 4, y = 4, w = 150, help = true });
+                        if (j < 0) continue; var sk = L[j];
+                        int tg = sk["kind"].S == "heal" ? await PickMember($"{sk["name"].S}を だれに？", true) : 0; if (tg < 0) continue;
+                        m["mp"] = m["mp"].I - sk["mp"].I;
+                        foreach (var x in sk["kind"].S == "heal" ? new List<JV> { Party[tg] } : Party.Where(p => p["hp"].I > 0).ToList()) x["hp"] = Math.Min(StatOf(x).hp, x["hp"].I + sk["power"].I);
+                        AU.SE("heal"); await Message($"{StatOf(m).name}は {sk["name"].S}を となえた！");
+                    }
+                    if (k == 2)
+                    {
+                        int mi = await PickMember("だれの そうび？"); if (mi < 0) continue; var m = Party[mi];
+                        for (;;)
+                        {
+                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S); var s = StatOf(m);
+                            int sl = await Choose(new List<CI> { new CI { t = "ぶき", r = w0 != null ? w0["name"].S : "なし" }, new CI { t = "よろい", r = a0 != null ? a0["name"].S : "なし" } }, new CO { x = 4, y = 24, w = 170, title = s.name + $" こうげき{s.atk} ぼうぎょ{s.def}" });
+                            if (sl < 0) break;
+                            string slot = sl == 1 ? "arm" : "wpn", kind = sl == 1 ? "armor" : "weapon";
+                            var L = new List<CI> { new CI { id = "", t = "はずす" } }; L.AddRange(ItemList(it => it["kind"].S == kind));
+                            int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
+                            if (m[slot].S != "") st["items"][m[slot].S] = st["items"][m[slot].S].I + 1;
+                            m[slot] = L[j].id; if (L[j].id != "") st["items"][L[j].id] = st["items"][L[j].id].I - 1; AU.SE("item");
+                        }
+                    }
+                    if (k == 3)
+                    {
+                        int mi = await PickMember("だれの つよさ？"); if (mi < 0) continue;
+                        var m = Party[mi]; var s = StatOf(m); int nx = ExpFor(m["lv"].I + 1, m) - m["exp"].I;
+                        var u = new UIEl();
+                        u.draw = () =>
+                        {
+                            Gfx.Box(20, 14, W - 40, H - 66);
+                            var fi = G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
+                            if (fi != null) { Gfx.Img(fi, 28, 18, 26, 26, 1, false); Gfx.Frame(28, 18, 26, 26, WHITE, 1); }
+                            else G.DrawSprite(s.spr, 33, 23, 0, Mathf.FloorToInt(t * 2));
+                            Tx(s.name, 60, 26, "#ffe680", 11); Tx($"レベル {m["lv"].I}", 140, 26);
+                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S);
+                            var rows = new[] { ("HP", $"{m["hp"].I} / {s.hp}"), ("MP", $"{m["mp"].I} / {s.mp}"), ("こうげき", s.atk.ToString()), ("ぼうぎょ", s.def.ToString()), ("すばやさ", s.spd.ToString()), ("ぶき", w0 != null ? w0["name"].S : "なし"), ("よろい", a0 != null ? a0["name"].S : "なし"), ("つぎのレベルまで", nx.ToString()) };
+                            for (int i = 0; i < rows.Length; i++) { Tx(rows[i].Item1, 30, 44 + i * 9.6f, "#a8b0d8", 9); Tx(rows[i].Item2, W - 30, 44 + i * 9.6f, "#ffffff", 9, 2); }
+                        };
+                        UI.Add(u); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("cancel");
+                    }
+                    if (k == 4) { Save(); AU.SE("save"); await Message("セーブしました。"); }
+                    if (k == 5)
+                    {
+                        if (await AskYN("タイトルに もどりますか？")) { RmUI(pw); RmUI(gw); busy = false; await Title(); return; }
+                    }
+                }
+            }
+            finally { RmUI(pw); RmUI(gw); }
+            busy = false; AutoCheck();
+        }
+
+        /* ---------- お店・宿屋 ---------- */
+        async Task Shop(List<string> ids)
+        {
+            var gw = GoldWin(); UI.Add(gw);
+            try
+            {
+                await Message("いらっしゃい！ なんの ごようですか？");
+                for (;;)
+                {
+                    int k = await Choose(Items("かう", "うる", "やめる"), new CO { x = 4, y = 4 }); if (k < 0 || k == 2) break;
+                    if (k == 0)
+                    {
+                        for (;;)
+                        {
+                            var L = ids.Select(IT).Where(x => x != null).Select(it => new CI { id = it["id"].S, t = it["name"].S, r = it["price"].I + "G", h = it["desc"].S + (st["items"][it["id"].S].I > 0 ? $"(もっている:{st["items"][it["id"].S].I})" : "") }).ToList();
+                            int i = await Choose(L, new CO { x = 4, y = 28, w = 200, help = true, title = "なにを かいますか？" }); if (i < 0) break;
+                            var it2 = IT(L[i].id); int price = it2["price"].I;
+                            if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです。"); continue; }
+                            if (!await AskYN($"{it2["name"].S}は {price}ゴールドです。かいますか？")) continue;
+                            st["gold"] = st["gold"].I - price; st["items"][it2["id"].S] = st["items"][it2["id"].S].I + 1; AU.SE("item"); await Message("まいど ありがとう！");
+                        }
+                    }
+                    if (k == 1)
+                    {
+                        for (;;)
+                        {
+                            var L = ItemList(it => it["kind"].S != "key"); foreach (var x in L) x.r = (IT(x.id)["price"].I / 2) + "G";
+                            if (L.Count == 0) { await Message("うれるものを もっていないようです。"); break; }
+                            int i = await Choose(L, new CO { x = 4, y = 28, w = 200, help = true, title = "なにを うりますか？" }); if (i < 0) break;
+                            var it2 = IT(L[i].id); int pr = it2["price"].I / 2;
+                            if (!await AskYN($"{it2["name"].S}なら {pr}ゴールドで かいとります。")) continue;
+                            st["items"][it2["id"].S] = st["items"][it2["id"].S].I - 1; st["gold"] = st["gold"].I + pr; AU.SE("item");
+                        }
+                    }
+                }
+                await Message("また どうぞ！");
+            }
+            finally { RmUI(gw); }
+        }
+        async Task Inn(int price)
+        {
+            var gw = GoldWin(); UI.Add(gw);
+            try
+            {
+                if (!await AskYN($"たびの やどやへ ようこそ。ひとばん {price}ゴールドです。とまりますか？")) { await Message("また どうぞ。"); return; }
+                if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです…"); return; }
+                st["gold"] = st["gold"].I - price; await FadeTo(1, 500); AU.SE("inn");
+                foreach (var m in Party) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; }
+                await Sleep(1600); await FadeTo(0, 500); await Message("おはようございます。いってらっしゃい！");
+            }
+            finally { RmUI(gw); }
+        }
+    }
+}

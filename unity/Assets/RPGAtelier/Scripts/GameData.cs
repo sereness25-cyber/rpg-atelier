@@ -1,0 +1,165 @@
+// RPGアトリエ for Unity — 書き出したゲーム (StreamingAssets/Games/<フォルダ>) を読みこむ
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace RPGAtelier
+{
+    public class TileInfo { public int id, row, anim; public bool pass, over; public string name; }
+
+    public class GameData
+    {
+        public string dir;
+        public JV P;
+        public Texture2D tiles;
+        public readonly Dictionary<int, TileInfo> tileInfo = new Dictionary<int, TileInfo>();
+        public readonly Dictionary<string, Texture2D> sprites = new Dictionary<string, Texture2D>();  // "c:hero" など
+        public readonly Dictionary<string, Texture2D> pc = new Dictionary<string, Texture2D>();       // "hero", "hero_face", "hero_e1"
+        public readonly Dictionary<string, Texture2D> enemies = new Dictionary<string, Texture2D>();  // 敵の id
+        public readonly Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();   // P.images のキー
+
+        public string Title => P["title"]["name"].Or(P["name"].S);
+
+        public static string GamesRoot => Path.Combine(Application.streamingAssetsPath, "Games");
+
+        /// <summary>遊べるゲームの フォルダ一覧</summary>
+        public static List<string> FindGames()
+        {
+            var r = new List<string>();
+            if (!Directory.Exists(GamesRoot)) return r;
+            foreach (var d in Directory.GetDirectories(GamesRoot)) if (File.Exists(Path.Combine(d, "game.json"))) r.Add(d);
+            r.Sort(StringComparer.Ordinal);
+            return r;
+        }
+        public static string PeekTitle(string dir)
+        {
+            try { var p = JV.Parse(File.ReadAllText(Path.Combine(dir, "game.json"))); return p["title"]["name"].Or(p["name"].Or(Path.GetFileName(dir))); }
+            catch { return Path.GetFileName(dir); }
+        }
+
+        public static GameData Load(string dir)
+        {
+            var g = new GameData { dir = dir };
+            g.P = JV.Parse(File.ReadAllText(Path.Combine(dir, "game.json")));
+            g.tiles = Tex(Path.Combine(dir, "tiles.png"), FilterMode.Point);
+            foreach (var t in g.P["_tiles"].Items)
+                g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I, anim = t["anim"].I, pass = t["p"].B, over = t["over"].B, name = t["n"].S };
+            foreach (var f in Files(dir, "sprites"))
+            {
+                var n = Path.GetFileNameWithoutExtension(f); int u = n.IndexOf('_');
+                if (u > 0) g.sprites[n.Substring(0, u) + ":" + n.Substring(u + 1)] = Tex(f, FilterMode.Point);
+            }
+            foreach (var f in Files(dir, "pc")) g.pc[Path.GetFileNameWithoutExtension(f)] = Tex(f, FilterMode.Bilinear);
+            foreach (var f in Files(dir, "enemies")) g.enemies[Path.GetFileNameWithoutExtension(f)] = Tex(f, FilterMode.Point);
+            foreach (var kv in g.P["images"].Pairs)
+            {
+                var f = Path.Combine(dir, "images", kv.Value.S + ".png");
+                if (File.Exists(f)) g.images[kv.Key] = Tex(f, FilterMode.Point);
+            }
+            return g;
+        }
+        static IEnumerable<string> Files(string dir, string sub)
+        {
+            var d = Path.Combine(dir, sub);
+            return Directory.Exists(d) ? Directory.GetFiles(d, "*.png") : Array.Empty<string>();
+        }
+        static Texture2D Tex(string path, FilterMode fm)
+        {
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (File.Exists(path)) t.LoadImage(File.ReadAllBytes(path));
+            t.filterMode = fm; t.wrapMode = TextureWrapMode.Clamp; t.name = Path.GetFileName(path);
+            return t;
+        }
+        public static string Safe(string s)
+        {
+            var c = (s ?? "").ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (!(char.IsLetterOrDigit(c[i]) && c[i] < 128) && c[i] != '_' && c[i] != '-') c[i] = '_';
+            return new string(c);
+        }
+
+        // ---------- 絵をさがす ----------
+        public Texture2D Face(string k, int ex)
+        {
+            if (string.IsNullOrEmpty(k) || k == "-") return null;
+            if (k.StartsWith("pc:"))
+            {
+                var key = k.Substring(3);
+                if (ex > 0 && pc.TryGetValue(key + "_e" + ex, out var e)) return e;
+                return pc.TryGetValue(key + "_face", out var f) ? f : null;
+            }
+            return images.TryGetValue(k, out var im) ? im : null;
+        }
+        public Texture2D Image(string k) => !string.IsNullOrEmpty(k) && images.TryGetValue(k, out var t) ? t : null;
+        public Texture2D Enemy(JV e) => enemies.TryGetValue(Safe(e["id"].S), out var t) ? t : null;
+
+        public const float PCW = 22, PCH = PCW * 128 / 96;
+        /// <summary>キャラを描く。f: 0=立ち 1,2=一歩</summary>
+        public void DrawSprite(string id, float x, float y, int dir, int f)
+        {
+            if (string.IsNullOrEmpty(id) || id == "none") return;
+            dir = ((dir % 4) + 4) % 4;
+            if (id.StartsWith("pc:"))
+            {
+                if (!pc.TryGetValue(id.Substring(3), out var im)) return;
+                int col = new[] { 1, 0, 2 }[((f % 3) + 3) % 3];
+                Gfx.Img(im, col * 96, dir * 128, 96, 128, x + 8 - PCW / 2, y + 18 - PCH, PCW, PCH, 1, false);
+                return;
+            }
+            if (!sprites.TryGetValue(id, out var s)) return;
+            int fr = id.StartsWith("o:") ? f % 2 : (f != 0 ? 1 : 0);
+            Gfx.Img(s, fr * 16, dir * 16, 16, 16, Mathf.Round(x), Mathf.Round(y), 16, 16);
+        }
+        public void DrawTile(int id, int frame, float x, float y)
+        {
+            if (!tileInfo.TryGetValue(id, out var t)) return;
+            int f = t.anim > 0 ? frame % t.anim : 0;
+            Gfx.Img(tiles, f * 16, t.row * 16, 16, 16, x, y, 16, 16);
+        }
+
+        // ---------- 計算 (data.js と おなじ) ----------
+        public static double Rnd(double v) => Math.Floor(v + 0.5);   // Math.round
+        static double GShape(string t) => t == "early" ? 0.55 : t == "late" ? 1.8 : 1;
+        static double ExpK(string t) => t == "fast" ? 0.7 : t == "slow" ? 1.4 : 1;
+        public static int GrowAuto(JV a, string k)
+        {
+            double v = a[k].D, L = 98;
+            switch (k)
+            {
+                case "hp": return (int)Rnd(v * (1 + 0.14 * L) + 2 * L);
+                case "mp": return v != 0 ? (int)Rnd(v * (1 + 0.12 * L) + L) : 0;
+                case "atk": return (int)Rnd(v * (1 + 0.09 * L) + L);
+                case "def": return (int)Rnd(v * (1 + 0.09 * L) + L * 0.6);
+                default: return (int)Rnd(v * (1 + 0.07 * L) + L * 0.5);
+            }
+        }
+        public static double GrowMax(JV a, string k) { var g = a["g"][k]; return !g.IsNull && g.S != "" ? g.D : GrowAuto(a, k); }
+        public static int GrowVal(JV a, string k, int lv)
+        {
+            double v1 = a[k].D, x = Math.Max(0, Math.Min(1, (lv - 1) / 98.0)), p = GShape(a["g"]["type"].S);
+            return (int)Math.Max(0, Rnd(v1 + (GrowMax(a, k) - v1) * Math.Pow(x, p)));
+        }
+        public static int ExpNeed(JV a, int lv) => lv <= 1 ? 0 : (int)Rnd((8.0 * (lv - 1) * (lv - 1) + 6 * (lv - 1)) * ExpK(a == null ? "" : a["g"]["exp"].S));
+
+        public static JV EnemyAt(JV e, int lv, string diff)
+        {
+            double r = e["gr"].S == "low" ? 0.05 : e["gr"].S == "high" ? 0.18 : 0.1;
+            int bas = Math.Max(1, (int)e["lv"].Or(1));
+            int L = Math.Max(1, Math.Min(99, lv > 0 ? lv : bas));
+            double k = (1 + r * (L - 1)) / (1 + r * (bas - 1)), ks = (1 + r * 0.5 * (L - 1)) / (1 + r * 0.5 * (bas - 1));
+            double dhp = 1, datk = 1, dexp = 1, dgold = 1;
+            if (diff == "easy") { dhp = 0.75; datk = 0.8; dexp = 1.25; dgold = 1.25; }
+            if (diff == "hard") { dhp = 1.4; datk = 1.25; }
+            var o = e.Clone();
+            o["lv"] = L;
+            o["hp"] = Math.Max(1, Rnd(e["hp"].Or(1) * k * dhp));
+            o["mp"] = Rnd(e["mp"].D * k);
+            o["atk"] = Rnd(e["atk"].D * k * datk);
+            o["def"] = Rnd(e["def"].D * k);
+            o["spd"] = Rnd(e["spd"].D * ks);
+            o["exp"] = Rnd(e["exp"].D * k * dexp);
+            o["gold"] = Rnd(e["gold"].D * k * dgold);
+            return o;
+        }
+    }
+}

@@ -111,11 +111,13 @@ const Home = {
     catch (e) { toast('このファイルは 読みこめませんでした'); return null; }
   },
   more(p) {
-    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li danger" data-k="del">🗑 けす</button></div>` });
+    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li danger" data-k="del">🗑 けす</button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); const k = b.dataset.k;
       if (k === 'html') Exporter.html(p);
       if (k === 'json') Exporter.json(p);
+      if (k === 'unity') UnityExport.run(p);
+      if (k === 'unitykit') { const l = document.createElement('a'); l.href = 'rpg-atelier-unity.zip'; l.download = 'rpg-atelier-unity.zip'; document.body.appendChild(l); l.click(); l.remove(); }
       if (k === 'dup') { const q = clone(p); q.id = uid(); q.name += ' のコピー'; await DB.put(q); Home.show(); }
       if (k === 'ren') { const n = await prompt2('ゲームの名前', p.name); if (n && n.trim()) { p.name = n.trim(); await DB.put(p); Home.show(); } }
       if (k === 'del') { if (await ask(`「${p.name}」を けしますか？ もとに もどせません。`, 'けす', 'やめる', true)) { await DB.del(p.id); Home.show(); } }

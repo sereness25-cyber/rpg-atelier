@@ -1,0 +1,440 @@
+// RPGアトリエ for Unity — ゲームを動かすところ (engine.js を C# に うつしたもの)
+// 1/4: 待つしくみ・入力・データの計算・マップ・イベントの命令
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace RPGAtelier
+{
+    public class QuitException : Exception { }
+    public class Mover { public int x, y, dir; public float mv; public bool moving; }
+    public class Pl : Mover { public bool noArr; }
+    public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone; }
+    public class UIEl { public Action draw; public int hi = -1; }
+    public class Stat { public string name = "?", spr = "", face = ""; public int hp, mp, atk, def, spd; }
+
+    public partial class RpgEngine : MonoBehaviour
+    {
+        public const int TS = 16, VW = 15, VH = 11, W = VW * TS, H = VH * TS;
+        static readonly int[] DX = { 0, -1, 1, 0 }, DY = { 1, 0, 0, -1 };
+        const float SPD = 4.6f;
+
+        public GameData G;
+        public Synth AU;
+        public Action onQuit;          // ゲームを えらぶ画面に もどる
+        JV P, st;
+        bool alive, busy;
+        string mode = "title";
+        JV map; int[] L0, L1;
+        List<Ev> evs = new List<Ev>();
+        Pl pl;
+        List<UIEl> UI = new List<UIEl>();
+        float fadeA, flashA, shakeT, t;
+        readonly HashSet<string> ranAuto = new HashSet<string>();
+        int depth;
+        class Pic { public Texture2D im; public float a; }
+        Pic pic;
+        double endT; string endText = "";
+
+        static readonly System.Random RNG = new System.Random();
+        static double Rand() => RNG.NextDouble();
+        static double Rnd(double a, double b) => a + Rand() * (b - a);
+        static double Round(double v) => GameData.Rnd(v);
+        static double Now => Time.realtimeSinceStartupAsDouble * 1000;
+
+        /* ---------- 待つしくみ ---------- */
+        class Waiter { public TaskCompletionSource<string> tcs; public Func<string, bool> accept; }
+        readonly List<Waiter> waiters = new List<Waiter>();
+        readonly List<KeyValuePair<double, TaskCompletionSource<bool>>> timers = new List<KeyValuePair<double, TaskCompletionSource<bool>>>();
+        readonly HashSet<string> held = new HashSet<string>();
+        string repKey; double repAt;
+
+        Task<string> Key()
+        {
+            if (!alive) throw new QuitException();
+            var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously) };
+            waiters.Add(w); return w.tcs.Task;
+        }
+        Task Sleep(double ms)
+        {
+            if (!alive) throw new QuitException();
+            var tc = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + ms, tc)); return tc.Task;
+        }
+        async Task SleepOrKey(double ms)
+        {
+            if (!alive) throw new QuitException();
+            var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously), accept = k => k == "a" || k == "b" };
+            waiters.Add(w); var s = Sleep(ms);
+            await Task.WhenAny(w.tcs.Task, s); waiters.Remove(w);
+            if (!alive) throw new QuitException();
+        }
+        void TickTimers()
+        {
+            double now = Now; List<TaskCompletionSource<bool>> due = null;
+            for (int i = 0; i < timers.Count; i++) if (timers[i].Key <= now) (due ??= new List<TaskCompletionSource<bool>>()).Add(timers[i].Value);
+            if (due == null) return;
+            timers.RemoveAll(x => x.Key <= now);
+            foreach (var d in due) d.TrySetResult(true);
+        }
+        async void Guard(Task task)
+        {
+            try { await task; }
+            catch (QuitException) { }
+            catch (Exception e) { Debug.LogException(e); busy = false; }
+        }
+
+        /* ---------- 入力 ---------- */
+        void Emit(string k)
+        {
+            if (waiters.Count > 0) { var w = waiters[0]; if (w.accept == null || w.accept(k)) { waiters.RemoveAt(0); w.tcs.TrySetResult(k); } return; }
+            if (mode == "map" && !busy && UI.Count == 0) MapKey(k);
+        }
+        public void Down(string k)
+        {
+            if (!alive || held.Contains(k)) return; held.Add(k); Emit(k);
+            if (k == "up" || k == "down" || k == "left" || k == "right") { repKey = k; repAt = Now + 360; }
+        }
+        public void Up(string k) { held.Remove(k); if (repKey == k) repKey = null; }
+        public void ReleaseAll() { held.Clear(); repKey = null; }
+
+        /* ---------- データの計算 ---------- */
+        static JV Find(JV list, string id) { if (string.IsNullOrEmpty(id)) return null; foreach (var x in list.Items) if (x["id"].S == id) return x; return null; }
+        JV A(string id) => Find(P["actors"], id);
+        JV EN(string id) => Find(P["enemies"], id);
+        JV IT(string id) => Find(P["items"], id);
+        JV SK(string id) => Find(P["skills"], id);
+        List<JV> Party => st["party"].Items;
+        int ExpFor(int lv, JV m) => GameData.ExpNeed(m != null ? A(m["a"].S) : null, lv);
+        Stat StatOf(JV m)
+        {
+            var a = A(m["a"].S); int lv = m["lv"].I; var w = IT(m["wpn"].S); var r = IT(m["arm"].S);
+            if (a == null) return new Stat { name = "?", hp = 10, mp = 0, atk = 5, def = 5, spd = 5 };
+            return new Stat
+            {
+                name = a["name"].S, spr = a["spr"].S, face = a["face"].S,
+                hp = Math.Max(1, GameData.GrowVal(a, "hp", lv)), mp = GameData.GrowVal(a, "mp", lv),
+                atk = GameData.GrowVal(a, "atk", lv) + (w != null ? w["val"].I : 0),
+                def = GameData.GrowVal(a, "def", lv) + (r != null ? r["val"].I : 0),
+                spd = GameData.GrowVal(a, "spd", lv),
+            };
+        }
+        List<JV> SkillsOf(JV m)
+        {
+            var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r;
+            foreach (var s in a["skills"].Items) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null) r.Add(k); }
+            return r;
+        }
+        JV NewMember(string aid, int lv)
+        {
+            var a = A(aid); if (a == null) return null;
+            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["wpn"] = ""; m["arm"] = "";
+            m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
+        }
+        // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔
+        Texture2D FaceOf(JV c, Ev e)
+        {
+            int ex = c["ex"].I; string face = c["face"].S;
+            if (face == "-") return null; if (face != "") return G.Face(face, ex);
+            string name = c["name"].S; if (name == "") return null;
+            Texture2D Af(string f, string spr) => G.Face(f != "" ? f : (spr != null && spr.StartsWith("pc:") ? spr : ""), ex);
+            if (name.Contains("{主人公}") && Party.Count > 0) { var s = StatOf(Party[0]); return Af(s.face ?? "", s.spr ?? ""); }
+            var nm = Fill(name);
+            foreach (var a in P["actors"].Items) if (a["name"].S == nm) return Af(a["face"].S, a["spr"].S);
+            var sp = e != null && e.pg != null ? e.pg["spr"].S : "";
+            return sp.StartsWith("pc:") ? G.Face(sp, ex) : null;
+        }
+        string Leader() => Party.Count > 0 ? StatOf(Party[0]).name : "";
+        JV V() { if (!st["v"].IsObj) st["v"] = JV.Obj(); return st["v"]; }
+        static readonly Regex VAR_RE = new Regex(@"\{変数(\d+)\}");
+        string Fill(string s)
+        {
+            s = VAR_RE.Replace(s ?? "", m => V()[int.Parse(m.Groups[1].Value).ToString()].I.ToString());
+            return s.Replace("{主人公}", Leader()).Replace("{お金}", st != null ? st["gold"].I.ToString() : "0");
+        }
+
+        /* ---------- マップ ---------- */
+        string MapId => map["id"].S;
+        string SelfKey(Ev e) => MapId + ":" + e.ev["id"].S;
+        int PageOf(Ev e)
+        {
+            var pages = e.ev["pages"];
+            for (int i = pages.Count - 1; i >= 0; i--)
+            {
+                var c = pages[i]["cond"];
+                if (c["sw"].B && !st["sw"][c["sw"].S].B) continue;
+                if (c["self"].B && !st["self"][SelfKey(e)].B) continue;
+                if (c["item"].B && !(st["items"][c["item"].S].D > 0)) continue;
+                if (c["v"].B && !(V()[c["v"].S].I >= c["vv"].I)) continue;
+                if (c["actor"].B && !Party.Any(m => m["a"].S == c["actor"].S)) continue;
+                return i;
+            }
+            return -1;
+        }
+        void Refresh()
+        {
+            foreach (var e in evs)
+            {
+                int i = PageOf(e);
+                if (i != e.pi) { e.pi = i; e.pg = i >= 0 ? e.ev["pages"][i] : null; e.dir = e.pg != null ? e.pg["dir"].I : 0; }
+            }
+        }
+        static readonly string[] NOBLOCK = { "o:stairs_down", "o:stairs_up", "o:warp" };
+        bool Blocks(Ev e)
+        {
+            if (e.pg == null || e.gone) return false; var sp = e.pg["spr"].S;
+            return sp != "" && sp != "none" && Array.IndexOf(NOBLOCK, sp) < 0 && !e.pg["through"].B;
+        }
+        List<Ev> EvAt(int x, int y) => evs.Where(e => e.pg != null && !e.gone && e.x == x && e.y == y).ToList();
+        bool Pass(int x, int y, Mover me)
+        {
+            int w = map["w"].I, h = map["h"].I;
+            if (x < 0 || y < 0 || x >= w || y >= h) return false;
+            if (!G.tileInfo.TryGetValue(L0[y * w + x], out var a) || !a.pass) return false;
+            int b = L1[y * w + x]; if (b != 0 && G.tileInfo.TryGetValue(b, out var bt) && !bt.pass) return false;
+            if (evs.Any(e => e != me && Blocks(e) && e.x == x && e.y == y)) return false;
+            if (me != null && pl.x == x && pl.y == y) return false;
+            return true;
+        }
+        void LoadMap(string id, int x, int y, int? dir)
+        {
+            map = Find(P["maps"], id) ?? P["maps"][0];
+            st["map"] = map["id"]; st["x"] = x; st["y"] = y; if (dir != null) st["dir"] = dir.Value;
+            pl = new Pl { x = x, y = y, dir = st["dir"].I };
+            L0 = map["L0"].Items.Select(v => v.I).ToArray(); L1 = map["L1"].Items.Select(v => v.I).ToArray();
+            evs = map["events"].Items.Select(ev => new Ev { ev = ev, x = ev["x"].I, y = ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
+            Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
+        }
+        async Task FadeTo(float v, double ms = 260)
+        {
+            float s = fadeA; double t0 = Now;
+            for (;;) { float k = (float)Math.Min(1, (Now - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await Sleep(16); }
+        }
+        async Task Transfer(string id, int x, int y, int dir) { AU.SE("door"); await FadeTo(1); LoadMap(id, x, y, dir); await Sleep(80); await FadeTo(0); }
+        void MapKey(string k)
+        {
+            if (k == "a")
+            {
+                int fx = pl.x + DX[pl.dir], fy = pl.y + DY[pl.dir];
+                var e = EvAt(fx, fy).FirstOrDefault(x => x.pg["trig"].S == "talk") ?? EvAt(pl.x, pl.y).FirstOrDefault(x => x.pg["trig"].S == "talk");
+                if (e != null) RunEv(e, true);
+            }
+            if (k == "b") Guard(Menu());
+        }
+        void TryMove(int d)
+        {
+            pl.dir = d; st["dir"] = d; int nx = pl.x + DX[d], ny = pl.y + DY[d];
+            var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && e.pg["trig"].S == "touch"); if (bump != null) { RunEv(bump); return; }
+            if (!Pass(nx, ny, null)) return;
+            pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
+        }
+        static readonly double[] ENC = { 0, 1 / 42.0, 1 / 26.0, 1 / 15.0 };
+        void Arrive()
+        {
+            st["x"] = pl.x; st["y"] = pl.y; st["steps"] = st["steps"].I + 1;
+            var e = EvAt(pl.x, pl.y).FirstOrDefault(x => x.pg["trig"].S == "touch" && !Blocks(x)); if (e != null) { RunEv(e); return; }
+            var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
+            if (rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
+            {
+                int n = 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3));
+                var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();
+                Guard(EncounterJob(ids));
+            }
+        }
+        async Task EncounterJob(List<string> ids)
+        {
+            busy = true; var r = await Battle(ids, new BO { esc = true, bg = map["bbg"].S }); busy = false;
+            if (r == "lose") await GameOver();
+        }
+        void RunEv(Ev e, bool talk = false) => Guard(RunEvJob(e, talk));
+        async Task RunEvJob(Ev e, bool talk)
+        {
+            busy = true; int od = e.dir; var sp = e.pg["spr"].S;
+            if (talk && (sp.StartsWith("c:") || sp.StartsWith("pc:") || sp.StartsWith("img:")) && !e.pg["fix"].B) e.dir = new[] { 3, 2, 1, 0 }[pl.dir];
+            var r = await Run(e.pg["cmds"], e); busy = false; if (r == "stop") return;
+            if (e.pg != null && !e.pg["fix"].B && talk) e.dir = od; Refresh(); AutoCheck();
+        }
+        void AutoCheck()
+        {
+            if (busy || mode != "map") return;
+            var e = evs.FirstOrDefault(x => x.pg != null && x.pg["trig"].S == "auto" && !x.gone && !ranAuto.Contains(x.ev["id"].S + ":" + x.pi));
+            if (e != null) { ranAuto.Add(e.ev["id"].S + ":" + e.pi); RunEv(e); }
+        }
+
+        /* ---------- イベントの動き ---------- */
+        async Task<string> Run(JV cmds, Ev e)
+        {
+            foreach (var c in cmds.Items.ToList())
+            {
+                var r = await Exec(c, e);
+                if (r == "stop" || r == "break" || r == "exit") return r;
+            }
+            return null;
+        }
+        // 移動ルートの 1歩
+        async Task DoStep(Mover o, string s, bool skip)
+        {
+            bool isP = o == pl;
+            void SetDir(int d) { o.dir = d; if (isP) st["dir"] = d; }
+            if (s == "W") { await Sleep(400); return; }
+            if (s.Length == 1 && "dlru".IndexOf(s[0]) >= 0) { SetDir("dlru".IndexOf(s[0])); await Sleep(120); return; }
+            if (s == "T")
+            {
+                if (isP) return; int dx = pl.x - o.x, dy = pl.y - o.y;
+                SetDir(Math.Abs(dx) > Math.Abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0)); await Sleep(120); return;
+            }
+            int dd = s == "F" ? o.dir : s.Length == 1 ? "DLRU".IndexOf(s[0]) : -1; if (dd < 0) return; SetDir(dd);
+            int nx = o.x + DX[dd], ny = o.y + DY[dd];
+            for (int tries = 0; ; tries++)
+            {
+                bool ok = isP ? Pass(nx, ny, null) : Pass(nx, ny, o) && !(pl.x == nx && pl.y == ny);
+                if (ok) break; if (skip || tries > 120) return; await Sleep(50);
+            }
+            o.x = nx; o.y = ny; o.moving = true; o.mv = 0; if (isP) pl.noArr = true;
+            while (o.moving && alive) await Sleep(16);
+        }
+        async Task RouteJob(Mover tg, JV steps, bool skip) { foreach (var s in steps.Items.ToList()) await DoStep(tg, s.S, skip); }
+
+        async Task<string> Exec(JV c, Ev e)
+        {
+            switch (c["c"].S)
+            {
+                case "var":
+                    {
+                        var v = V(); int n = c["n"].I; if (n == 0) return null; int a = c["a"].I, b = c["b"].I; string src = c["src"].Or("num");
+                        int x = src == "rand" ? (int)Math.Floor(Rnd(Math.Min(a, b), Math.Max(a, b) + 1)) : src == "var" ? v[c["vn"].S].I : src == "gold" ? st["gold"].I
+                            : src == "item" ? st["items"][c["id"].S].I : src == "steps" ? st["steps"].I : src == "lv" ? (Party.Count > 0 ? Party[0]["lv"].I : 0) : src == "party" ? Party.Count : a;
+                        int o = v[n.ToString()].I; string op = c["op"].Or("set");
+                        v[n.ToString()] = op == "add" ? o + x : op == "sub" ? o - x : op == "mul" ? o * x : op == "div" ? (x != 0 ? o / x : o) : op == "mod" ? (x != 0 ? o % x : o) : x;
+                        Refresh(); return null;
+                    }
+                case "loop":
+                    for (int i = 0; alive; i++)
+                    {
+                        var r = await Run(c["br"][0], e); if (r == "break") return null; if (r != null) return r;
+                        if (i > 200) await Sleep(16); else await Task.Yield();
+                    }
+                    return null;
+                case "break": return "break";
+                case "exit": return "exit";
+                case "common":
+                    {
+                        var ce = Find(P["commons"], c["id"].S); if (ce == null || depth > 20) return null; depth++;
+                        try { var r = await Run(ce["cmds"], e); if (r == "stop") return "stop"; } finally { depth--; }
+                        return null;
+                    }
+                case "fade": await FadeTo(c["k"].S == "in" ? 0 : 1, 500); return null;
+                case "pic":
+                    {
+                        if (c["k"].S == "hide") { var p0 = pic; if (p0 == null) return null; for (float a = 1; a >= 0; a -= 0.1f) { p0.a = a; await Sleep(16); } pic = null; return null; }
+                        var im = G.Image(c["img"].S); if (im == null) return null; var p = new Pic { im = im, a = 0 }; pic = p;
+                        for (float a = 0; a <= 1.001f; a += 0.1f) { p.a = a; await Sleep(16); }
+                        return null;
+                    }
+                case "route":
+                    {
+                        string who = c["who"].S;
+                        Mover tg = who == "player" ? pl : who.StartsWith("ev:") ? (Mover)evs.FirstOrDefault(x => x.ev["id"].S == who.Substring(3)) : e;
+                        if (tg == null) return null;
+                        var job = RouteJob(tg, c["steps"], c["skip"].NotFalse);
+                        if (c["wait"].NotFalse) await job; else Guard(job);
+                        return null;
+                    }
+                case "lv":
+                    {
+                        var L = c["a"].B ? Party.Where(m => m["a"].S == c["a"].S).ToList() : Party.ToList();
+                        foreach (var m in L)
+                        {
+                            var a = StatOf(m);
+                            for (int i = 0; i < c["n"].Or(1) && m["lv"].I < 99; i++) { m["lv"] = m["lv"].I + 1; m["exp"] = Math.Max(m["exp"].I, ExpFor(m["lv"].I, m)); }
+                            var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp;
+                            AU.SE("lvup"); await Message($"{b.name}は レベル{m["lv"].I}に あがった！");
+                        }
+                        return null;
+                    }
+                case "msg": await Message(Fill(c["text"].S), c["name"].B ? Fill(c["name"].S) : "", FaceOf(c, e)); return null;
+                case "choice":
+                    {
+                        var w = c["q"].B ? ShowMsg(Fill(c["q"].S), c["name"].S, true, null) : null;
+                        var opts = c["opts"].IsArr ? c["opts"].Items.Select(x => x.S).ToList() : new List<string> { "はい", "いいえ" };
+                        int i = await Choose(opts.Select(x => new CI { t = x }).ToList(), new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true });
+                        if (w != null) RmUI(w);
+                        return await Run(c["br"][i], e);
+                    }
+                case "item":
+                    {
+                        var it = IT(c["id"].S); if (it == null) return null; int n = (int)c["n"].Or(1);
+                        st["items"][c["id"].S] = Math.Max(0, st["items"][c["id"].S].I + n);
+                        if (n > 0 && c["show"].NotFalse) { AU.SE("item"); await Message($"{it["name"].S}を {(n > 1 ? n + "こ " : "")}てにいれた！"); }
+                        return null;
+                    }
+                case "gold":
+                    {
+                        int n = c["n"].I; st["gold"] = Math.Max(0, st["gold"].I + n);
+                        if (n > 0 && c["show"].NotFalse) { AU.SE("item"); await Message($"{n}ゴールドを てにいれた！"); }
+                        return null;
+                    }
+                case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;
+                case "battle":
+                    {
+                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, bg = c["bg"].Or(map["bbg"].S), lv = c["lv"].I, fixedLv = true });
+                        if (r == "lose")
+                        {
+                            if (c["cont"].B) { foreach (var m in Party) m["hp"] = Math.Max(1, m["hp"].I); return null; }
+                            await GameOver(); return "stop";
+                        }
+                        return null;
+                    }
+                case "shop": await Shop(c["items"].Items.Select(x => x.S).ToList()); return null;
+                case "inn": await Inn(c["price"].I); return null;
+                case "sw": st["sw"][c["n"].S] = c["on"].B; Refresh(); return null;
+                case "self": if (e != null) st["self"][SelfKey(e)] = c["on"].B; Refresh(); return null;
+                case "join":
+                    {
+                        var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S)) return null;
+                        if (Party.Count >= 4) { await Message("なかまが いっぱいで くわわれなかった…"); return null; }
+                        st["party"].Add(NewMember(c["a"].S, c["lv"].I)); AU.SE("lvup"); await Message($"{a["name"].S}が なかまに くわわった！");
+                        return null;
+                    }
+                case "leave":
+                    {
+                        int i = Party.FindIndex(m => m["a"].S == c["a"].S);
+                        if (i > 0 || (i == 0 && Party.Count > 1)) { var n = StatOf(Party[i]).name; st["party"].RemoveAt(i); await Message($"{n}が パーティから はなれた"); }
+                        return null;
+                    }
+                case "heal": foreach (var m in Party) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; } AU.SE("heal"); flashA = 0.5f; return null;
+                case "if":
+                    {
+                        bool ok; string k = c["k"].S;
+                        if (k == "item") ok = st["items"][c["id"].S].D > 0;
+                        else if (k == "var")
+                        {
+                            int x = V()[c["vn"].S].I, y = c["val"].I; string cmp = c["cmp"].Or("eq");
+                            ok = cmp == "ne" ? x != y : cmp == "ge" ? x >= y : cmp == "le" ? x <= y : cmp == "gt" ? x > y : cmp == "lt" ? x < y : x == y;
+                        }
+                        else if (k == "self") ok = (e != null && st["self"][SelfKey(e)].B) == c["on"].NotFalse;
+                        else if (k == "rand") ok = Rand() * 100 < c["pct"].I;
+                        else if (k == "dir") ok = pl.dir == c["dir"].I;
+                        else if (k == "gold") ok = st["gold"].D >= c["n"].D;
+                        else if (k == "party") ok = Party.Any(m => m["a"].S == c["a"].S);
+                        else ok = st["sw"][c["n"].S].B == c["on"].NotFalse;
+                        return await Run(c["br"][ok ? 0 : 1], e);
+                    }
+                case "se": AU.SE(c["s"].S); return null;
+                case "bgm": AU.BGM(c["s"].S); return null;
+                case "wait": await Sleep(c["t"].Or(1) * 1000); return null;
+                case "erase": if (e != null) e.gone = true; return null;
+                case "face": if (e != null && e.pg != null) e.dir = c["dir"].I; return null;
+                case "flash": flashA = 1; AU.SE("magic"); await Sleep(300); return null;
+                case "shake": shakeT = 0.5f; AU.SE("crit"); await Sleep(500); return null;
+                case "save": if (await AskYN("セーブしますか？")) { Save(); AU.SE("save"); await Message("セーブしました。"); } return null;
+                case "end": await Ending(c["text"].S); return "stop";
+                case "gameover": await GameOver(); return "stop";
+            }
+            return null;
+        }
+    }
+}

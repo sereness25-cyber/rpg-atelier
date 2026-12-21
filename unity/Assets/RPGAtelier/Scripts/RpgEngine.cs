@@ -1,0 +1,258 @@
+// RPGアトリエ for Unity — 4/4: タイトル・セーブ・描く・毎フレームの動き
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace RPGAtelier
+{
+    public partial class RpgEngine
+    {
+        /* ---------- はじめる・おわる ---------- */
+        public void StartGame(GameData g)
+        {
+            G = g; P = g.P; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
+            Guard(Title());
+        }
+        public void StopGame()
+        {
+            alive = false;
+            var w = waiters.ToList(); waiters.Clear(); foreach (var x in w) x.tcs.TrySetException(new QuitException());
+            var tm = timers.ToList(); timers.Clear(); foreach (var x in tm) x.Value.TrySetException(new QuitException());
+            if (AU != null) AU.Stop(); repKey = null;
+        }
+        public bool Running => alive;
+
+        /* ---------- タイトル・おわり ---------- */
+        string SavePath => Path.Combine(Application.persistentDataPath, "saves", "rpgatelier-" + GameData.Safe(P["id"].S) + ".json");
+        void Save()
+        {
+            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, st.ToJson()); }
+            catch (Exception e) { Debug.LogWarning("セーブできませんでした: " + e.Message); }
+        }
+        bool HasSave() { try { return File.Exists(SavePath); } catch { return false; } }
+        JV NewGame()
+        {
+            var s = JV.Obj();
+            s["map"] = P["start"]["map"]; s["x"] = P["start"]["x"].I; s["y"] = P["start"]["y"].I; s["dir"] = 0;
+            s["party"] = JV.Arr(P["party"].Items.Select(id => NewMember(id.S, 0)).Where(m => m != null));
+            s["items"] = JV.Obj(); s["gold"] = P["gold"].I; s["sw"] = JV.Obj(); s["self"] = JV.Obj(); s["v"] = JV.Obj(); s["steps"] = 0;
+            return s;
+        }
+        async Task Title()
+        {
+            mode = "title"; busy = true; UI.Clear(); fadeA = 0; B = null; AU.BGM(P["title"]["bgm"].Or("title"));
+            st = JV.Obj(); st["party"] = JV.Arr(); st["gold"] = 0;
+            for (;;)
+            {
+                bool hs = HasSave();
+                var L = Items("はじめから", "つづきから"); L[1].dis = !hs;
+                int k = await Choose(L, new CO { x = W / 2 - 46, y = H - 50, w = 92, cancel = false, sel = hs ? 1 : 0 });
+                if (k == 0) { st = NewGame(); break; }
+                if (k == 1)
+                {
+                    try { st = JV.Parse(File.ReadAllText(SavePath)); foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
+                    catch (Exception e) { Debug.LogWarning(e.Message); }
+                }
+            }
+            await FadeTo(1, 400); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 400);
+        }
+        void Begin(string id, int x, int y) { mode = "map"; busy = false; LoadMap(id, x, y, st["dir"].I); Guard(AutoLater()); }
+        async Task AutoLater() { await Sleep(50); AutoCheck(); }
+        async Task GameOver()
+        {
+            mode = "gameover"; busy = true; UI.Clear(); AU.BGM("sad"); await Sleep(600);
+            for (;;) { var k = await Key(); if (k == "a" || k == "b") break; }
+            await Title();
+        }
+        async Task Ending(string text)
+        {
+            await FadeTo(1, 800); mode = "end"; busy = true; UI.Clear(); endT = Now; endText = Fill(string.IsNullOrEmpty(text) ? "おわり" : text); fadeA = 0; AU.BGM("title");
+            await Sleep(2500);
+            for (;;) { var k = await Key(); if (k == "a" || k == "b") break; }
+            await Title();
+        }
+
+        /* ---------- 毎フレーム ---------- */
+        void Update()
+        {
+            if (!alive) return;
+            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            TickTimers();
+            if (repKey != null && Now >= repAt) { if (held.Contains(repKey) && waiters.Count > 0) Emit(repKey); repAt = Now + 110; }
+            Step(dt);
+        }
+        void Step(float dt)
+        {
+            t += dt; if (shakeT > 0) shakeT -= dt;
+            if (flashA > 0) flashA = Mathf.Max(0, flashA - dt * (mode == "battle" ? 2.5f : 2f));
+            if (mode != "map" || map == null) return;
+            if (pl.moving)
+            {
+                pl.mv += dt * SPD;
+                if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st["x"] = pl.x; st["y"] = pl.y; } else Arrive(); }
+            }
+            if (!pl.moving && !busy && UI.Count == 0 && waiters.Count == 0)
+            {
+                var ks = new[] { "down", "left", "right", "up" }; int d = Array.FindIndex(ks, k => held.Contains(k)); if (d >= 0) TryMove(d);
+            }
+            foreach (var e in evs.ToList())
+            {
+                if (e.moving) { e.mv += dt * 3; if (e.mv >= 1) { e.moving = false; e.mv = 0; } continue; }
+                if (e.pg == null || e.gone || busy) continue;
+                if (e.pg["chase"].B && Math.Abs(pl.x - e.x) + Math.Abs(pl.y - e.y) <= 8)
+                {
+                    e.wt -= dt; if (e.wt > 0) continue; e.wt = (float)Rnd(0.35, 0.7);
+                    int dx = pl.x - e.x, dy = pl.y - e.y;
+                    int[] ds = Math.Abs(dx) > Math.Abs(dy) ? new[] { dx < 0 ? 1 : 2, dy < 0 ? 3 : 0 } : new[] { dy < 0 ? 3 : 0, dx < 0 ? 1 : 2 };
+                    foreach (var d in ds)
+                    {
+                        if ((d == 1 || d == 2) && dx == 0) continue; if ((d == 0 || d == 3) && dy == 0) continue;
+                        int nx = e.x + DX[d], ny = e.y + DY[d]; e.dir = d;
+                        if (pl.x == nx && pl.y == ny) { if (e.pg["trig"].S == "touch" && !pl.moving) RunEv(e); break; }
+                        if (Pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; break; }
+                    }
+                    continue;
+                }
+                if (!e.pg["walk"].B) continue; e.wt -= dt; if (e.wt > 0) continue; e.wt = (float)Rnd(1.2, 3.2);
+                int dd = (int)Math.Floor(Rand() * 4), nx2 = e.x + DX[dd], ny2 = e.y + DY[dd]; e.dir = dd;
+                if (Math.Abs(nx2 - e.ev["x"].I) > 3 || Math.Abs(ny2 - e.ev["y"].I) > 3) continue;
+                if (!Pass(nx2, ny2, e) || (pl.x == nx2 && pl.y == ny2)) continue;
+                e.x = nx2; e.y = ny2; e.moving = true; e.mv = 0;
+            }
+        }
+
+        /* ---------- キーボード (IMGUI のイベントで受けとる) ---------- */
+        static string KeyName(KeyCode k)
+        {
+            switch (k)
+            {
+                case KeyCode.UpArrow: case KeyCode.W: case KeyCode.Keypad8: return "up";
+                case KeyCode.DownArrow: case KeyCode.S: case KeyCode.Keypad2: return "down";
+                case KeyCode.LeftArrow: case KeyCode.A: case KeyCode.Keypad4: return "left";
+                case KeyCode.RightArrow: case KeyCode.D: case KeyCode.Keypad6: return "right";
+                case KeyCode.Z: case KeyCode.Return: case KeyCode.KeypadEnter: case KeyCode.Space: return "a";
+                case KeyCode.X: case KeyCode.Escape: case KeyCode.Backspace: return "b";
+            }
+            return null;
+        }
+        void OnApplicationFocus(bool f) { if (!f) ReleaseAll(); }
+
+        /* ---------- 描く ---------- */
+        static readonly Dictionary<string, string[]> BBG = new Dictionary<string, string[]>
+        {
+            ["field"] = new[] { "#7ec8f0", "#cfeefc", "#5cab3e", "#4c9832" }, ["forest"] = new[] { "#3a7a5a", "#8ac8a0", "#2f7a2a", "#245e20" },
+            ["cave"] = new[] { "#1a1410", "#3d322a", "#5a493b", "#3d322a" }, ["castle"] = new[] { "#2a2040", "#5a4a7a", "#8a8090", "#6f6f7c" },
+            ["night"] = new[] { "#0a0f2a", "#2a3a6a", "#2a4a3a", "#1a3a2a" }, ["sea"] = new[] { "#6ac0f0", "#d0f0ff", "#3a7bd5", "#2650a0" },
+            ["lava"] = new[] { "#3a0a0a", "#8a2a1a", "#5a2a1a", "#d8461c" },
+        };
+        void OnGUI()
+        {
+            var ev = Event.current;
+            if (alive && (ev.type == EventType.KeyDown || ev.type == EventType.KeyUp) && ev.keyCode != KeyCode.None)
+            {
+                var k = KeyName(ev.keyCode);
+                if (k != null) { if (ev.type == EventType.KeyDown) Down(k); else Up(k); ev.Use(); }
+                return;
+            }
+            if (ev.type != EventType.Repaint || !alive || G == null) return;
+            Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1;
+            GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
+            float bx = Gfx.OX, by = Gfx.OY;
+            if (shakeT > 0) { Gfx.OX += Mathf.Round(((float)Rand() - 0.5f) * 6 * Gfx.S); Gfx.OY += Mathf.Round(((float)Rand() - 0.5f) * 4 * Gfx.S); }
+            GUI.BeginClip(new Rect(bx, by, W * Gfx.S, H * Gfx.S)); float cx0 = Gfx.OX - bx, cy0 = Gfx.OY - by; Gfx.OX = cx0; Gfx.OY = cy0;
+            try
+            {
+                if (mode == "map" && map != null) DrawMap();
+                if (mode == "battle" && B != null) DrawBattle();
+                if (mode == "title") DrawTitle();
+                if (mode == "gameover") { Gfx.Rect(0, 0, W, H, Color.black); Tx("GAME OVER", W / 2, H / 2 - 12, "#ff4a4a", 20, 1); }
+                if (mode == "end")
+                {
+                    Gfx.Rect(0, 0, W, H, Color.black); float k = Mathf.Min(1, (float)(Now - endT) / 1500); Gfx.Alpha = k;
+                    var L = Wrap(endText, W - 30, 12); for (int i = 0; i < L.Count; i++) Tx(L[i], W / 2, H / 2 - L.Count * 9 + i * 18, "#ffffff", 12, 1);
+                    Gfx.Alpha = 1;
+                }
+                if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
+                foreach (var u in UI.ToList()) u.draw?.Invoke();
+                if (flashA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(1, 1, 1, flashA));
+                if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));
+            }
+            finally { GUI.EndClip(); Gfx.OX = bx; Gfx.OY = by; }
+        }
+        void DrawMap()
+        {
+            int fr = Mathf.FloorToInt(t * 2.5f), mw0 = map["w"].I, mh0 = map["h"].I;
+            Gfx.Rect(0, 0, W, H, Color.black);
+            float rpx = (pl.x - DX[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS, rpy = (pl.y - DY[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS;
+            float mw = mw0 * TS, mh = mh0 * TS;
+            float camX = mw <= W ? (mw - W) / 2 : Mathf.Max(0, Mathf.Min(mw - W, rpx + 8 - W / 2f));
+            float camY = mh <= H ? (mh - H) / 2 : Mathf.Max(0, Mathf.Min(mh - H, rpy + 8 - H / 2f));
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(camX / TS)), y0 = Mathf.Max(0, Mathf.FloorToInt(camY / TS)), x1 = Mathf.Min(mw0, x0 + VW + 2), y1 = Mathf.Min(mh0, y0 + VH + 2);
+            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
+                {
+                    float px = Mathf.Round(x * TS - camX), py = Mathf.Round(y * TS - camY);
+                    G.DrawTile(L0[y * mw0 + x], fr, px, py);
+                    int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && !ti.over) G.DrawTile(u, fr, px, py);
+                }
+            var ch = new List<(float y, Action f)>();
+            foreach (var e in evs)
+            {
+                if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none") continue;
+                float ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS;
+                bool obj = sp.StartsWith("o:"); int f = e.moving ? (e.mv < 0.5f ? 1 + (e.x + e.y) % 2 : 0) : (obj ? Mathf.FloorToInt(t * 1.5f) : 0); int dir = e.dir;
+                ch.Add((ey + (Blocks(e) ? 0 : -100), () => G.DrawSprite(sp, ex - camX, ey - camY - (obj ? 0 : 2), dir, f)));
+            }
+            string lead = Party.Count > 0 ? StatOf(Party[0]).spr : "c:hero";
+            int pf = pl.moving ? (pl.mv < 0.5f ? 1 + (pl.x + pl.y) % 2 : 0) : 0;
+            ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
+            foreach (var o in ch.OrderBy(c => c.y)) o.f();
+            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
+                {
+                    int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && ti.over) G.DrawTile(u, fr, Mathf.Round(x * TS - camX), Mathf.Round(y * TS - camY));
+                }
+        }
+        void DrawBattle()
+        {
+            var g = BBG.TryGetValue(B.bg, out var gg) ? gg : BBG["field"];
+            Gfx.VGrad(0, 0, W, 100, g[0], g[1]); Gfx.Rect(0, 96, W, H - 96, g[2]);
+            for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + i * i * 1.6f, W, 1, g[3]);
+            if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % 90, 1, 1, Color.white);
+            double now = Now;
+            for (int i = 0; i < B.en.Count; i++)
+            {
+                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = 118 - h, a = 1;
+                if (b.dead > 0) { a = 1 - Mathf.Min(1, (float)(now - b.dead) / 400); if (a <= 0) continue; }
+                if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
+                float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
+                Gfx.Img(img, b.x - w / 2, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
+                if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
+            }
+            if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
+            if (!string.IsNullOrEmpty(B.text))
+            {
+                Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? 150 : 12;
+                var L = Wrap(B.text, W - ox - 10); for (int i = 0; i < Math.Min(3, L.Count); i++) Tx(L[i], ox, H - 43 + i * 13, "#ffffff", 10);
+            }
+            B.pop.RemoveAll(p => now - p.t0 >= 800);
+            foreach (var p in B.pop) { float k = (float)(now - p.t0) / 800; Gfx.TextOutline(p.s, p.x, p.y - k * 14, p.col, 13, 1); }
+        }
+        void DrawTitle()
+        {
+            var T = P["title"]; var g = BBG.TryGetValue(T["bg"].S, out var gg) ? gg : BBG["night"];
+            Gfx.VGrad(0, 0, W, H, g[0], g[1]);
+            var im = G.Image(T["img"].S);
+            if (im != null) { float k = Mathf.Max((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, 1, false); Gfx.Rect(0, 0, W, H, new Color(0, 0, 0, 0.25f)); }
+            else
+            {
+                for (int x = 0; x < W; x += 2) { float h = 30 + Mathf.Sin(x / 23f) * 8 + Mathf.Sin(x / 7f) * 3; Gfx.Rect(x, H - h, 2, h, g[2]); }
+                for (int i = 0; i < 40; i++) if ((i * 7 + Mathf.FloorToInt(t * 2)) % 9 != 0) Gfx.Rect((i * 61) % W, (i * 37) % 80, 1, 1, Color.white);
+            }
+            string ttl = T["name"].Or("RPG"); float sz = Mathf.Min(22, (W - 20f) / Math.Max(1, ttl.Length) * 1.05f);
+            Gfx.TextOutline(ttl, W / 2, 40, "#ffe680", sz, 1, "#18161f", 2);
+            if (T["sub"].B) Gfx.TextOutline(T["sub"].S, W / 2, 44 + sz + 4, "#ffffff", 10, 1, "#18161f", 1.5f);
+        }
+    }
+}
