@@ -213,13 +213,23 @@ const pixelize = (img, size, cut) => {
 };
 
 /* ---------- はじめのデータ ---------- */
+// 成長曲線: Lv1 の値(a.hp など) → Lv99 の値(a.g.hp など, なければ じどう)を 成長タイプの カーブで つなぐ
+const GSHAPE = { early: 0.55, normal: 1, late: 1.8 };
+const GTYPES = [['early', '早熟', 'はやく つよくなる'], ['normal', 'ふつう', 'まっすぐ のびる'], ['late', '晩成', 'あとから ぐんと のびる']];
+const EXPK = { fast: 0.7, normal: 1, slow: 1.4 };
+const ETYPES = [['fast', 'はやい'], ['normal', 'ふつう'], ['slow', 'おそい']];
+const GKEYS = [['hp', 'HP', '#5ad06a'], ['mp', 'MP', '#4aa8ff'], ['atk', 'こうげき', '#ff6a5a'], ['def', 'ぼうぎょ', '#ffc23a'], ['spd', 'すばやさ', '#c07aff']];
+const growAuto = (a, k) => { const v = +a[k] || 0, L = 98; return { hp: Math.round(v * (1 + 0.14 * L) + 2 * L), mp: v ? Math.round(v * (1 + 0.12 * L) + L) : 0, atk: Math.round(v * (1 + 0.09 * L) + L), def: Math.round(v * (1 + 0.09 * L) + L * 0.6), spd: Math.round(v * (1 + 0.07 * L) + L * 0.5) }[k]; };
+const growMax = (a, k) => { const g = a.g || {}; return g[k] != null && g[k] !== '' ? +g[k] : growAuto(a, k); };
+const growVal = (a, k, lv) => { const v1 = +a[k] || 0, x = Math.max(0, Math.min(1, (lv - 1) / 98)), p = GSHAPE[(a.g || {}).type] || 1; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * x ** p)); };
+const expNeed = (a, lv) => lv <= 1 ? 0 : Math.round((8 * (lv - 1) ** 2 + 6 * (lv - 1)) * (EXPK[((a && a.g) || {}).exp] || 1));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
 const defaultDB = () => ({
   actors: [
     { id: 'a1', name: 'アレン', spr: 'pc:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
-    { id: 'a2', name: 'ミナ', spr: 'pc:witch', lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
-    { id: 'a3', name: 'ガルド', spr: 'pc:rogue', lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
+    { id: 'a2', name: 'ミナ', spr: 'pc:witch', g: { type: 'late' }, lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
+    { id: 'a3', name: 'ガルド', spr: 'pc:rogue', g: { type: 'early', exp: 'fast' }, lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
   ],
   enemies: [
     { id: 'e1', name: 'あおスライム', art: 'slime', col: '#3fa8e8', hp: 10, mp: 0, atk: 7, def: 3, spd: 4, exp: 3, gold: 4, drop: 'i1', rate: 20, skills: [] },

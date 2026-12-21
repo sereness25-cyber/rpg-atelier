@@ -38,6 +38,39 @@ const Form = (o, spec, P, onCh) => {
           if (hasEx(fk)) { inp = h('<div class="exg"></div>'); EXN.forEach((n, i) => { const b = h(`<button class="exb ${cur === i ? 'on' : ''}"><img src="${faceSrc(fk, P, i)}" alt=""><small>${n}</small></button>`); b.onclick = e => { e.preventDefault(); set(i, 1); }; inp.append(b); }); }
           else { inp = sel(EXN.map((n, i) => [i, n]), cur); inp.onchange = () => set(+inp.value); row.append(h('<small class="note">表情の絵が ある顔だけ かわります</small>')); }
           break; }
+        case 'grow': { row.classList.add('wide'); const g = o.g && typeof o.g === 'object' ? o.g : (o.g = {}); let vk = 'hp', lv = 20;
+          inp = h(`<div class="grw">
+            <div class="gsub">成長タイプ</div><div class="seg gseg" data-x="type">${GTYPES.map(([k, n, d]) => `<button data-v="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+            <div class="gsub">レベルアップの はやさ</div><div class="seg gseg" data-x="exp">${ETYPES.map(([k, n]) => `<button data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+            <div class="gsub">グラフ <small>(タップで かえる)</small></div><div class="gchips">${GKEYS.map(([k, n, c]) => `<button data-k="${k}" style="--c:${c}">${n}</button>`).join('')}</div>
+            <canvas class="gcv" width="640" height="320"></canvas>
+            <div class="glv"><span>レベル</span><input type="range" min="1" max="99" value="${lv}"><b class="glvn"></b></div>
+            <div class="gtab"></div>
+            <div class="gsub">レベル99 の つよさ <small>(からっぽなら じどう)</small></div><div class="gmax">${GKEYS.map(([k, n]) => `<label><span>${n}</span><input class="inp num" type="number" inputmode="numeric" min="0" max="9999" data-k="${k}"></label>`).join('')}</div></div>`);
+          const all = sel2 => Array.from(inp.querySelectorAll(sel2)), one = sel2 => inp.querySelector(sel2), cv = one('.gcv');
+          const upd = () => {
+            all('.gseg').forEach(sg => Array.from(sg.querySelectorAll('button')).forEach(b => b.classList.toggle('on', b.dataset.v === (g[sg.dataset.x] || 'normal'))));
+            all('.gchips button').forEach(b => b.classList.toggle('on', b.dataset.k === vk));
+            all('.gmax input').forEach(i => { i.placeholder = growAuto(o, i.dataset.k); if (document.activeElement !== i) i.value = g[i.dataset.k] != null ? g[i.dataset.k] : ''; });
+            one('.glvn').textContent = lv;
+            one('.gtab').innerHTML = GKEYS.map(([k, n, c]) => `<span style="--c:${c}"><small>${n}</small><b>${growVal(o, k, lv)}</b></span>`).join('') + `<span class="gx"><small>けいけんち</small><b>${expNeed(o, lv)}</b></span>`;
+            const c = cv.getContext('2d'), Wd = cv.width, Ht = cv.height, L = 52, B = 30, T = 14, R2 = 14, col = GKEYS.find(x => x[0] === vk)[2];
+            const mx = Math.max(1, ...Array.from({ length: 99 }, (_, i) => growVal(o, vk, i + 1))), top = Math.ceil(mx * 1.08), X = l => L + (Wd - L - R2) * (l - 1) / 98, Y = v => Ht - B - (Ht - B - T) * v / top;
+            c.clearRect(0, 0, Wd, Ht); c.font = '18px sans-serif'; c.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) { const v = top * i / 4, y = Y(v); c.strokeStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.moveTo(L, y); c.lineTo(Wd - R2, y); c.stroke(); c.fillStyle = '#8890b0'; c.textAlign = 'right'; c.fillText(Math.round(v), L - 6, y + 6); }
+            c.textAlign = 'center'; [1, 25, 50, 75, 99].forEach(l => c.fillText(l, X(l), Ht - 6));
+            GTYPES.forEach(([t]) => { if (t === (g.type || 'normal')) return; const o2 = { ...o, g: { ...g, type: t } }; c.strokeStyle = 'rgba(255,255,255,.2)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); for (let l = 1; l <= 99; l++) { const y = Y(growVal(o2, vk, l)); l === 1 ? c.moveTo(X(l), y) : c.lineTo(X(l), y); } c.stroke(); c.setLineDash([]); });
+            c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); for (let l = 1; l <= 99; l++) { const y = Y(growVal(o, vk, l)); l === 1 ? c.moveTo(X(l), y) : c.lineTo(X(l), y); } c.stroke();
+            c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(X(lv), T); c.lineTo(X(lv), Ht - B); c.stroke();
+            const vy = Y(growVal(o, vk, lv)); c.fillStyle = '#fff'; c.beginPath(); c.arc(X(lv), vy, 7, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(X(lv), vy, 4.5, 0, 7); c.fill();
+          };
+          all('.gseg button').forEach(b => b.onclick = e => { e.preventDefault(); g[b.closest('.gseg').dataset.x] = b.dataset.v; onCh && onCh('g'); upd(); });
+          all('.gchips button').forEach(b => b.onclick = e => { e.preventDefault(); vk = b.dataset.k; upd(); });
+          one('input[type=range]').oninput = e => { lv = +e.target.value; upd(); };
+          all('.gmax input').forEach(i => i.oninput = () => { if (i.value === '') delete g[i.dataset.k]; else g[i.dataset.k] = Math.max(0, parseInt(i.value, 10) || 0); onCh && onCh('g'); upd(); });
+          cv.onpointerdown = cv.onpointermove = e => { if (e.type === 'pointermove' && !e.buttons) return; const r = cv.getBoundingClientRect(); lv = Math.max(1, Math.min(99, Math.round(1 + 98 * ((e.clientX - r.left) / r.width * cv.width - 52) / (cv.width - 66)))); one('input[type=range]').value = lv; upd(); };
+          setTimeout(() => { const root = row.parentNode; if (root) root.addEventListener('input', e => { if (!inp.contains(e.target)) upd(); }); upd(); }, 50);
+          upd(); break; }
         case 'hdr': row.classList.add('wide', 'hdr'); break;
         case 'face': { row.classList.add('wide'); inp = h(`<button class="btn faceb"><span class="fbox"></span><span class="ftx"><b>${v ? '顔を かえる' : '顔を えらぶ'}</b><small>タップして 画像を えらぶ</small></span></button>`); drawFace($('.fbox', inp), o, P); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v); if (r != null) set(r, 1); }; break; }
         case 'spr': { inp = h(`<button class="btn sprb"><canvas width="32" height="32"></canvas><span>${esc(spriteName(v || 'none'))}</span></button>`); drawSpr($('canvas', inp), v); inp.onclick = async e => { e.preventDefault(); const r = await pickSprite(P, v, f.chars); if (r != null) set(r, 1); }; break; }
@@ -450,7 +483,7 @@ const Editor = {
   editData(k, o, isNew) {
     const P = Editor.P, w = clone(o); let done = false;
     const spec = {
-      actors: [{ k: 'face', t: 'face', l: '顔' }, { k: 'name', t: 'text', l: '名前', wide: true }, { k: 'lv', t: 'num', l: 'はじめのレベル', min: 1, max: 99 }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 9999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'skills', t: 'skillLv', l: 'おぼえる わざ' }, { t: 'hdr', l: 'マップで 歩く すがた' }, { k: 'spr', t: 'spr', l: 'フィールドや 町を 歩くときの すがた', chars: true, wide: true }],
+      actors: [{ k: 'face', t: 'face', l: '顔' }, { k: 'name', t: 'text', l: '名前', wide: true }, { k: 'lv', t: 'num', l: 'はじめのレベル', min: 1, max: 99 }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 9999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { t: 'hdr', l: '成長曲線' }, { k: 'g', t: 'grow' }, { t: 'hdr', l: 'わざ' }, { k: 'skills', t: 'skillLv', l: 'おぼえる わざ' }, { t: 'hdr', l: 'マップで 歩く すがた' }, { k: 'spr', t: 'spr', l: 'フィールドや 町を 歩くときの すがた', chars: true, wide: true }],
       enemies: [{ k: 'name', t: 'text', l: '名前' }, { k: 'art', t: 'art', l: '見た目' }, { k: 'big', t: 'bool', l: '大きく 表示する (ボス用)' }, { k: 'hp', t: 'num', l: 'HP', min: 1, max: 99999 }, { k: 'mp', t: 'num', l: 'MP', min: 0, max: 999 }, { k: 'atk', t: 'num', l: 'こうげき', min: 0, max: 999 }, { k: 'def', t: 'num', l: 'ぼうぎょ', min: 0, max: 999 }, { k: 'spd', t: 'num', l: 'すばやさ', min: 0, max: 999 }, { k: 'exp', t: 'num', l: 'けいけんち', min: 0, max: 99999 }, { k: 'gold', t: 'num', l: 'お金', min: 0, max: 99999 }, { k: 'drop', t: 'item', l: 'おとすアイテム' }, { k: 'rate', t: 'num', l: 'おとす確率(%)', min: 0, max: 100, when: x => x.drop }, { k: 'skills', t: 'skillsM', l: 'つかう わざ' }],
       items: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: ITEM_KINDS }, { k: 'val', t: 'num', l: o => ({ heal: 'かいふくする HP', mp: 'かいふくする MP', revive: 'いきかえった時の HP(%)', weapon: 'こうげき +', armor: 'ぼうぎょ +', key: '(つかわない)' }[o.kind]), min: 0, max: 9999 }, { k: 'price', t: 'num', l: 'ねだん', min: 0, max: 99999 }, { k: 'desc', t: 'text', l: 'せつめい' }],
       skills: [{ k: 'name', t: 'text', l: '名前' }, { k: 'kind', t: 'sel', l: 'しゅるい', opts: SKILL_KINDS }, { k: 'mp', t: 'num', l: 'つかう MP', min: 0, max: 999 }, { k: 'power', t: 'num', l: 'いりょく', min: 0, max: 9999 }, { k: 'phys', t: 'bool', l: 'こうげき力で ダメージが かわる (剣わざ)', when: x => x.kind === 'atk' || x.kind === 'all' }, { k: 'desc', t: 'text', l: 'せつめい' }],
