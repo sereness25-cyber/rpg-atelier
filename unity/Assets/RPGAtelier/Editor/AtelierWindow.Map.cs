@@ -10,12 +10,13 @@ namespace RPGAtelier.Tools
     public partial class AtelierWindow
     {
         int mi, layer, tool, curTile = 1; float zoom = 2; bool grid = true;
-        JV selEv; int selPage;
+        JV selEv; int selPage; Vector2Int? selCell; bool movePushed;
+        EventEditWindow editWin; static JV evClip, pageClip;
         Vector2Int? dragStart; Vector2Int dragCur; bool dragging, movingEv;
         readonly List<string> undo = new List<string>();
         // 場所えらび
         JV pickTarget; int pickBackTab, pickBackMap;
-        static readonly string[] LAYERS = { "下の層 (地面)", "上の層 (木・家)", "イベント" };
+        static readonly string[] LAYERS = { "下の層 (地面)", "上の層 (木・家)" };
         static readonly string[] TOOLS = { "✏️ ペン", "▭ 四角", "🪣 ぬる", "💧 スポイト" };
         static readonly string[] ENC = { "でない", "すこし", "ふつう", "おおい" };
 
@@ -23,7 +24,7 @@ namespace RPGAtelier.Tools
 
         void StartPick(JV target)
         {
-            pickTarget = target; pickBackTab = tab; pickBackMap = mi; tab = 0;
+            pickTarget = target; pickBackTab = tab; pickBackMap = mi; tab = 1; Focus();
             int idx = P["maps"].Items.FindIndex(m => m["id"].S == target["map"].S); if (idx >= 0) mi = idx;
         }
         void Pushundo() { var m = CurMap; if (m == null) return; undo.Add(m.ToJson()); if (undo.Count > 40) undo.RemoveAt(0); }
@@ -37,6 +38,7 @@ namespace RPGAtelier.Tools
         void MapTab()
         {
             var map = CurMap; if (map == null) return;
+            if (layer > 1) layer = 0;
             EditorGUILayout.BeginHorizontal();
             // ---- 左: マップ・道具・パレット ----
             EditorGUILayout.BeginVertical(GUILayout.Width(250));
@@ -44,37 +46,25 @@ namespace RPGAtelier.Tools
             MapList(); MapSettings(map);
             EditorGUILayout.Space(4);
             int nl = GUILayout.SelectionGrid(layer, LAYERS, 1); if (nl != layer) Do(() => { layer = nl; if (layer == 1 && curTile != 0 && !(G.tileInfo.TryGetValue(curTile, out var ti) && ti.id >= 30)) curTile = 0; if (layer == 0 && curTile < 1) curTile = 1; });
-            if (layer < 2) { int nt = GUILayout.SelectionGrid(tool, TOOLS, 2); if (nt != tool) Do(() => tool = nt); Palette(); }
-            else EditorGUILayout.HelpBox("マップを クリック: えらぶ\nドラッグ: うごかす\nダブルクリック / 右クリック: 作る", MessageType.None);
-            EditorGUILayout.BeginHorizontal();
-            GUILayout.Label("大きさ", GUILayout.Width(40)); zoom = GUILayout.HorizontalSlider(zoom, 1, 4); grid = GUILayout.Toggle(grid, "線", GUILayout.Width(36));
-            EditorGUILayout.EndHorizontal();
+            int nt = GUILayout.SelectionGrid(tool, TOOLS, 2); if (nt != tool) Do(() => tool = nt); Palette();
+            ZoomRow();
             GUI.enabled = undo.Count > 0; if (GUILayout.Button($"↶ もどす ({undo.Count})")) Do(Undo); GUI.enabled = true;
+            EditorGUILayout.HelpBox("人・宝箱・とびら などの イベントは 上の「🎭 イベント」タブで 作れます。", MessageType.None);
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
             // ---- まんなか: マップ ----
             EditorGUILayout.BeginVertical();
-            if (pickTarget != null)
-            {
-                EditorGUILayout.BeginHorizontal();
-                EditorGUILayout.HelpBox("🎯 いく場所を クリックしてね (ほかの マップは 左で えらぶ)", MessageType.Info);
-                if (GUILayout.Button("やめる", GUILayout.Width(60), GUILayout.Height(38))) Do(EndPick);
-                EditorGUILayout.EndHorizontal();
-            }
-            MapCanvas(map);
+            MapCanvas(map, false);
             EditorGUILayout.EndVertical();
-            // ---- 右: イベント ----
-            if (layer == 2 && pickTarget == null)
-            {
-                EditorGUILayout.BeginVertical(GUILayout.Width(400));
-                sc1 = EditorGUILayout.BeginScrollView(sc1);
-                EventPanel(map);
-                EditorGUILayout.EndScrollView();
-                EditorGUILayout.EndVertical();
-            }
             EditorGUILayout.EndHorizontal();
         }
-        void EndPick() { pickTarget = null; tab = pickBackTab; mi = pickBackMap; }
+        void ZoomRow()
+        {
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Label("大きさ", GUILayout.Width(40)); zoom = GUILayout.HorizontalSlider(zoom, 1, 4); grid = GUILayout.Toggle(grid, "線", GUILayout.Width(36));
+            EditorGUILayout.EndHorizontal();
+        }
+        void EndPick() { pickTarget = null; tab = pickBackTab; mi = pickBackMap; if (editWin != null) editWin.Focus(); }
 
         void MapList()
         {
@@ -83,7 +73,7 @@ namespace RPGAtelier.Tools
             for (int i = 0; i < maps.Count; i++)
             {
                 int ii = i; var st = new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fontStyle = i == mi ? FontStyle.Bold : FontStyle.Normal };
-                if (GUILayout.Toggle(i == mi, $"{(P["start"]["map"].S == maps[i]["id"].S ? "🏁 " : "")}{maps[i]["name"].S}  ({maps[i]["w"].I}×{maps[i]["h"].I})", st) && i != mi) Do(() => { mi = ii; selEv = null; selCmd = null; });
+                if (GUILayout.Toggle(i == mi, $"{(P["start"]["map"].S == maps[i]["id"].S ? "🏁 " : "")}{maps[i]["name"].S}  ({maps[i]["w"].I}×{maps[i]["h"].I})", st) && i != mi) Do(() => { mi = ii; selEv = null; selCmd = null; selCell = null; });
             }
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("＋ 新しく"))
@@ -159,7 +149,7 @@ namespace RPGAtelier.Tools
         }
 
         // ---------- マップの絵と マウス ----------
-        void MapCanvas(JV map)
+        void MapCanvas(JV map, bool evMode)
         {
             int w = map["w"].I, h = map["h"].I; float ts = 16 * zoom;
             sc2 = EditorGUILayout.BeginScrollView(sc2, GUILayout.ExpandHeight(true));
@@ -176,7 +166,7 @@ namespace RPGAtelier.Tools
                         {
                             int id = map[lk][y * w + x].I; if (id == 0 || !G.tileInfo.TryGetValue(id, out var ti)) continue;
                             var r = new Rect(area.x + x * ts, area.y + y * ts, ts, ts);
-                            GUI.color = layer == 0 && lk == "L1" ? new Color(1, 1, 1, 0.5f) : Color.white;
+                            GUI.color = !evMode && layer == 0 && lk == "L1" ? new Color(1, 1, 1, 0.5f) : Color.white;
                             GUI.DrawTextureWithTexCoords(r, G.tiles, new Rect(0.01f / tw, 1 - (ti.row + 1) * 16f / th + 0.01f / th, 15.98f / tw, 15.98f / th));
                         }
                 GUI.color = Color.white;
@@ -185,28 +175,29 @@ namespace RPGAtelier.Tools
                 {
                     var r = new Rect(area.x + ev["x"].I * ts, area.y + ev["y"].I * ts, ts, ts); var pg = ev["pages"][0]; string spr = pg["spr"].S;
                     if (spr != "" && spr != "none") { var rr = spr.StartsWith("pc:") ? new Rect(r.x - ts * 0.2f, r.y - ts * 0.75f, ts * 1.4f, ts * 1.75f) : r; DrawSpriteIn(rr, spr, pg["dir"].I); }
-                    else EditorGUI.DrawRect(new Rect(r.x + 2, r.y + 2, ts - 4, ts - 4), new Color(1, 0.9f, 0.5f, layer == 2 ? 0.55f : 0.3f));
-                    if (layer == 2) Frame(r, ReferenceEquals(ev, selEv) ? Color.yellow : new Color(1, 1, 1, 0.5f), ReferenceEquals(ev, selEv) ? 2 : 1);
+                    else EditorGUI.DrawRect(new Rect(r.x + 2, r.y + 2, ts - 4, ts - 4), new Color(1, 0.9f, 0.5f, evMode ? 0.55f : 0.3f));
+                    if (evMode) Frame(r, ReferenceEquals(ev, selEv) ? Color.yellow : new Color(1, 1, 1, 0.5f), ReferenceEquals(ev, selEv) ? 2 : 1);
                 }
                 // スタート地点
                 if (P["start"]["map"].S == map["id"].S) { var r = new Rect(area.x + P["start"]["x"].I * ts, area.y + P["start"]["y"].I * ts, ts, ts); Frame(r, new Color(0.3f, 1, 0.4f), 2); GUI.Label(r, "S", new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.3f, 1, 0.4f) } }); }
                 if (pickTarget != null && pickTarget["map"].S == map["id"].S) Frame(new Rect(area.x + pickTarget["x"].I * ts, area.y + pickTarget["y"].I * ts, ts, ts), Color.cyan, 2);
-                if (grid && zoom >= 1.5f) { var gc = new Color(1, 1, 1, 0.08f); for (int x = x0; x <= x1; x++) EditorGUI.DrawRect(new Rect(area.x + x * ts, area.y + y0 * ts, 1, (y1 - y0) * ts), gc); for (int y = y0; y <= y1; y++) EditorGUI.DrawRect(new Rect(area.x + x0 * ts, area.y + y * ts, (x1 - x0) * ts, 1), gc); }
-                if (dragging && tool == 1 && dragStart != null && layer < 2) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), Color.yellow, 2); }
+                if (evMode && selCell != null) Frame(new Rect(area.x + selCell.Value.x * ts, area.y + selCell.Value.y * ts, ts, ts), new Color(0.4f, 0.8f, 1f), 2);
+                if ((grid || evMode) && zoom >= 1.5f) { var gc = new Color(1, 1, 1, 0.08f); for (int x = x0; x <= x1; x++) EditorGUI.DrawRect(new Rect(area.x + x * ts, area.y + y0 * ts, 1, (y1 - y0) * ts), gc); for (int y = y0; y <= y1; y++) EditorGUI.DrawRect(new Rect(area.x + x0 * ts, area.y + y * ts, (x1 - x0) * ts, 1), gc); }
+                if (dragging && tool == 1 && dragStart != null && !evMode) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), Color.yellow, 2); }
                 if (area.Contains(e.mousePosition)) { var c = Cell(e.mousePosition); Frame(new Rect(area.x + c.x * ts, area.y + c.y * ts, ts, ts), new Color(1, 1, 1, 0.9f), 1); }
             }
             if (area.Contains(e.mousePosition) || dragging)
             {
                 var c = Cell(e.mousePosition);
-                if (e.type == EventType.MouseDown && e.button == 1) { CellMenu(map, c); e.Use(); }
+                if (e.type == EventType.MouseDown && e.button == 1 && pickTarget == null) { if (evMode) { selCell = c; selEv = EventAt(map, c); EventMenu(map, c); } else CellMenu(map, c); e.Use(); }
                 else if (e.type == EventType.MouseDown && e.button == 0)
                 {
                     if (pickTarget != null) { var t = pickTarget; t["map"] = map["id"]; t["x"] = c.x; t["y"] = c.y; dirty = true; Do(EndPick); }
-                    else if (layer == 2)
+                    else if (evMode)
                     {
-                        var ev = EventAt(map, c);
-                        if (e.clickCount == 2 && ev == null) TemplateMenu(map, c);
-                        else { Do(() => { if (!ReferenceEquals(selEv, ev)) { selEv = ev; selPage = 0; selCmd = null; } }); if (ev != null) { Pushundo(); movingEv = true; dragging = true; } }
+                        var ev = EventAt(map, c); selCell = c; GUIUtility.keyboardControl = 0;
+                        if (e.clickCount == 2) { if (ev == null) Do(() => NewEventAt(map, c, null)); else Do(() => OpenEvent(map, ev, false)); }
+                        else { Do(() => { if (!ReferenceEquals(selEv, ev)) { selEv = ev; selPage = 0; selCmd = null; } }); if (ev != null) { movingEv = true; movePushed = false; dragging = true; } }
                     }
                     else
                     {
@@ -217,13 +208,13 @@ namespace RPGAtelier.Tools
                 }
                 else if (e.type == EventType.MouseDrag && dragging)
                 {
-                    if (movingEv && selEv != null) { if ((selEv["x"].I != c.x || selEv["y"].I != c.y) && EventAt(map, c) == null) { selEv["x"] = c.x; selEv["y"] = c.y; dirty = true; } }
-                    else { if (tool == 0) Paint(map, c.x, c.y); dragCur = c; }
+                    if (movingEv && selEv != null) { if ((selEv["x"].I != c.x || selEv["y"].I != c.y) && EventAt(map, c) == null) { if (!movePushed) { Pushundo(); movePushed = true; } selEv["x"] = c.x; selEv["y"] = c.y; selCell = c; dirty = true; } }
+                    else if (!movingEv) { if (tool == 0) Paint(map, c.x, c.y); dragCur = c; }
                     e.Use(); Repaint();
                 }
                 else if (e.type == EventType.MouseUp && dragging)
                 {
-                    if (!movingEv && tool == 1 && dragStart != null) { var a = dragStart.Value; for (int y = Mathf.Min(a.y, c.y); y <= Mathf.Max(a.y, c.y); y++) for (int x = Mathf.Min(a.x, c.x); x <= Mathf.Max(a.x, c.x); x++) Paint(map, x, y); }
+                    if (!movingEv && !evMode && tool == 1 && dragStart != null) { var a = dragStart.Value; for (int y = Mathf.Min(a.y, c.y); y <= Mathf.Max(a.y, c.y); y++) for (int x = Mathf.Min(a.x, c.x); x <= Mathf.Max(a.x, c.x); x++) Paint(map, x, y); }
                     dragging = false; movingEv = false; dragStart = null; e.Use(); Repaint();
                 }
                 if (e.type == EventType.MouseMove) Repaint();
@@ -262,86 +253,237 @@ namespace RPGAtelier.Tools
             m.AddItem(new GUIContent("ここを スタート地点に"), false, () => Do(() => { var s = JV.Obj(); s["map"] = map["id"]; s["x"] = c.x; s["y"] = c.y; P["start"] = s; }));
             m.AddItem(new GUIContent("ここから テストプレイ"), false, () => Do(() => TestPlay(map["id"].S, c.x, c.y)));
             m.AddSeparator("");
-            foreach (var t in L("templates").Items) { var tt = t; m.AddItem(new GUIContent("ここに イベントを作る/" + t[1].S), false, () => Do(() => AddEvent(map, c, tt[2]))); }
             var ev = EventAt(map, c);
-            if (ev != null) { m.AddSeparator(""); m.AddItem(new GUIContent("この イベントを けす"), false, () => Do(() => { Pushundo(); map["events"].Items.Remove(ev); if (ReferenceEquals(selEv, ev)) selEv = null; })); }
+            if (ev != null) m.AddItem(new GUIContent("この イベントを ひらく"), false, () => Do(() => { tab = 1; selCell = c; OpenEvent(map, ev, false); }));
+            else m.AddItem(new GUIContent("ここに イベントを作る"), false, () => Do(() => { tab = 1; NewEventAt(map, c, null); }));
             m.ShowAsContext();
         }
-        void TemplateMenu(JV map, Vector2Int c)
+        // ---------- 🎭 イベント タブ ----------
+        void EventTab()
         {
-            var m = new GenericMenu();
-            foreach (var t in L("templates").Items) { var tt = t; m.AddItem(new GUIContent(t[1].S), false, () => Do(() => AddEvent(map, c, tt[2]))); }
+            var map = CurMap; if (map == null) return;
+            EditorGUILayout.BeginHorizontal();
+            // ---- 左: マップと イベントの 一覧 ----
+            EditorGUILayout.BeginVertical(GUILayout.Width(250));
+            sc0 = EditorGUILayout.BeginScrollView(sc0);
+            MapList();
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField($"このマップの イベント ({map["events"].Count}こ)", EditorStyles.boldLabel);
+            foreach (var ev in map["events"].Items)
+            {
+                var e2 = ev; bool on = ReferenceEquals(ev, selEv);
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Toggle(on, $"{ev["name"].Or("?")}  ({ev["x"].I}, {ev["y"].I})", EditorStyles.miniButtonLeft) && !on) Do(() => { selEv = e2; selCell = new Vector2Int(e2["x"].I, e2["y"].I); });
+                if (GUILayout.Button("ひらく", EditorStyles.miniButtonRight, GUILayout.Width(48))) Do(() => OpenEvent(map, e2, false));
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.Space(6);
+            ZoomRow();
+            GUI.enabled = undo.Count > 0; if (GUILayout.Button($"↶ もどす ({undo.Count})")) Do(Undo); GUI.enabled = true;
+            EditorGUILayout.HelpBox("マップの マスを\n・ダブルクリック: イベントを 作る / ひらく\n・クリック: えらぶ  ・ドラッグ: うごかす\n・右クリック: メニュー (コピー・はりつけ・けす…)\n\nキー: Enter ひらく / Delete けす\nCtrl+C コピー / Ctrl+V はりつけ", MessageType.None);
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+            // ---- まんなか: マップ ----
+            EditorGUILayout.BeginVertical();
+            if (pickTarget != null)
+            {
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.HelpBox("🎯 いく場所を クリックしてね (ほかの マップは 左で えらぶ)", MessageType.Info);
+                if (GUILayout.Button("やめる", GUILayout.Width(60), GUILayout.Height(38))) Do(EndPick);
+                EditorGUILayout.EndHorizontal();
+            }
+            else
+            {
+                string info = selEv != null ? $"えらんでいる: {selEv["name"].Or("?")}  ({selEv["x"].I}, {selEv["y"].I})" : selCell != null ? $"マス ({selCell.Value.x}, {selCell.Value.y})  ダブルクリックで イベントを 作る" : "マスを ダブルクリックして イベントを 作ろう";
+                EditorGUILayout.LabelField(info, EditorStyles.miniBoldLabel);
+            }
+            MapCanvas(map, true);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+            // キー
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && GUIUtility.keyboardControl == 0 && pickTarget == null)
+            {
+                bool ctl = e.control || e.command;
+                if ((e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && selEv != null) { var ev = selEv; Do(() => OpenEvent(map, ev, false)); e.Use(); }
+                else if ((e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) && selEv != null) { var ev = selEv; Do(() => DeleteEvent(map, ev)); e.Use(); }
+                else if (ctl && e.keyCode == KeyCode.C && selEv != null) { evClip = selEv.Clone(); ShowNotification(new GUIContent("コピーしました")); e.Use(); }
+                else if (ctl && e.keyCode == KeyCode.V && evClip != null && selCell != null) { var c = selCell.Value; Do(() => PasteEvent(map, c)); e.Use(); }
+            }
+        }
+
+        void EventMenu(JV map, Vector2Int c)
+        {
+            var m = new GenericMenu(); var ev = EventAt(map, c);
+            if (ev == null) m.AddItem(new GUIContent("新しく 作る…"), false, () => Do(() => NewEventAt(map, c, null)));
+            else m.AddItem(new GUIContent("ひらく (編集)…"), false, () => Do(() => OpenEvent(map, ev, false)));
+            if (ev == null) foreach (var t in L("templates").Items) { var tt = t; m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2]))); }
+            m.AddSeparator("");
+            if (ev != null) m.AddItem(new GUIContent("コピー"), false, () => { evClip = ev.Clone(); ShowNotification(new GUIContent("コピーしました")); });
+            else m.AddDisabledItem(new GUIContent("コピー"));
+            if (evClip != null && ev == null) m.AddItem(new GUIContent("はりつけ"), false, () => Do(() => PasteEvent(map, c)));
+            else m.AddDisabledItem(new GUIContent("はりつけ"));
+            if (ev != null) m.AddItem(new GUIContent("けす"), false, () => Do(() => DeleteEvent(map, ev)));
+            else m.AddDisabledItem(new GUIContent("けす"));
+            m.AddSeparator("");
+            m.AddItem(new GUIContent("ここを スタート地点に"), false, () => Do(() => { var s = JV.Obj(); s["map"] = map["id"]; s["x"] = c.x; s["y"] = c.y; P["start"] = s; }));
+            m.AddItem(new GUIContent("ここから テストプレイ"), false, () => Do(() => TestPlay(map["id"].S, c.x, c.y)));
             m.ShowAsContext();
         }
-        void AddEvent(JV map, Vector2Int c, JV tmpl)
+
+        JV AddEvent(JV map, Vector2Int c, JV tmpl)
         {
             Pushundo();
             var ev = tmpl.Clone(); ev["id"] = Uid(); ev["x"] = c.x; ev["y"] = c.y;
             foreach (var pg in ev["pages"].Items) foreach (var cmd in pg["cmds"].Items) FixIds(cmd);
             // 仲間テンプレートは このゲームの 仲間に あわせる
             foreach (var pg in ev["pages"].Items) foreach (var cmd in pg["cmds"].Items) if (cmd["c"].S == "join") { var a = P["actors"].Items.FirstOrDefault(x => x["id"].S == cmd["a"].S); if (a != null && pg["spr"].S != "none") pg["spr"] = a["spr"].Or(pg["spr"].S); }
-            map["events"].Add(ev); selEv = ev; selPage = 0; selCmd = null; layer = 2;
+            map["events"].Add(ev); selEv = ev; selCell = c; selPage = 0; selCmd = null; dirty = true;
+            return ev;
+        }
+        /// <summary>マスに イベントを 作って すぐ ひらく (tmpl が null なら からっぽ)</summary>
+        void NewEventAt(JV map, Vector2Int c, JV tmpl)
+        {
+            if (EventAt(map, c) != null) return;
+            bool blank = tmpl == null;
+            if (blank) { var pg = NewPage(); pg["spr"] = "none"; tmpl = JV.Obj(); tmpl["name"] = "イベント" + (map["events"].Count + 1); tmpl["pages"] = JV.Arr(); tmpl["pages"].Add(pg); }
+            var ev = AddEvent(map, c, tmpl);
+            OpenEvent(map, ev, true);
+        }
+        void PasteEvent(JV map, Vector2Int c)
+        {
+            if (evClip == null || EventAt(map, c) != null) return;
+            var ev = AddEvent(map, c, evClip); ev["name"] = evClip["name"].S;
+        }
+        void DeleteEvent(JV map, JV ev)
+        {
+            if (!EditorUtility.DisplayDialog("RPGアトリエ", $"「{ev["name"].Or("?")}」を けしますか？", "けす", "やめる")) return;
+            Pushundo(); map["events"].Items.Remove(ev); if (ReferenceEquals(selEv, ev)) selEv = null;
+            if (editWin != null && ReferenceEquals(editWin.ev, ev)) { editWin.ev = null; editWin.Close(); }
         }
 
-        // ---------- イベントの 中身 ----------
-        void EventPanel(JV map)
+        // ---------- イベントの 編集ウィンドウ ----------
+        void OpenEvent(JV map, JV ev, bool isNew)
         {
-            if (selEv == null || !map["events"].Items.Contains(selEv))
+            if (editWin != null) { if (ReferenceEquals(editWin.ev, ev)) { editWin.Focus(); return; } editWin.Close(); }
+            if (!isNew) Pushundo();
+            selEv = ev; selCell = new Vector2Int(ev["x"].I, ev["y"].I); selPage = 0; selCmd = null;
+            var w = CreateInstance<EventEditWindow>();
+            w.owner = this; w.map = map; w.ev = ev; w.backup = ev.ToJson(); w.isNew = isNew;
+            w.titleContent = new GUIContent("イベントの 編集");
+            w.minSize = new Vector2(760, 480);
+            w.position = new Rect(position.x + 120, position.y + 60, 980, 640);
+            editWin = w; w.ShowUtility();
+        }
+        internal void EditClosed(EventEditWindow w) { if (ReferenceEquals(editWin, w)) { editWin = null; Repaint(); } }
+        void CancelEdit(EventEditWindow w)
+        {
+            var list = w.map["events"].Items; int i = list.FindIndex(x => ReferenceEquals(x, w.ev));
+            if (i >= 0)
             {
-                EditorGUILayout.HelpBox("イベントを クリックして えらんでね。\n空いている マスを ダブルクリックすると 新しく 作れます。", MessageType.Info);
-                EditorGUILayout.LabelField($"このマップの イベント: {map["events"].Count}こ", EditorStyles.boldLabel);
-                foreach (var ev in map["events"].Items) { var e2 = ev; if (GUILayout.Button($"{ev["name"].Or("?")}  ({ev["x"].I}, {ev["y"].I})", EditorStyles.miniButton)) Do(() => { selEv = e2; selPage = 0; selCmd = null; }); }
-                return;
+                if (w.isNew) { list.RemoveAt(i); selEv = null; }
+                else { var b = JV.Parse(w.backup); list[i] = b; selEv = b; }
             }
-            var e = selEv;
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("イベント", EditorStyles.boldLabel);
-            if (GUILayout.Button("⧉ コピー", GUILayout.Width(70))) Do(() => { Pushundo(); var c = e.Clone(); c["id"] = Uid(); c["x"] = Mathf.Min(map["w"].I - 1, e["x"].I + 1); map["events"].Add(c); selEv = c; });
-            if (GUILayout.Button("🗑 けす", GUILayout.Width(60))) Do(() => { Pushundo(); map["events"].Items.Remove(e); selEv = null; selCmd = null; });
-            EditorGUILayout.EndHorizontal();
-            TextF("名前", e, "name");
-            EditorGUILayout.LabelField("場所", $"({e["x"].I}, {e["y"].I})  ドラッグで うごかせます");
-            if (!e["pages"].IsArr || e["pages"].Count == 0) { Do(() => { e["pages"] = JV.Arr(); e["pages"].Add(NewPage()); }); return; }
+            dirty = true; w.ev = null; w.Close();
+        }
+
+        internal void EventEditorGUI(EventEditWindow w)
+        {
+            var map = w.map; var e = w.ev;
+            if (P == null || !map["events"].Items.Any(x => ReferenceEquals(x, e))) { w.ev = null; w.Close(); return; }
+            if (!e["pages"].IsArr || e["pages"].Count == 0) { e["pages"] = JV.Arr(); e["pages"].Add(NewPage()); }
+            if (!ReferenceEquals(selEv, e)) { selEv = e; selPage = 0; selCmd = null; }
             selPage = Mathf.Clamp(selPage, 0, e["pages"].Count - 1);
-            EditorGUILayout.Space(4);
+
+            // ---- 上: 名前・ページ ----
             EditorGUILayout.BeginHorizontal();
-            var labels = Enumerable.Range(1, e["pages"].Count).Select(i => "ページ" + i).ToArray();
-            int np = GUILayout.Toolbar(selPage, labels); if (np != selPage) Do(() => { selPage = np; selCmd = null; });
-            if (GUILayout.Button("＋", GUILayout.Width(24))) Do(() => { var pg = e["pages"][selPage].Clone(); pg["cmds"] = JV.Arr(); e["pages"].Add(pg); selPage = e["pages"].Count - 1; });
-            GUI.enabled = e["pages"].Count > 1; if (GUILayout.Button("−", GUILayout.Width(24))) Do(() => { e["pages"].RemoveAt(selPage); selPage = Mathf.Max(0, selPage - 1); }); GUI.enabled = true;
+            EditorGUILayout.LabelField("名前", GUILayout.Width(32));
+            var nn = EditorGUILayout.TextField(e["name"].S, GUILayout.Width(220)); if (nn != e["name"].S) { e["name"] = nn; dirty = true; }
+            GUILayout.Space(12);
+            EditorGUILayout.LabelField($"場所 ({e["x"].I}, {e["y"].I})", GUILayout.Width(110));
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("新しいページ", EditorStyles.miniButtonLeft)) Do(() => { var pg = NewPage(); pg["spr"] = e["pages"][selPage]["spr"]; e["pages"].Add(pg); selPage = e["pages"].Count - 1; selCmd = null; });
+            if (GUILayout.Button("ページを コピー", EditorStyles.miniButtonMid)) { pageClip = e["pages"][selPage].Clone(); ShowNotification(new GUIContent("ページを コピーしました")); }
+            GUI.enabled = pageClip != null;
+            if (GUILayout.Button("はりつけ", EditorStyles.miniButtonMid)) Do(() => { var pg = pageClip.Clone(); foreach (var c in pg["cmds"].Items) FixIds(c); e["pages"].Add(pg); selPage = e["pages"].Count - 1; selCmd = null; });
+            GUI.enabled = e["pages"].Count > 1;
+            if (GUILayout.Button("ページを けす", EditorStyles.miniButtonMid)) Do(() => { e["pages"].RemoveAt(selPage); selPage = Mathf.Max(0, selPage - 1); selCmd = null; });
+            GUI.enabled = true;
+            if (GUILayout.Button("ページを クリア", EditorStyles.miniButtonRight)) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", "このページを まっさらに しますか？", "クリア", "やめる")) { e["pages"][selPage] = NewPage(); selCmd = null; } });
             EditorGUILayout.EndHorizontal();
-            EditorGUILayout.HelpBox("いちばん 右の ページから じゅんに しらべて、条件に あう ページが うごきます。", MessageType.None);
+            var labels = Enumerable.Range(1, e["pages"].Count).Select(i => " " + i + " ").ToArray();
+            int np = GUILayout.Toolbar(selPage, labels, GUILayout.Height(22)); if (np != selPage) Do(() => { selPage = np; selCmd = null; });
             var p = e["pages"][selPage];
-            PageForm(p);
-            EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("うごき (コマンド)", EditorStyles.boldLabel);
-            if (!p["cmds"].IsArr) { Do(() => p["cmds"] = JV.Arr()); return; }
+            if (!p["cond"].IsObj) p["cond"] = JV.Obj();
+            if (!p["cmds"].IsArr) p["cmds"] = JV.Arr();
+
+            // ---- まんなか: 左に 設定 / 右に 実行内容 ----
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.BeginVertical(GUILayout.Width(330));
+            w.scL = EditorGUILayout.BeginScrollView(w.scL);
+            var c0 = p["cond"];
+            Group("出現条件", () =>
+            {
+                PopupJV("スイッチが ON", c0, "sw", SwList());
+                EditorGUILayout.BeginHorizontal(); PopupJV("変数", c0, "v", VarList()); EditorGUILayout.EndHorizontal();
+                if (c0["v"].I > 0) { EditorGUILayout.BeginHorizontal(); IntF("  この数 以上", c0, "vv"); EditorGUILayout.EndHorizontal(); }
+                BoolF("セルフスイッチが ON", c0, "self");
+                PopupJV("アイテムを もっている", c0, "item", IdList("items", "(なし)"));
+                PopupJV("仲間に いる", c0, "actor", IdList("actors", "(なし)"));
+            });
+            Group("画像", () =>
+            {
+                SpriteField("見た目", p, "spr");
+                var r = GUILayoutUtility.GetRect(96, 96, GUILayout.Width(96), GUILayout.Height(96));
+                EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f)); DrawSpriteIn(r, p["spr"].S, p["dir"].I);
+                PopupJV("むき", p, "dir", new List<(JV, string)> { (0, "下"), (1, "左"), (2, "右"), (3, "上") });
+            });
+            Group("自律移動", () =>
+            {
+                BoolF("うろうろ 歩く", p, "walk");
+                BoolF("主人公に ちかづいてくる", p, "chase");
+            });
+            Group("オプション", () =>
+            {
+                BoolF("話しかけても ふりむかない", p, "fix");
+                BoolF("すりぬけられる", p, "through");
+            });
+            Group("トリガー (はじまり方)", () => PopupJV("はじまり方", p, "trig", Pairs(L("trig"))));
+            EditorGUILayout.HelpBox("ページは うしろ (右) ほど 強い。条件に あう いちばん うしろの ページが つかわれます。", MessageType.None);
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("実行内容 (すること)", EditorStyles.boldLabel);
+            w.scR = EditorGUILayout.BeginScrollView(w.scR);
             CmdList(p["cmds"], 0, map);
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+
+            // ---- 下: OK / キャンセル ----
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("▶ ここから テストプレイ", GUILayout.Width(170), GUILayout.Height(26))) { int x = e["x"].I, y = Math.Min(map["h"].I - 1, e["y"].I + 1); Do(() => TestPlay(map["id"].S, x, y)); }
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("OK", GUILayout.Width(90), GUILayout.Height(26))) Do(() => { dirty = true; w.Close(); });
+            if (GUILayout.Button("キャンセル", GUILayout.Width(90), GUILayout.Height(26))) Do(() => CancelEdit(w));
+            if (GUILayout.Button("適用", GUILayout.Width(70), GUILayout.Height(26))) Do(() => { w.backup = e.ToJson(); w.isNew = false; dirty = true; ShowNotification(new GUIContent("適用しました")); });
+            EditorGUILayout.EndHorizontal();
+
+            Flush();
+        }
+        static void Group(string title, Action body)
+        {
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+            body();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.Space(2);
         }
         static JV NewPage()
         {
             var p = JV.Obj(); var c = JV.Obj(); c["sw"] = 0; c["self"] = false; c["item"] = ""; p["cond"] = c;
             p["spr"] = "c:man"; p["trig"] = "talk"; p["walk"] = false; p["dir"] = 0; p["cmds"] = JV.Arr(); return p;
-        }
-        void PageForm(JV p)
-        {
-            SpriteField("見た目", p, "spr");
-            PopupJV("はじまり方", p, "trig", Pairs(L("trig")));
-            PopupJV("むき", p, "dir", new List<(JV, string)> { (0, "下"), (1, "左"), (2, "右"), (3, "上") });
-            BoolF("うろうろ 歩く", p, "walk");
-            BoolF("主人公を おいかける", p, "chase");
-            BoolF("すりぬけられる", p, "through");
-            BoolF("むきを かえない", p, "fix");
-            if (!p["cond"].IsObj) { Do(() => p["cond"] = JV.Obj()); return; }
-            var c = p["cond"];
-            EditorGUILayout.LabelField("このページの 条件", EditorStyles.miniBoldLabel);
-            EditorGUI.indentLevel++;
-            PopupJV("スイッチが ON", c, "sw", SwList());
-            BoolF("セルフスイッチが ON", c, "self");
-            PopupJV("アイテムを もっている", c, "item", IdList("items", "(なし)"));
-            EditorGUILayout.BeginHorizontal(); PopupJV("変数が", c, "v", VarList()); if (c["v"].I > 0) { GUILayout.Label("が", GUILayout.Width(16)); IntF("", c, "vv"); GUILayout.Label("以上", GUILayout.Width(30)); } EditorGUILayout.EndHorizontal();
-            PopupJV("仲間に いる", c, "actor", IdList("actors", "(なし)"));
-            EditorGUI.indentLevel--;
         }
     }
 }

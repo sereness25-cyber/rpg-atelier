@@ -75,18 +75,18 @@ namespace RPGAtelier.Tools
         GameData G; JV P;
         bool dirty;
         int tab;
-        static readonly string[] TABS = { "🗺 マップ と イベント", "📦 データ", "⚙️ コモンイベント", "🔧 ゲームの設定" };
+        static readonly string[] TABS = { "🗺 マップ", "🎭 イベント", "📦 データ", "⚙️ コモンイベント", "🔧 ゲームの設定" };
         readonly List<Action> pending = new List<Action>();
         Vector2 sc0, sc1, sc2, sc3;
 
         void OnEnable() { RefreshGames(); if (games.Count > 0 && G == null) LoadGame(0); EditorApplication.delayCall += AskChars; }
-        void OnDisable() { if (dirty && P != null && EditorUtility.DisplayDialog("RPGアトリエ", "保存していない変更があります。保存しますか？", "保存する", "保存しない")) Save(); }
+        void OnDisable() { if (editWin != null) { editWin.ev = null; editWin.Close(); } if (dirty && P != null && EditorUtility.DisplayDialog("RPGアトリエ", "保存していない変更があります。保存しますか？", "保存する", "保存しない")) Save(); }
 
         void RefreshGames() { games = GameData.FindGames(); titles = games.Select(GameData.PeekTitle).ToArray(); }
         void LoadGame(int i)
         {
             if (i < 0 || i >= games.Count) return;
-            try { G = GameData.Load(games[i]); P = G.P; gi = i; dirty = false; mi = 0; selEv = null; selCmd = null; undo.Clear(); Fix(); }
+            try { if (editWin != null) { editWin.ev = null; editWin.Close(); } G = GameData.Load(games[i]); P = G.P; gi = i; dirty = false; mi = 0; selEv = null; selCmd = null; undo.Clear(); Fix(); }
             catch (Exception e) { Debug.LogException(e); EditorUtility.DisplayDialog("RPGアトリエ", "読みこめませんでした:\n" + e.Message, "OK"); }
         }
         // たりない項目を 足しておく
@@ -104,7 +104,12 @@ namespace RPGAtelier.Tools
             File.WriteAllText(Path.Combine(G.dir, "game.json"), P.ToJson());
             dirty = false; ShowNotification(new GUIContent("保存しました"));
         }
-        void Do(Action a) => pending.Add(a);
+        void Do(Action a) { pending.Add(a); Repaint(); if (editWin != null) editWin.Repaint(); }
+        void Flush()
+        {
+            if (pending.Count == 0) return;
+            var p = pending.ToList(); pending.Clear(); foreach (var a in p) a(); dirty = true; Repaint(); if (editWin != null) editWin.Repaint();
+        }
         void Set(JV o, string k, JV v) => pending.Add(() => { o[k] = v; dirty = true; });
 
         static string Uid() { const string c = "abcdefghijklmnopqrstuvwxyz0123456789"; var r = new System.Random(); return new string(Enumerable.Range(0, 7).Select(_ => c[r.Next(c.Length)]).ToArray()); }
@@ -129,12 +134,13 @@ namespace RPGAtelier.Tools
                 switch (tab)
                 {
                     case 0: MapTab(); break;
-                    case 1: DataTab(); break;
-                    case 2: CommonTab(); break;
-                    case 3: SettingsTab(); break;
+                    case 1: EventTab(); break;
+                    case 2: DataTab(); break;
+                    case 3: CommonTab(); break;
+                    case 4: SettingsTab(); break;
                 }
             }
-            if (pending.Count > 0) { var p = pending.ToList(); pending.Clear(); foreach (var a in p) a(); dirty = true; Repaint(); }
+            Flush();
             var e = Event.current;
             if (e.type == EventType.KeyDown && (e.control || e.command) && e.keyCode == KeyCode.S) { Save(); e.Use(); }
         }

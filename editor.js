@@ -314,7 +314,12 @@ const editEvent = (P, m, ev, onDone) => {
     ], P));
     b.append(h(`<div class="sgrp">すること</div>`));
     p.cmds = p.cmds || []; b.append(CmdList(P, p.cmds));
-    if (w.pages.length > 1) { const d = h(`<button class="btn sm danger" style="margin-top:12px">このページを けす</button>`); d.onclick = () => { w.pages.splice(pi, 1); pi = Math.max(0, pi - 1); tabs(); page(); }; b.append(d); }
+    const pr = h(`<div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"></div>`); b.append(pr);
+    const pb = (t, f, cls = '') => { const x = h(`<button class="btn sm ${cls}">${t}</button>`); x.onclick = f; pr.append(x); };
+    pb('⧉ ページを コピー', () => { Editor.pageClip = clone(p); toast('ページを コピーしました'); page(); });
+    if (Editor.pageClip && w.pages.length < 8) pb('📋 ページを はりつけ', () => { w.pages.push(clone(Editor.pageClip)); pi = w.pages.length - 1; tabs(); page(); });
+    pb('🧽 ページを クリア', async () => { if (await ask('このページを まっさらに しますか？', 'クリア', 'やめる', true)) { w.pages[pi] = pg({ spr: 'none' }); tabs(); page(); } });
+    if (w.pages.length > 1) pb('このページを けす', () => { w.pages.splice(pi, 1); pi = Math.max(0, pi - 1); tabs(); page(); }, 'danger');
   };
   tabs(); page();
   $('#evOk', s).onclick = () => { done = true; onDone(w); s.close(); };
