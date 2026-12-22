@@ -303,7 +303,12 @@ namespace RPGAtelier.Tools
             var m = new GenericMenu(); var ev = EventAt(map, c);
             if (ev == null) m.AddItem(new GUIContent("新しく 作る…"), false, () => Do(() => NewEventAt(map, c, null)));
             else m.AddItem(new GUIContent("ひらく (編集)…"), false, () => Do(() => OpenEvent(map, ev, false)));
-            if (ev == null) foreach (var t in L("templates").Items) { var tt = t; m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2]))); }
+            if (ev == null) foreach (var t in L("templates").Items)
+                {
+                    var tt = t;
+                    if (t[0].S == "enemy") { foreach (var en in P["enemies"].Items) { var ee = en; m.AddItem(new GUIContent("かんたん作成/" + t[1].S + "/" + ee["name"].S + (MonWalk(ee) == "" ? " (歩く絵なし)" : "")), false, () => Do(() => NewEventAt(map, c, SymbolEvent(ee)))); } continue; }
+                    m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2])));
+                }
             m.AddSeparator("");
             if (ev != null) m.AddItem(new GUIContent("コピー"), false, () => { evClip = ev.Clone(); ShowNotification(new GUIContent("コピーしました")); });
             else m.AddDisabledItem(new GUIContent("コピー"));
@@ -485,6 +490,15 @@ namespace RPGAtelier.Tools
             body();
             EditorGUILayout.EndVertical();
             EditorGUILayout.Space(2);
+        }
+        /// <summary>歩くモンスター: 近づくと 追いかけてきて、ふれると 戦闘。勝つと きえる (editor.js の symbolEvent と おなじ)</summary>
+        static string MonWalk(JV e) { var art = e["art"].S; if (!art.StartsWith("pc:")) return ""; var k = art.Substring(3); return L("monw").Items.Any(x => x[0].S == k) ? art : ""; }
+        static JV SymbolEvent(JV e)
+        {
+            var pg = NewPage(); var w = MonWalk(e); pg["spr"] = w != "" ? w : "c:ghostc"; pg["trig"] = "evtouch"; pg["mt"] = "chase"; pg["walk"] = true; pg["spd"] = 3; pg["freq"] = 3; pg["step"] = true;
+            var b = JV.Obj(); b["c"] = "battle"; b["en"] = JV.Arr(); b["en"].Add(e["id"].S); pg["cmds"].Add(b);
+            var er = JV.Obj(); er["c"] = "erase"; pg["cmds"].Add(er);
+            var ev = JV.Obj(); ev["name"] = e["name"].Or("モンスター"); ev["pages"] = JV.Arr(); ev["pages"].Add(pg); return ev;
         }
         static JV NewPage()
         {

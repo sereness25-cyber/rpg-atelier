@@ -287,6 +287,14 @@ const CmdList = (P, list, onCh) => {
 
 /* ---------- イベントのひな形 ---------- */
 const pg = (o = {}) => ({ cond: { sw: 0, self: false, item: '' }, spr: 'c:man', trig: 'talk', walk: false, dir: 0, cmds: [], ...o });
+// 歩くモンスター: 近づくと 追いかけてきて、ふれると 戦闘。勝つと きえる (マップに 入りなおすと また 出る)
+const monWalk = e => { const k = e && e.art && e.art.startsWith('pc:') ? e.art.slice(3) : ''; return MONW.some(a => a[0] === k) ? 'pc:' + k : ''; };
+const symbolEvent = e => ({ name: e.name || 'モンスター', pages: [pg({ spr: monWalk(e) || 'c:ghostc', trig: 'evtouch', mt: 'chase', walk: true, spd: 3, freq: 3, step: true, cmds: [{ c: 'battle', en: [e.id].filter(Boolean) }, { c: 'erase' }] })] });
+const pickEnemy = P => new Promise(ok => {
+  let done = false; const body = h(`<div><p class="note">マップを 歩く 敵を えらんでね。近づくと 追いかけてきて、ふれると 戦闘。勝つと きえる (マップに 入りなおすと また 出てくる)。</p><div class="sgrid" id="pe"></div></div>`);
+  const s = sheet({ title: '歩くモンスター', body, full: true, onClose: () => { if (!done) ok(null); } });
+  P.enemies.forEach(e => { const b = h(`<button class="scell"><canvas width="96" height="96"></canvas><small>${esc(e.name)}${monWalk(e) ? '' : ' (歩く絵なし)'}</small></button>`); const c = $('canvas', b).getContext('2d'), d = () => { const im = enemyCv(e, P); c.clearRect(0, 0, 96, 96); c.imageSmoothingEnabled = im.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, 96, 96); }; d(); if (!e.img && e.art && e.art.startsWith('pc:')) pcLoad(e.art.slice(3) + '_b', P).then(d); b.onclick = () => { done = true; ok(e); s.close(); }; $('#pe', body).append(b); });
+});
 const TEMPLATES = {
   npc: { n: '村人', i: '🧑', make: () => ({ name: '村人', pages: [pg({ spr: 'c:man', walk: true, cmds: [{ c: 'msg', name: '', text: 'こんにちは！\nいい てんきですね。' }] })] }) },
   sign: { n: '看板', i: '🪧', make: () => ({ name: '看板', pages: [pg({ spr: 'o:sign', cmds: [{ c: 'msg', name: '', text: '← はじまりの村' }] })] }) },
@@ -295,7 +303,7 @@ const TEMPLATES = {
   stairs: { n: '階段', i: '🪜', make: P => ({ name: '階段', pages: [pg({ spr: 'o:stairs_down', trig: 'touch', cmds: [{ c: 'move', map: P.maps[0].id, x: 0, y: 0, dir: '' }] })] }) },
   shop: { n: 'お店', i: '🏪', make: P => ({ name: 'お店の人', pages: [pg({ spr: 'c:merchant', cmds: [{ c: 'shop', items: P.items.filter(i => i.kind !== 'key').slice(0, 5).map(i => i.id) }] })] }) },
   inn: { n: '宿屋', i: '🛏', make: () => ({ name: '宿屋の人', pages: [pg({ spr: 'c:innkeeper', cmds: [{ c: 'inn', price: 10 }] })] }) },
-  enemy: { n: '敵シンボル', i: '👾', make: P => ({ name: '敵', pages: [pg({ spr: 'c:ghostc', trig: 'touch', walk: true, cmds: [{ c: 'battle', en: [(P.enemies[2] || P.enemies[0] || {}).id].filter(Boolean) }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] }) },
+  enemy: { n: '歩くモンスター', i: '👾', pick: 'enemy', make: (P, e) => symbolEvent(e || P.enemies.find(x => monWalk(x)) || P.enemies[0] || {}) },
   ally: { n: '仲間', i: '🤝', make: P => { const a = P.actors[1] || P.actors[0] || {}; return { name: a.name || '仲間', pages: [pg({ spr: a.spr || 'c:mage', cmds: [{ c: 'msg', name: a.name || '', text: 'わたしも つれていって！' }, { c: 'join', a: a.id, lv: 0 }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] }; } },
   boss: { n: 'ボス', i: '🐉', make: P => { const e = P.enemies.find(e => e.big) || P.enemies[P.enemies.length - 1] || {}; return { name: 'ボス', pages: [pg({ spr: 'o:crystal', cmds: [{ c: 'msg', name: '', text: 'グオオオオ…！' }, { c: 'battle', en: [e.id].filter(Boolean), boss: true }, { c: 'msg', name: '', text: 'ボスを たおした！' }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] }; } },
   save: { n: 'セーブ地点', i: '📒', make: () => ({ name: 'セーブ', pages: [pg({ spr: 'o:crystal', cmds: [{ c: 'heal' }, { c: 'save' }] })] }) },
@@ -516,10 +524,11 @@ const Editor = {
     if (ev) return editEvent(Editor.P, m, ev, r => { if (!r) return; Editor.snap(); if (r === 'delete') m.events.splice(m.events.indexOf(ev), 1); else Object.assign(ev, r); Editor.save(); Editor.draw(); });
     const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p><div class="cgrid">${Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : ''}${Object.entries(TEMPLATES).map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div></div>`);
     const s = sheet({ title: 'イベントを おく', body });
-    $$('[data-k]', body).forEach(b => (b.onclick = () => {
-      s.close(); const k = b.dataset.k;
+    $$('[data-k]', body).forEach(b => (b.onclick = async () => {
+      s.close(); const k = b.dataset.k; let pick;
+      if (TEMPLATES[k] && TEMPLATES[k].pick === 'enemy') { if (!Editor.P.enemies.length) return toast('さきに 敵を 作ってね'); pick = await pickEnemy(Editor.P); if (!pick) return; await loadImgs(Editor.P); }
       if (k === 'start') { Editor.P.start = { map: m.id, x: c.x, y: c.y }; Editor.save(); Editor.draw(); toast('スタート地点を ここにしました'); return; }
-      const e = k === 'paste' ? clone(Editor.clip) : TEMPLATES[k].make(Editor.P); e.id = uid(); e.x = c.x; e.y = c.y;
+      const e = k === 'paste' ? clone(Editor.clip) : TEMPLATES[k].make(Editor.P, pick); e.id = uid(); e.x = c.x; e.y = c.y;
       Editor.snap(); m.events.push(e); Editor.save(); Editor.draw();
       editEvent(Editor.P, m, e, r => { if (!r) return; if (r === 'delete') m.events.splice(m.events.indexOf(e), 1); else Object.assign(e, r); Editor.save(); Editor.draw(); });
     }));
