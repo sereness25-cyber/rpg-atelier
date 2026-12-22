@@ -209,6 +209,7 @@ namespace RPGAtelier
                 }
                 if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
                 foreach (var u in UI.ToList()) u.draw?.Invoke();
+                if (mode == "battle" && B != null) DrawFxB();
                 if (flashA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(1, 1, 1, flashA));
                 if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));
             }
@@ -274,11 +275,14 @@ namespace RPGAtelier
             double now = Now;
             for (int i = 0; i < B.en.Count; i++)
             {
-                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = 118 - h, a = 1;
-                if (b.dead > 0) { a = 1 - Mathf.Min(1, (float)(now - b.dead) / 400); if (a <= 0) continue; }
+                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = 118 - h, a = 1, dx = 0;
+                float ik = Mathf.Min(1, (float)((now - B.it0) / B.itD));
+                if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = 118 - h; } else y -= 8 * (1 - ik); }
+                if (b.sh > 0 && now - b.sh < 300) dx = Mathf.Sin((float)(now - b.sh) / 18) * 3 * (1 - (float)(now - b.sh) / 300);
+                if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = 118 - h; }
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
-                Gfx.Img(img, b.x - w / 2, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
+                Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
             }
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }

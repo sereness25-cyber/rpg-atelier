@@ -11,9 +11,10 @@ namespace RPGAtelier
 
     public partial class RpgEngine
     {
-        class BEn { public JV e; public int hp, mp; public string name; public float x, w, cy; public double fl, dead; }
+        class BEn { public JV e; public int hp, mp; public string name; public float x, w, cy; public double fl, dead, sh; }
+        class Fx { public string k; public float x, y; public double t0; }
         class Pop { public float x, y; public string s, col; public double t0; }
-        class BattleState { public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; }
+        class BattleState { public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         class Act { public string t; public int tg = -1; public JV s; public string id; }
 
@@ -25,7 +26,7 @@ namespace RPGAtelier
             flashA = 0;
             var cnt = new Dictionary<string, int>(); foreach (var id in ids) cnt[id] = (cnt.TryGetValue(id, out var c0) ? c0 : 0) + 1;
             var seen = new Dictionary<string, int>();
-            B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg };
+            B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss };
             foreach (var e0 in ids.Select(EN).Where(x => x != null))
             {
                 var e = GameData.EnemyAt(e0, LvOf(e0), P["diff"].S); string id = e["id"].S;
@@ -42,6 +43,7 @@ namespace RPGAtelier
             string res = null;
             try
             {
+                B.it0 = Now; await Sleep(B.itD); if (B.boss) { flashA = 0.8f; shakeT = 0.5f; AU.SE("crit"); await Sleep(250); }
                 await Say(B.en.Count > 1 ? $"{B.en[0].name}たちが あらわれた！" : $"{B.en[0].name}が あらわれた！", 1000);
                 while (res == null)
                 {
@@ -149,9 +151,48 @@ namespace RPGAtelier
             finally { if (B != null) B.ally = -1; }
         }
         void AddPop(float x, float y, string s, string col = "#ffffff") => B.pop.Add(new Pop { x = x, y = y, s = s, col = col, t0 = Now });
+        // 戦闘エフェクト (engine.js の drawFxB と おなじ)
+        static readonly Dictionary<string, double> FXD = new Dictionary<string, double> { { "slash", 320 }, { "claw", 320 }, { "fire", 520 }, { "ice", 480 }, { "thunder", 450 }, { "burst", 500 }, { "heal", 600 } };
+        static string FxOf(JV sk)
+        {
+            string f = sk["fx"].S, k = sk["kind"].S, n = sk["name"].S;
+            if (f != "" && f != "auto") return f;
+            if (k == "heal" || k == "healall") return "heal";
+            if (sk["phys"].B) return "slash";
+            if (System.Text.RegularExpressions.Regex.IsMatch(n, "ファイア|ほのお|炎|火|フレイム|メラ")) return "fire";
+            if (System.Text.RegularExpressions.Regex.IsMatch(n, "サンダー|いなずま|雷|かみなり|ライトニング")) return "thunder";
+            if (System.Text.RegularExpressions.Regex.IsMatch(n, "ブリザ|こおり|氷|アイス|ふぶき")) return "ice";
+            return "burst";
+        }
+        void AddFx(string k, float x, float y) { if (string.IsNullOrEmpty(k) || !FXD.ContainsKey(k)) return; B.fx.Add(new Fx { k = k, x = x, y = y, t0 = Now }); if (k == "thunder") flashA = 0.5f; }
+        Vector2 MemXY(JV m) { int n = Party.Count; float w = (W - 8f) / Math.Max(1, n); int i = Party.IndexOf(m); return new Vector2(4 + i * w + w / 2, 23); }
+        static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 1.5f)); var c = Gfx.Hex(col);
+            for (int i = 0; i <= n * k; i++) { float q = (float)i / n; Gfx.Rect(x0 + (x1 - x0) * q - sz / 2, y0 + (y1 - y0) * q - sz / 2, sz, sz, c); }
+        }
+        void DrawFxB()
+        {
+            double now = Now; B.fx.RemoveAll(f => now - f.t0 >= FXD[f.k]);
+            foreach (var f in B.fx)
+            {
+                float p = (float)((now - f.t0) / FXD[f.k]), x = f.x, y = f.y; Gfx.Alpha = p < 0.5f ? 1 : (1 - p) * 2;
+                if (f.k == "slash" || f.k == "claw")
+                {
+                    bool cl = f.k == "claw"; float k = Mathf.Min(1, p * 2.5f);
+                    for (int i = 0; i < 3; i++) { float o = (i - 1) * 7; if (cl) DotLine(x + 10 + o, y - 12, x - 8 + o, y + 12, k, "#ff5a5a", 2); else DotLine(x - 14 + o, y - 14, x + 12 + o, y + 14, k, i == 1 ? "#ffffff" : "#bfe8ff", i == 1 ? 3 : 2); }
+                }
+                if (f.k == "fire") { string[] cs = { "#ffe040", "#ff8a2a", "#e03a1a" }; for (int i = 0; i < 14; i++) { float a = i * 2.4f, r = p * 18, z = 4 * (1 - p) + 1; Gfx.Rect(x + Mathf.Cos(a) * r * 0.8f - z / 2, y + 8 - p * 26 - Mathf.Sin(a) * r * 0.4f - (i % 4) * 2 - z / 2, z, z, Gfx.Hex(cs[i % 3])); } }
+                if (f.k == "ice") for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6 + 0.3f; var c = Gfx.Hex(i % 2 == 1 ? "#6ac8ff" : "#e8fbff"); Gfx.Rect(x + Mathf.Cos(a) * p * 24 - 1, y + Mathf.Sin(a) * p * 18 - 2, 2, 4, c); Gfx.Rect(x + Mathf.Cos(a) * p * 12 - 1, y + Mathf.Sin(a) * p * 9 - 1, 2, 2, c); }
+                if (f.k == "thunder" && Mathf.FloorToInt(p * 10) % 3 != 2) { float px = x, py = 0; for (int k = 1; k <= 8; k++) { float nx = x + ((k * 37) % 7 - 3) * 3 * (k % 2 == 1 ? 1 : -1), ny = y * k / 8f; DotLine(px, py, nx, ny, 1, k % 2 == 1 ? "#fff6a0" : "#ffe040", 3); px = nx; py = ny; } }
+                if (f.k == "burst") for (int i = 0; i < 16; i++) { float a = i * Mathf.PI / 8, r = 4 + p * 24; Gfx.Rect(x + Mathf.Cos(a) * r - 1.5f, y + Mathf.Sin(a) * r * 0.8f - 1.5f, 3, 3, Gfx.Hex(i % 2 == 1 ? "#e0a0ff" : "#ffffff")); }
+                if (f.k == "heal") for (int i = 0; i < 12; i++) { float px = x + ((i * 13) % 24) - 12, py = y + 10 - p * 22 - (i % 4) * 3; var c = Gfx.Hex(i % 3 != 0 ? "#a0ffa0" : "#ffffff"); Gfx.Rect(px - 1, py - 3, 2, 6, c); Gfx.Rect(px - 3, py - 1, 6, 2, c); }
+            }
+            Gfx.Alpha = 1;
+        }
         async Task HitEnemy(BEn b, int dmg, Func<string, double, Task> say, bool crit = false)
         {
-            b.hp = Math.Max(0, b.hp - dmg); b.fl = Now; AU.SE(crit ? "crit" : "hit"); AddPop(b.x, b.cy - 6, dmg.ToString());
+            b.hp = Math.Max(0, b.hp - dmg); b.fl = b.sh = Now; AU.SE(crit ? "crit" : "hit"); if (crit) { flashA = 0.5f; shakeT = 0.25f; } AddPop(b.x, b.cy - 6, dmg.ToString(), crit ? "#ffe040" : "#ffffff");
             await say($"{b.name}に {dmg}の ダメージ！", 650);
             if (b.hp <= 0) { b.dead = Now; AU.SE("cancel"); await say($"{b.name}を やっつけた！", 600); }
         }
@@ -178,6 +219,7 @@ namespace RPGAtelier
                 if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); return; }
                 bool crit = Rand() < 1 / 14.0; int d = Math.Max(1, (int)Round((s.atk - b.e["def"].D * 0.5) * Rnd(0.85, 1.15)));
                 if (crit) { d = (int)Round(s.atk * Rnd(1.4, 1.7)); await say("かいしんの いちげき！", 400); }
+                AddFx("slash", b.x, b.cy); await Sleep(200);
                 await HitEnemy(b, d, say, crit); return;
             }
             if (a.t == "item")
@@ -199,10 +241,11 @@ namespace RPGAtelier
                 var sk = a.s; if (m["mp"].I < sk["mp"].I) { await say($"{s.name}は MPが たりない！", 500); return; }
                 m["mp"] = m["mp"].I - sk["mp"].I;
                 bool phys = sk["phys"].B; string kind = sk["kind"].S; double pw = sk["power"].D;
-                await say($"{s.name}は {sk["name"].S}を となえた！", 450); AU.SE(phys ? "crit" : "magic"); flashA = phys ? 0 : 0.35f;
+                await say($"{s.name}は {sk["name"].S}を となえた！", 450); AU.SE(phys ? "crit" : "magic"); flashA = phys ? 0 : 0.35f; string fk = FxOf(sk);
                 if (kind == "atk" || kind == "all")
                 {
                     var L = kind == "all" ? B.en.Where(b => b.hp > 0).ToList() : new[] { Alive1(B.en, a.tg, x => x.hp > 0) }.Where(x => x != null).ToList();
+                    foreach (var b in L) AddFx(fk, b.x, b.cy); if (L.Count > 0 && fk != "none") await Sleep(260);
                     foreach (var b in L)
                     {
                         int d = Math.Max(1, (int)Round(phys ? (s.atk + pw - b.e["def"].D * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + s.atk * 0.15 - b.e["def"].D * 0.25) * Rnd(0.9, 1.1)));
@@ -211,6 +254,7 @@ namespace RPGAtelier
                     return;
                 }
                 var T = kind == "healall" ? Party.Where(x => x["hp"].I > 0).ToList() : new List<JV> { a.tg >= 0 && a.tg < Party.Count ? Party[a.tg] : Party[0] };
+                foreach (var tm in T) if (tm["hp"].I > 0) { var q = MemXY(tm); AddFx(fk, q.x, q.y); }
                 foreach (var tm in T)
                 {
                     if (tm["hp"].I <= 0) continue; int v = (int)Round(pw * (1 + 0.05 * (m["lv"].I - 1)));
@@ -223,16 +267,18 @@ namespace RPGAtelier
             var e = b.e; var sks = e["skills"].Items.Select(x => SK(x.S)).Where(s => s != null && b.mp >= s["mp"].I).ToList();
             if (sks.Count > 0 && Rand() < 0.33)
             {
-                var sk = sks[(int)Math.Floor(Rand() * sks.Count)]; b.mp -= sk["mp"].I; await say($"{b.name}は {sk["name"].S}を はなった！", 500); AU.SE("magic"); flashA = 0.4f;
+                var sk = sks[(int)Math.Floor(Rand() * sks.Count)]; b.mp -= sk["mp"].I; await say($"{b.name}は {sk["name"].S}を はなった！", 500); AU.SE("magic"); flashA = 0.4f; string fk = FxOf(sk);
                 string kind = sk["kind"].S;
-                if (kind == "heal" || kind == "healall") { b.hp = Math.Min(e["hp"].I, b.hp + sk["power"].I); AU.SE("heal"); await say($"{b.name}の きずが ふさがった！", 600); return; }
+                if (kind == "heal" || kind == "healall") { AddFx(fk, b.x, b.cy); b.hp = Math.Min(e["hp"].I, b.hp + sk["power"].I); AU.SE("heal"); await say($"{b.name}の きずが ふさがった！", 600); return; }
                 var L = kind == "all" ? Party.Where(m => m["hp"].I > 0).ToList() : new[] { Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0) }.Where(x => x != null).ToList();
+                foreach (var m in L) if (m["hp"].I > 0) { var q = MemXY(m); AddFx(fk == "slash" ? "claw" : fk, q.x, q.y); } if (L.Count > 0 && fk != "none") await Sleep(260);
                 foreach (var m in L) { if (m["hp"].I <= 0) continue; await HitMember(m, Math.Max(1, (int)Round((sk["power"].D + e["atk"].D * 0.3 - StatOf(m).def * 0.25) * Rnd(0.9, 1.1))), say); }
                 return;
             }
             var mm = Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0); if (mm == null) return;
             b.fl = -Now; await say($"{b.name}の こうげき！", 380);
             if (Rand() < 0.06) { AU.SE("miss"); await say($"{StatOf(mm).name}は ひらりと かわした！", 550); return; }
+            { var q = MemXY(mm); AddFx("claw", q.x, q.y); } await Sleep(180);
             await HitMember(mm, Math.Max(1, (int)Round((e["atk"].D - StatOf(mm).def * 0.5) * Rnd(0.85, 1.15))), say);
         }
         async Task Victory()

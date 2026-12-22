@@ -166,6 +166,7 @@ namespace RPGAtelier.Tools
             PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
             IntF("つかう MP", o, "mp", 0, 999); IntF("いりょく", o, "power", 0, 99999);
             if (o["kind"].S == "atk" || o["kind"].S == "all") BoolF("こうげき力で ダメージが かわる (剣わざ)", o, "phys");
+            PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList());
             TextF("せつめい", o, "desc");
         }
 
