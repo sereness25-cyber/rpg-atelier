@@ -138,6 +138,7 @@ namespace RPGAtelier.Tools
             PopupJV("おとす アイテム", e, "drop", IdList("items", "(なし)"));
             if (e["drop"].B) IntF("おとす 確率 (%)", e, "rate", 0, 100);
             MultiF("つかう わざ", e, "skills", "skills");
+            PopupJV("こうげきに つく 状態異常", e, "ail", Pairs(L("ails"))); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("レベルと バランス", EditorStyles.boldLabel);
             IntF("この敵の レベル", e, "lv", 1, 99);
@@ -155,7 +156,7 @@ namespace RPGAtelier.Tools
         {
             TextF("名前", o, "name");
             PopupJV("しゅるい", o, "kind", Pairs(L("itemKinds")));
-            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)" };
+            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
             IntF(vl.TryGetValue(o["kind"].S, out var lab) ? lab : "あたい", o, "val", 0, 99999);
             IntF("ねだん", o, "price", 0, 999999);
             TextF("せつめい", o, "desc");
@@ -166,6 +167,7 @@ namespace RPGAtelier.Tools
             PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
             IntF("つかう MP", o, "mp", 0, 999); IntF("いりょく", o, "power", 0, 99999);
             if (o["kind"].S == "atk" || o["kind"].S == "all") BoolF("こうげき力で ダメージが かわる (剣わざ)", o, "phys");
+            if (o["kind"].S == "atk" || o["kind"].S == "all") { PopupJV("状態異常を つける", o, "ail", Pairs(L("ails"))); if (o["ail"].S != "") IntF("かかる 確率(%)", o, "ailP", 1, 100); }
             PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList());
             TextF("せつめい", o, "desc");
         }

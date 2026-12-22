@@ -257,16 +257,20 @@ const enemyAt = (e, lv, diff) => {
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
+// 状態異常 (戦闘の あいだだけ): [key, 名前, 色]
+const AILS = [['poison', 'どく', '#c07aff'], ['sleep', 'ねむり', '#6ab0ff'], ['para', 'まひ', '#ffd23a']];
+// モンスターの こうげきに つく 状態異常: key → [状態異常, %]
+const MON_AIL = { m_mushroom: ['sleep', 25], m_scorpion: ['poison', 30], m_ghostbride: ['para', 20], m_pumpkin: ['sleep', 15], m_beetle: ['para', 15] };
 // モンスターの 敵: [key, hp, mp, こうげき, ぼうぎょ, すばやさ, けいけんち, お金, わざ, 大きい]
 const MON_ENEMIES = [['m_flowerslime', 14, 0, 8, 4, 5, 4, 5, []], ['m_mushroom', 20, 0, 9, 6, 3, 6, 7, []], ['m_firebat', 18, 6, 12, 5, 13, 7, 8, ['s1']], ['m_wolf', 30, 0, 15, 7, 12, 12, 10, []], ['m_beetle', 34, 0, 14, 16, 6, 14, 18, []],
   ['m_pumpkin', 28, 12, 13, 8, 8, 13, 15, ['s1']], ['m_mimic', 45, 0, 20, 12, 9, 25, 80, []], ['m_orc', 60, 0, 22, 12, 6, 28, 30, []], ['m_scorpion', 52, 0, 24, 18, 10, 32, 35, []], ['m_ghostbride', 70, 30, 20, 14, 12, 45, 50, ['s1']],
   ['m_golem', 120, 0, 28, 30, 4, 60, 60, []], ['m_rosewitch', 90, 40, 24, 16, 14, 70, 90, ['s1', 's4']], ['m_phoenix', 150, 40, 30, 20, 18, 120, 100, ['s5'], 1], ['m_dragon', 260, 50, 38, 26, 12, 250, 300, ['s5'], 1], ['m_demonqueen', 400, 99, 45, 30, 16, 500, 600, ['s4', 's5'], 1]];
 // まだ いない モンスターを 敵の リストに 足す (わざは ある ものだけ)
-const addMonEnemies = P => { let n = 0; for (const [k, hp, mp, atk, def, spd, exp, gold, skills, big] of MON_ENEMIES) { if (P.enemies.some(e => e.art === 'pc:' + k)) continue; P.enemies.push({ id: 'e' + uid(), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills: skills.filter(s => P.skills.some(x => x.id === s)), lv: 1, gr: 'normal', ...(big ? { big: 1 } : {}) }); n++; } return n; };
+const addMonEnemies = P => { let n = 0; for (const [k, hp, mp, atk, def, spd, exp, gold, skills, big] of MON_ENEMIES) { if (P.enemies.some(e => e.art === 'pc:' + k)) continue; P.enemies.push({ id: 'e' + uid(), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills: skills.filter(s => P.skills.some(x => x.id === s)), lv: 1, gr: 'normal', ...(big ? { big: 1 } : {}), ...(MON_AIL[k] ? { ail: MON_AIL[k][0], ailP: MON_AIL[k][1] } : {}) }); n++; } return n; };
 const defaultDB = () => ({
   actors: [
     { id: 'a1', name: 'アレン', spr: 'pc:hero', lv: 1, hp: 32, mp: 6, atk: 12, def: 8, spd: 9, skills: [{ s: 's3', lv: 3 }, { s: 's1', lv: 5 }] },
-    { id: 'a2', name: 'ミナ', spr: 'pc:witch', g: { type: 'late' }, lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's4', lv: 6 }] },
+    { id: 'a2', name: 'ミナ', spr: 'pc:witch', g: { type: 'late' }, lv: 1, hp: 22, mp: 16, atk: 7, def: 5, spd: 8, skills: [{ s: 's1', lv: 1 }, { s: 's2', lv: 1 }, { s: 's8', lv: 3 }, { s: 's7', lv: 4 }, { s: 's4', lv: 6 }] },
     { id: 'a3', name: 'ガルド', spr: 'pc:rogue', g: { type: 'early', exp: 'fast' }, lv: 1, hp: 40, mp: 0, atk: 14, def: 12, spd: 5, skills: [{ s: 's3', lv: 1 }] },
   ],
   enemies: [
@@ -276,7 +280,7 @@ const defaultDB = () => ({
     { id: 'e4', name: 'さまようおばけ', art: 'ghost', col: '#c8d0f0', hp: 18, mp: 6, atk: 10, def: 8, spd: 7, exp: 8, gold: 10, drop: 'i2', rate: 15, skills: ['s1'] },
     { id: 'e5', name: 'いわゴーレム', art: 'golem', col: '#8a8a92', hp: 40, mp: 0, atk: 15, def: 14, spd: 2, exp: 16, gold: 20, drop: '', rate: 0, skills: [] },
     { id: 'e6', name: 'ほのおドラゴン', art: 'dragon', col: '#d84a3a', hp: 160, mp: 40, atk: 20, def: 12, spd: 9, exp: 120, gold: 200, drop: '', rate: 0, skills: ['s5'], big: 1 },
-    ...MON_ENEMIES.map(([k, hp, mp, atk, def, spd, exp, gold, skills, big], i) => ({ id: 'e' + (7 + i), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills, ...(big ? { big: 1 } : {}) })),
+    ...MON_ENEMIES.map(([k, hp, mp, atk, def, spd, exp, gold, skills, big], i) => ({ id: 'e' + (7 + i), name: PCN[k], art: 'pc:' + k, col: '#4ab0e0', hp, mp, atk, def, spd, exp, gold, drop: '', rate: 0, skills, ...(big ? { big: 1 } : {}), ...(MON_AIL[k] ? { ail: MON_AIL[k][0], ailP: MON_AIL[k][1] } : {}) })),
   ],
   items: [
     { id: 'i1', name: 'やくそう', kind: 'heal', val: 30, price: 8, desc: 'HPを30かいふく' },
@@ -287,6 +291,7 @@ const defaultDB = () => ({
     { id: 'i6', name: 'かわのよろい', kind: 'armor', val: 5, price: 50, desc: 'ぼうぎょ+5' },
     { id: 'i7', name: 'くさりかたびら', kind: 'armor', val: 11, price: 180, desc: 'ぼうぎょ+11' },
     { id: 'i8', name: 'ふるいカギ', kind: 'key', val: 0, price: 0, desc: 'どこかのとびらのカギ' },
+    { id: 'i9', name: 'なおしぐさ', kind: 'cure', val: 0, price: 12, desc: '戦闘中の 状態異常を なおす' },
   ],
   skills: [
     { id: 's1', name: 'ファイア', mp: 3, kind: 'atk', power: 16, desc: 'てき1体に ほのおのこうげき' },
@@ -294,6 +299,9 @@ const defaultDB = () => ({
     { id: 's3', name: 'つよぎり', mp: 2, kind: 'atk', power: 12, desc: 'ちからをこめて きりつける', phys: 1 },
     { id: 's4', name: 'サンダー', mp: 7, kind: 'all', power: 18, desc: 'てき全体に いなずま' },
     { id: 's5', name: 'ほのおのいき', mp: 5, kind: 'all', power: 14, desc: '全体に ほのおをはく' },
+    { id: 's6', name: 'ポイズン', mp: 3, kind: 'atk', power: 6, ail: 'poison', ailP: 70, fx: 'burst', desc: 'てき1体を どくに する' },
+    { id: 's7', name: 'スリープ', mp: 4, kind: 'atk', power: 0, ail: 'sleep', ailP: 60, fx: 'burst', desc: 'てき1体を ねむらせる' },
+    { id: 's8', name: 'リカバー', mp: 2, kind: 'cure', power: 0, fx: 'heal', desc: '仲間1人の 状態異常を なおす' },
   ],
 });
 const BGMS = [['title', 'タイトル'], ['town', '町'], ['field', 'フィールド'], ['dungeon', 'ダンジョン'], ['castle', 'お城'], ['battle', 'たたかい'], ['boss', 'ボス戦'], ['sad', 'しんみり'], ['none', 'なし']];

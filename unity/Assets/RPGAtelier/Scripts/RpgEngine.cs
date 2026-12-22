@@ -284,6 +284,7 @@ namespace RPGAtelier
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
+                if (b.ail != null && b.hp > 0 && AILN.TryGetValue(b.ail.k, out var an)) Tx(an.n, b.x, 120, an.col, 8, 1);
             }
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
             if (!string.IsNullOrEmpty(B.text))

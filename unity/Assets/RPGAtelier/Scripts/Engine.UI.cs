@@ -163,6 +163,7 @@ namespace RPGAtelier
                     Tx($"HP{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
                     Tx($"MP{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
                     Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
+                    if (B != null && !dead && B.mAil.TryGetValue(m, out var ai) && AILN.TryGetValue(ai.k, out var an)) Tx(an.n, x + w - 7, y0 + 4 + lh * 2, an.col, 8, 2);
                 }
             };
             return o;
@@ -179,6 +180,7 @@ namespace RPGAtelier
             var it = IT(id); if (it == null) return false; string kind = it["kind"].S;
             if (kind == "weapon" || kind == "armor") { await Message("「そうび」から そうびしてね。"); return false; }
             if (kind == "key") { await Message(it["desc"].Or("だいじなものだ。")); return false; }
+            if (kind == "cure") { AU.SE("buzz"); await Message("戦闘の ときに つかってね。"); return false; }
             int i = await PickMember($"{it["name"].S}を だれに？"); if (i < 0) return false;
             var m = Party[i]; var s = StatOf(m);
             if (kind == "revive")
