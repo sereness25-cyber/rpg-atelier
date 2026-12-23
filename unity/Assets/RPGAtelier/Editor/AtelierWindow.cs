@@ -25,11 +25,19 @@ namespace RPGAtelier.Tools
         const string CHARS_URL = "https://sereness25-cyber.github.io/rpg-atelier/chars/";
         [MenuItem("RPGアトリエ/イラストのキャラを ダウンロード")]
         static void DownloadCharsMenu() => DownloadChars(true);
-        static int MissingChars() => L("pcFiles").Items.Count(f => !File.Exists(Path.Combine(GameData.CharsRoot, f.S + ".png")));
+        // 絵が 新しく なったとき (charsVer が かわったとき) は charsUpd の 絵も ダウンロードしなおす
+        static string CharsVerFile => Path.Combine(GameData.CharsRoot, "chars_ver.txt");
+        static bool CharsOld => (File.Exists(CharsVerFile) ? File.ReadAllText(CharsVerFile).Trim() : "") != L("charsVer").S;
+        static List<string> NeedChars(bool all)
+        {
+            var upd = CharsOld ? new HashSet<string>(L("charsUpd").Items.Select(x => x.S)) : new HashSet<string>();
+            return L("pcFiles").Items.Select(x => x.S).Where(f => all || upd.Contains(f) || !File.Exists(Path.Combine(GameData.CharsRoot, f + ".png"))).ToList();
+        }
+        static int MissingChars() => NeedChars(false).Count;
         static void DownloadChars(bool all)
         {
             Directory.CreateDirectory(GameData.CharsRoot);
-            var need = L("pcFiles").Items.Select(x => x.S).Where(f => all || !File.Exists(Path.Combine(GameData.CharsRoot, f + ".png"))).ToList();
+            var need = NeedChars(all);
             int ok = 0;
             try
             {
@@ -44,6 +52,7 @@ namespace RPGAtelier.Tools
                 }
             }
             finally { EditorUtility.ClearProgressBar(); }
+            if (ok == need.Count) File.WriteAllText(CharsVerFile, L("charsVer").S);
             AssetDatabase.Refresh();
             EditorUtility.DisplayDialog("RPGアトリエ", ok == need.Count ? "ダウンロードできました！" : $"{ok}/{need.Count} こ ダウンロードできました。インターネットを たしかめて、メニュー「RPGアトリエ → イラストのキャラを ダウンロード」で もういちど。", "OK");
         }
@@ -52,7 +61,7 @@ namespace RPGAtelier.Tools
             if (SessionState.GetBool("RPGAtelier.askedChars", false)) return;
             SessionState.SetBool("RPGAtelier.askedChars", true);
             int miss = MissingChars(); if (miss == 0) return;
-            if (EditorUtility.DisplayDialog("RPGアトリエ", $"イラストのキャラ ({miss}まい・やく18MB) が まだ ありません。\nいま ダウンロードしますか？ (はじめに 1回だけ)", "ダウンロード", "あとで")) DownloadChars(false);
+            if (EditorUtility.DisplayDialog("RPGアトリエ", (CharsOld && Directory.Exists(GameData.CharsRoot) && Directory.GetFiles(GameData.CharsRoot, "*.png").Length > 0 ? $"イラストのキャラの 新しい絵 ({miss}まい) が あります。\nいま ダウンロードしますか？" : $"イラストのキャラ ({miss}まい・やく18MB) が まだ ありません。\nいま ダウンロードしますか？ (はじめに 1回だけ)"), "ダウンロード", "あとで")) DownloadChars(false);
         }
 
         // ---------- 定義 (Webアプリと おなじ) ----------
