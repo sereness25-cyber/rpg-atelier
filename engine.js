@@ -374,6 +374,9 @@ const ENG = (() => {
   };
   const pop = (x, y, s, col = '#ffffff') => B.pop.push({ x, y, s, col, t0: performance.now() });
   // 戦闘エフェクト: slash claw fire ice thunder burst heal (Unity の Engine.Battle.cs と おなじ)
+  // 属性: わざの el (なければ エフェクトから)。敵の weak は 2ばい、res は はんぶん
+  const elOf = sk => sk.el === 'none' ? '' : sk.el || (['fire', 'ice', 'thunder'].includes(fxOf(sk)) ? fxOf(sk) : '');
+  const elMul = (e, el) => !el ? 1 : e.weak === el ? 2 : e.res === el ? 0.5 : 1;
   const FXD = { slash: 320, claw: 320, fire: 520, ice: 480, thunder: 450, burst: 500, heal: 600 };
   const fxOf = sk => sk.fx && sk.fx !== 'auto' ? sk.fx : sk.kind === 'heal' || sk.kind === 'healall' ? 'heal' : sk.phys ? 'slash' : /ファイア|ほのお|炎|火|フレイム|メラ/.test(sk.name || '') ? 'fire' : /サンダー|いなずま|雷|かみなり|ライトニング/.test(sk.name || '') ? 'thunder' : /ブリザ|こおり|氷|アイス|ふぶき/.test(sk.name || '') ? 'ice' : 'burst';
   const fx = (k, x, y) => { if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
@@ -432,7 +435,7 @@ const ENG = (() => {
     if (a.t === 'skill') {
       const sk = a.s; if (m.mp < sk.mp) return say(`${s.name}は MPが たりない！`, 500); m.mp -= sk.mp;
       await say(`${s.name}は ${sk.name}を となえた！`, 450); AU.se(sk.phys ? 'crit' : 'magic'); flashA = sk.phys ? 0 : 0.35; const fk = fxOf(sk);
-      if (sk.kind === 'atk' || sk.kind === 'all') { const L = sk.kind === 'all' ? B.en.filter(b => b.hp > 0) : [alive1(B.en, a.tg)].filter(Boolean); L.forEach(b => fx(fk, b.x, b.cy)); if (L.length && fk !== 'none') await sleep(260); for (const b of L) { const d = Math.max(1, Math.round(sk.phys ? (s.atk + sk.power - b.e.def * 0.5) * rnd(0.9, 1.1) : (sk.power * (1 + 0.05 * (m.lv - 1)) + s.atk * 0.15 - b.e.def * 0.25) * rnd(0.9, 1.1))); if (d > 0 && sk.power > 0) await hitEnemy(b, d, say); if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); } return; }
+      if (sk.kind === 'atk' || sk.kind === 'all') { const L = sk.kind === 'all' ? B.en.filter(b => b.hp > 0) : [alive1(B.en, a.tg)].filter(Boolean); L.forEach(b => fx(fk, b.x, b.cy)); if (L.length && fk !== 'none') await sleep(260); const el = elOf(sk); for (const b of L) { const em = elMul(b.e, el); const d = Math.max(1, Math.round((sk.phys ? (s.atk + sk.power - b.e.def * 0.5) * rnd(0.9, 1.1) : (sk.power * (1 + 0.05 * (m.lv - 1)) + s.atk * 0.15 - b.e.def * 0.25) * rnd(0.9, 1.1)) * em)); if (d > 0 && sk.power > 0) { if (em > 1) await say('こうかは ばつぐんだ！', 450); else if (em < 1) await say(`${b.name}には あまり きかない…`, 450); await hitEnemy(b, d, say, em > 1); } if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); } return; }
       if (sk.kind === 'cure') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp <= 0 || !tm.ail) return say('なにも おこらなかった。', 500); tm.ail = null; AU.se('heal'); return say(`${stat(tm).name}の 状態異常が なおった！`, 600); }
       const L = sk.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[a.tg]]; L.forEach(tm => tm.hp > 0 && fx(fk, ...memXY(tm))); for (const tm of L) { if (tm.hp <= 0) continue; const v = Math.round(sk.power * (1 + 0.05 * (m.lv - 1))); tm.hp = Math.min(stat(tm).hp, tm.hp + v); AU.se('heal'); await say(`${stat(tm).name}の HPが ${v} かいふくした！`, 600); }
     }

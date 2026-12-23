@@ -125,6 +125,7 @@ namespace RPGAtelier.Tools
                 o["drop"] = ""; o["rate"] = 0; var sk = JV.Arr(); foreach (var s in m[9].Items) if (P["skills"].Items.Any(x => x["id"].S == s.S)) sk.Add(s.S); o["skills"] = sk;
                 o["lv"] = 1; o["gr"] = "normal"; if (m[10].I == 1) o["big"] = true;
                 var ma = L("monAil")[m[0].S]; if (ma.IsArr) { o["ail"] = ma[0].S; o["ailP"] = ma[1].I; }
+                var me = L("monEl")[m[0].S]; if (me.IsArr) { if (me[0].S != "") o["weak"] = me[0].S; if (me[1].S != "") o["res"] = me[1].S; }
                 list.Add(o); n++;
             }
             return n;

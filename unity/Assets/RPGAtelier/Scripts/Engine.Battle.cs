@@ -166,6 +166,9 @@ namespace RPGAtelier
             if (System.Text.RegularExpressions.Regex.IsMatch(n, "ブリザ|こおり|氷|アイス|ふぶき")) return "ice";
             return "burst";
         }
+        // 属性 (engine.js の elOf / elMul と おなじ)
+        static string ElOf(JV sk) { string e = sk["el"].S; if (e == "none") return ""; if (e != "") return e; string f = FxOf(sk); return f == "fire" || f == "ice" || f == "thunder" ? f : ""; }
+        static double ElMul(JV e, string el) => el == "" ? 1 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y) { if (string.IsNullOrEmpty(k) || !FXD.ContainsKey(k)) return; B.fx.Add(new Fx { k = k, x = x, y = y, t0 = Now }); if (k == "thunder") flashA = 0.5f; }
         Vector2 MemXY(JV m) { int n = Party.Count; float w = (W - 8f) / Math.Max(1, n); int i = Party.IndexOf(m); return new Vector2(4 + i * w + w / 2, 23); }
         static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
@@ -291,10 +294,12 @@ namespace RPGAtelier
                 {
                     var L = kind == "all" ? B.en.Where(b => b.hp > 0).ToList() : new[] { Alive1(B.en, a.tg, x => x.hp > 0) }.Where(x => x != null).ToList();
                     foreach (var b in L) AddFx(fk, b.x, b.cy); if (L.Count > 0 && fk != "none") await Sleep(260);
+                    string el = ElOf(sk);
                     foreach (var b in L)
                     {
-                        int d = Math.Max(1, (int)Round(phys ? (s.atk + pw - b.e["def"].D * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + s.atk * 0.15 - b.e["def"].D * 0.25) * Rnd(0.9, 1.1)));
-                        if (pw > 0) await HitEnemy(b, d, say);
+                        double em = ElMul(b.e, el);
+                        int d = Math.Max(1, (int)Round((phys ? (s.atk + pw - b.e["def"].D * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + s.atk * 0.15 - b.e["def"].D * 0.25) * Rnd(0.9, 1.1)) * em));
+                        if (pw > 0) { if (em > 1) await say("こうかは ばつぐんだ！", 450); else if (em < 1) await say($"{b.name}には あまり きかない…", 450); await HitEnemy(b, d, say, em > 1); }
                         await AddAil(b, sk["ail"].S, sk["ailP"].D, say);
                     }
                     return;
