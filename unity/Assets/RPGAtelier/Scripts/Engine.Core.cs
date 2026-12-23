@@ -114,7 +114,7 @@ namespace RPGAtelier
         {
             var a = A(m["a"].S); int lv = m["lv"].I; var w = IT(m["wpn"].S); var r = IT(m["arm"].S);
             if (a == null) return new Stat { name = "?", hp = 10, mp = 0, atk = 5, def = 5, spd = 5 };
-            return new Stat
+            var st0 = new Stat
             {
                 name = a["name"].S, spr = a["spr"].S, face = a["face"].S,
                 hp = Math.Max(1, GameData.GrowVal(a, "hp", lv) + m["bn"]["hp"].I), mp = Math.Max(0, GameData.GrowVal(a, "mp", lv) + m["bn"]["mp"].I),
@@ -122,7 +122,11 @@ namespace RPGAtelier
                 def = Math.Max(0, GameData.GrowVal(a, "def", lv) + m["bn"]["def"].I) + (r != null ? r["val"].I : 0),
                 spd = Math.Max(0, GameData.GrowVal(a, "spd", lv) + m["bn"]["spd"].I),
             };
+            var x = AccOf(m); if (x != null) { int v = x["val"].I; switch (x["st"].S) { case "atk": st0.atk = Math.Max(0, st0.atk + v); break; case "def": st0.def = Math.Max(0, st0.def + v); break; case "spd": st0.spd = Math.Max(0, st0.spd + v); break; case "hp": st0.hp = Math.Max(1, st0.hp + v); break; case "mp": st0.mp = Math.Max(0, st0.mp + v); break; } }
+            return st0;
         }
+        // アクセサリー: st (のびる つよさ) val, guard (ふせぐ 状態異常 / all), elr (よわめる 属性)
+        JV AccOf(JV m) { var x = IT(m["acc"].S); return x != null && x["kind"].S == "acc" ? x : null; }
         List<JV> SkillsOf(JV m)
         {
             var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r;
@@ -132,7 +136,7 @@ namespace RPGAtelier
         JV NewMember(string aid, int lv)
         {
             var a = A(aid); if (a == null) return null;
-            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["wpn"] = ""; m["arm"] = "";
+            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["wpn"] = ""; m["arm"] = ""; m["acc"] = "";
             m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
         }
         // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔

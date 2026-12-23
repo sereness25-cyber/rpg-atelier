@@ -178,7 +178,7 @@ namespace RPGAtelier
         async Task<bool> UseItem(string id)
         {
             var it = IT(id); if (it == null) return false; string kind = it["kind"].S;
-            if (kind == "weapon" || kind == "armor") { await Message("「そうび」から そうびしてね。"); return false; }
+            if (kind == "weapon" || kind == "armor" || kind == "acc") { await Message("「そうび」から そうびしてね。"); return false; }
             if (kind == "key") { await Message(it["desc"].Or("だいじなものだ。")); return false; }
             if (kind == "cure") { AU.SE("buzz"); await Message("戦闘の ときに つかってね。"); return false; }
             int i = await PickMember($"{it["name"].S}を だれに？"); if (i < 0) return false;
@@ -239,10 +239,10 @@ namespace RPGAtelier
                         int mi = await PickMember("だれの そうび？"); if (mi < 0) continue; var m = Party[mi];
                         for (;;)
                         {
-                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S); var s = StatOf(m);
-                            int sl = await Choose(new List<CI> { new CI { t = "ぶき", r = w0 != null ? w0["name"].S : "なし" }, new CI { t = "よろい", r = a0 != null ? a0["name"].S : "なし" } }, new CO { x = 4, y = 24, w = 170, title = s.name + $" こうげき{s.atk} ぼうぎょ{s.def}" });
+                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S); var c0 = IT(m["acc"].S); var s = StatOf(m);
+                            int sl = await Choose(new List<CI> { new CI { t = "ぶき", r = w0 != null ? w0["name"].S : "なし" }, new CI { t = "よろい", r = a0 != null ? a0["name"].S : "なし" }, new CI { t = "アクセサリー", r = c0 != null ? c0["name"].S : "なし" } }, new CO { x = 4, y = 24, w = 170, title = s.name + $" こうげき{s.atk} ぼうぎょ{s.def}" });
                             if (sl < 0) break;
-                            string slot = sl == 1 ? "arm" : "wpn", kind = sl == 1 ? "armor" : "weapon";
+                            string slot = new[] { "wpn", "arm", "acc" }[sl], kind = new[] { "weapon", "armor", "acc" }[sl];
                             var L = new List<CI> { new CI { id = "", t = "はずす" } }; L.AddRange(ItemList(it => it["kind"].S == kind));
                             int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
                             if (m[slot].S != "") st["items"][m[slot].S] = st["items"][m[slot].S].I + 1;
@@ -261,9 +261,9 @@ namespace RPGAtelier
                             if (fi != null) { Gfx.Img(fi, 28, 18, 26, 26, 1, false); Gfx.Frame(28, 18, 26, 26, WHITE, 1); }
                             else G.DrawSprite(s.spr, 33, 23, 0, Mathf.FloorToInt(t * 2));
                             Tx(s.name, 60, 26, "#ffe680", 11); Tx($"レベル {m["lv"].I}", 140, 26);
-                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S);
-                            var rows = new[] { ("HP", $"{m["hp"].I} / {s.hp}"), ("MP", $"{m["mp"].I} / {s.mp}"), ("こうげき", s.atk.ToString()), ("ぼうぎょ", s.def.ToString()), ("すばやさ", s.spd.ToString()), ("ぶき", w0 != null ? w0["name"].S : "なし"), ("よろい", a0 != null ? a0["name"].S : "なし"), ("つぎのレベルまで", nx.ToString()) };
-                            for (int i = 0; i < rows.Length; i++) { Tx(rows[i].Item1, 30, 44 + i * 9.6f, "#a8b0d8", 9); Tx(rows[i].Item2, W - 30, 44 + i * 9.6f, "#ffffff", 9, 2); }
+                            var w0 = IT(m["wpn"].S); var a0 = IT(m["arm"].S); var c0 = IT(m["acc"].S);
+                            var rows = new[] { ("HP", $"{m["hp"].I} / {s.hp}"), ("MP", $"{m["mp"].I} / {s.mp}"), ("こうげき", s.atk.ToString()), ("ぼうぎょ", s.def.ToString()), ("すばやさ", s.spd.ToString()), ("ぶき", w0 != null ? w0["name"].S : "なし"), ("よろい", a0 != null ? a0["name"].S : "なし"), ("アクセサリー", c0 != null ? c0["name"].S : "なし"), ("つぎのレベルまで", nx.ToString()) };
+                            for (int i = 0; i < rows.Length; i++) { Tx(rows[i].Item1, 30, 44 + i * 8.8f, "#a8b0d8", 9); Tx(rows[i].Item2, W - 30, 44 + i * 8.8f, "#ffffff", 9, 2); }
                         };
                         UI.Add(u); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("cancel");
                     }

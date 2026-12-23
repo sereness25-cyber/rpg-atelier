@@ -296,6 +296,9 @@ const defaultDB = () => ({
     { id: 'i7', name: 'くさりかたびら', kind: 'armor', val: 11, price: 180, desc: 'ぼうぎょ+11' },
     { id: 'i8', name: 'ふるいカギ', kind: 'key', val: 0, price: 0, desc: 'どこかのとびらのカギ' },
     { id: 'i9', name: 'なおしぐさ', kind: 'cure', val: 0, price: 12, desc: '戦闘中の 状態異常を なおす' },
+    { id: 'i10', name: 'ほしの おまもり', kind: 'acc', st: 'spd', val: 4, price: 120, desc: 'すばやさ+4' },
+    { id: 'i11', name: 'どくよけの ゆびわ', kind: 'acc', guard: 'poison', val: 0, price: 150, desc: 'どくに ならない' },
+    { id: 'i12', name: 'ほのおの マント', kind: 'acc', st: 'def', val: 2, elr: 'fire', price: 220, desc: 'ぼうぎょ+2 ほのおに つよい' },
   ],
   skills: [
     { id: 's1', name: 'ファイア', mp: 3, kind: 'atk', power: 16, desc: 'てき1体に ほのおのこうげき' },

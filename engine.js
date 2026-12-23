@@ -25,10 +25,14 @@ const ENG = (() => {
   const stat = m => {
     const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' }, l = m.lv - 1, w = IT(m.wpn), r = IT(m.arm);
     const bn = m.bn || {};
-    return { name: a.name, spr: a.spr, face: a.face, hp: Math.max(1, growVal(a, 'hp', m.lv) + (bn.hp | 0)), mp: Math.max(0, growVal(a, 'mp', m.lv) + (bn.mp | 0)), atk: Math.max(0, growVal(a, 'atk', m.lv) + (bn.atk | 0)) + (w ? w.val : 0), def: Math.max(0, growVal(a, 'def', m.lv) + (bn.def | 0)) + (r ? r.val : 0), spd: Math.max(0, growVal(a, 'spd', m.lv) + (bn.spd | 0)) };
+    const s = { name: a.name, spr: a.spr, face: a.face, hp: Math.max(1, growVal(a, 'hp', m.lv) + (bn.hp | 0)), mp: Math.max(0, growVal(a, 'mp', m.lv) + (bn.mp | 0)), atk: Math.max(0, growVal(a, 'atk', m.lv) + (bn.atk | 0)) + (w ? w.val : 0), def: Math.max(0, growVal(a, 'def', m.lv) + (bn.def | 0)) + (r ? r.val : 0), spd: Math.max(0, growVal(a, 'spd', m.lv) + (bn.spd | 0)) };
+    const x = accOf(m); if (x && x.st && s[x.st] != null) s[x.st] = Math.max(x.st === 'hp' ? 1 : 0, s[x.st] + (x.val | 0));
+    return s;
   };
+  // アクセサリー: st (のびる つよさ) val, guard (ふせぐ 状態異常 / all), elr (よわめる 属性)
+  const accOf = m => { const x = IT(m.acc); return x && x.kind === 'acc' ? x : null; };
   const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
-  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
+  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '', acc: '' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
   // → 話しかけた相手が イラストのキャラなら その顔
   const faceOf = (c, e) => {
@@ -248,7 +252,7 @@ const ENG = (() => {
   /* ---------- メニュー ---------- */
   const useItem = async (id, inBattle) => {
     const it = IT(id); if (!it) return false;
-    if (it.kind === 'weapon' || it.kind === 'armor') { await message('「そうび」から そうびしてね。'); return false; }
+    if (it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'acc') { await message('「そうび」から そうびしてね。'); return false; }
     if (it.kind === 'key') { await message(it.desc || 'だいじなものだ。'); return false; }
     if (it.kind === 'cure') { AU.se('buzz'); await message('戦闘の ときに つかってね。'); return false; }
     const i = await pickMember(`${it.name}を だれに？`); if (i < 0) return false;
@@ -266,8 +270,8 @@ const ENG = (() => {
         if (k < 0) break;
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
-        if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const sl = await choose([{ t: 'ぶき', r: IT(m.wpn) ? IT(m.wpn).name : 'なし' }, { t: 'よろい', r: IT(m.arm) ? IT(m.arm).name : 'なし' }], { x: 4, y: 24, w: 170, title: stat(m).name + ` こうげき${stat(m).atk} ぼうぎょ${stat(m).def}` }); if (sl < 0) break; const slot = sl ? 'arm' : 'wpn', kind = sl ? 'armor' : 'weapon', L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue; if (m[slot]) st.items[m[slot]] = (st.items[m[slot]] || 0) + 1; m[slot] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
-        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 9.6, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 9.6, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
+        if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const sl = await choose([{ t: 'ぶき', r: IT(m.wpn) ? IT(m.wpn).name : 'なし' }, { t: 'よろい', r: IT(m.arm) ? IT(m.arm).name : 'なし' }, { t: 'アクセサリー', r: IT(m.acc) ? IT(m.acc).name : 'なし' }], { x: 4, y: 24, w: 170, title: stat(m).name + ` こうげき${stat(m).atk} ぼうぎょ${stat(m).def}` }); if (sl < 0) break; const slot = ['wpn', 'arm', 'acc'][sl], kind = ['weapon', 'armor', 'acc'][sl], L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue; if (m[slot]) st.items[m[slot]] = (st.items[m[slot]] || 0) + 1; m[slot] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
+        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['アクセサリー', IT(m.acc) ? IT(m.acc).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 8.8, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 8.8, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
         if (k === 4) { save(); AU.se('save'); await message('セーブしました。'); }
         if (k === 5) { if (await askYN(opts.test ? 'テストプレイを おわりますか？' : 'タイトルに もどりますか？')) { rmUI(pw); rmUI(gw); busy = false; if (opts.test && opts.onQuit) return opts.onQuit(); return title(); } }
       }
@@ -401,6 +405,7 @@ const ENG = (() => {
   const AILN = Object.fromEntries(AILS.map(a => [a[0], a])), nmOf = x => (x.e ? x.name : stat(x).name);
   const addAil = async (x, k, pc, say) => {
     if (!AILN[k] || x.hp <= 0 || x.ail || Math.random() * 100 >= (pc || 50)) return;
+    const g = x.e ? null : accOf(x); if (g && (g.guard === k || g.guard === 'all')) { await say(`${nmOf(x)}は ${g.name}で ${AILN[k][1]}を ふせいだ！`, 550); return; }
     x.ail = { k, t: k === 'sleep' ? 2 + Math.floor(Math.random() * 3) : k === 'para' ? 2 + Math.floor(Math.random() * 2) : 0 }; AU.se('magic');
     await say(`${nmOf(x)}は ${{ poison: 'どくに おかされた！', sleep: 'ねむってしまった！', para: 'からだが しびれた！' }[k]}`, 600);
   };
@@ -448,7 +453,7 @@ const ENG = (() => {
       if (sk.kind === 'heal' || sk.kind === 'healall') { fx(fk, b.x, b.cy); b.hp = Math.min(e.hp, b.hp + sk.power); AU.se('heal'); return say(`${b.name}の きずが ふさがった！`, 600); }
       const L = sk.kind === 'all' ? st.party.filter(m => m.hp > 0) : [alive1(st.party, Math.floor(Math.random() * st.party.length))].filter(Boolean);
       L.forEach(m => m.hp > 0 && fx(fk === 'slash' ? 'claw' : fk, ...memXY(m))); if (L.length && fk !== 'none') await sleep(260);
-      for (const m of L) { if (m.hp <= 0) continue; if (sk.power > 0) await hitMember(m, Math.max(1, Math.round((sk.power + e.atk * 0.3 - stat(m).def * 0.25) * rnd(0.9, 1.1))), say); if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); }
+      const el = elOf(sk); for (const m of L) { if (m.hp <= 0) continue; const g = accOf(m), em = el && g && g.elr === el ? 0.5 : 1; if (sk.power > 0) { if (em < 1) await say(`${stat(m).name}には あまり きかない…`, 450); await hitMember(m, Math.max(1, Math.round((sk.power + e.atk * 0.3 - stat(m).def * 0.25) * rnd(0.9, 1.1) * em)), say); } if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); }
       return;
     }
     const m = alive1(st.party, Math.floor(Math.random() * st.party.length)); if (!m) return;

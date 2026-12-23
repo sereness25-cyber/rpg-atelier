@@ -217,6 +217,7 @@ namespace RPGAtelier
         async Task AddAil(object x, string k, double pc, Func<string, double, Task> say)
         {
             if (string.IsNullOrEmpty(k) || !AILN.ContainsKey(k) || HpOf(x) <= 0 || GetAil(x) != null || Rand() * 100 >= (pc > 0 ? pc : 50)) return;
+            if (x is JV jm) { var g = AccOf(jm); if (g != null && (g["guard"].S == k || g["guard"].S == "all")) { await say($"{NmOf(x)}は {g["name"].S}で {AILN[k].n}を ふせいだ！", 550); return; } }
             SetAil(x, new Ail { k = k, t = k == "sleep" ? 2 + (int)Math.Floor(Rand() * 3) : k == "para" ? 2 + (int)Math.Floor(Rand() * 2) : 0 }); AU.SE("magic");
             await say($"{NmOf(x)}は {(k == "poison" ? "どくに おかされた！" : k == "sleep" ? "ねむってしまった！" : "からだが しびれた！")}", 600);
         }
@@ -330,7 +331,7 @@ namespace RPGAtelier
                 if (kind == "heal" || kind == "healall") { AddFx(fk, b.x, b.cy); b.hp = Math.Min(e["hp"].I, b.hp + sk["power"].I); AU.SE("heal"); await say($"{b.name}の きずが ふさがった！", 600); return; }
                 var L = kind == "all" ? Party.Where(m => m["hp"].I > 0).ToList() : new[] { Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0) }.Where(x => x != null).ToList();
                 foreach (var m in L) if (m["hp"].I > 0) { var q = MemXY(m); AddFx(fk == "slash" ? "claw" : fk, q.x, q.y); } if (L.Count > 0 && fk != "none") await Sleep(260);
-                foreach (var m in L) { if (m["hp"].I <= 0) continue; if (sk["power"].D > 0) await HitMember(m, Math.Max(1, (int)Round((sk["power"].D + e["atk"].D * 0.3 - StatOf(m).def * 0.25) * Rnd(0.9, 1.1))), say); await AddAil(m, sk["ail"].S, sk["ailP"].D, say); }
+                string el = ElOf(sk); foreach (var m in L) { if (m["hp"].I <= 0) continue; var g = AccOf(m); double em = el != "" && g != null && g["elr"].S == el ? 0.5 : 1; if (sk["power"].D > 0) { if (em < 1) await say($"{StatOf(m).name}には あまり きかない…", 450); await HitMember(m, Math.Max(1, (int)Round((sk["power"].D + e["atk"].D * 0.3 - StatOf(m).def * 0.25) * Rnd(0.9, 1.1) * em)), say); } await AddAil(m, sk["ail"].S, sk["ailP"].D, say); }
                 return;
             }
             var mm = Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0); if (mm == null) return;

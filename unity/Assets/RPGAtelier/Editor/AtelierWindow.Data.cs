@@ -157,8 +157,11 @@ namespace RPGAtelier.Tools
         {
             TextF("名前", o, "name");
             PopupJV("しゅるい", o, "kind", Pairs(L("itemKinds")));
-            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
-            IntF(vl.TryGetValue(o["kind"].S, out var lab) ? lab : "あたい", o, "val", 0, 99999);
+            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)", ["acc"] = "のびる 数 (マイナスも できる)" };
+            bool acc = o["kind"].S == "acc";
+            if (acc) PopupJV("のびる つよさ", o, "st", Pairs(L("accSt")));
+            if (!acc || o["st"].S != "") IntF(vl.TryGetValue(o["kind"].S, out var lab) ? lab : "あたい", o, "val", -999, 99999);
+            if (acc) { PopupJV("ふせぐ 状態異常", o, "guard", Pairs(L("accGuard"))); PopupJV("つよくなる 属性 (ダメージ はんぶん)", o, "elr", Pairs(L("els"))); }
             IntF("ねだん", o, "price", 0, 999999);
             TextF("せつめい", o, "desc");
         }
