@@ -424,6 +424,23 @@ namespace RPGAtelier
                     }
                 case "tint": st["tint"] = c["k"].Or("normal"); return null;
                 case "weather": st["weather"] = c["k"].Or("none"); return null;
+                case "quest":
+                    {
+                        string n = c["name"].S.Trim(); if (n == "") return null;
+                        if (!st["quests"].IsArr) st["quests"] = JV.Arr(); var Q = st["quests"];
+                        var q = Q.Items.FirstOrDefault(x => x["n"].S == n); string op = c["op"].Or("add"); bool show = c["show"].NotFalse;
+                        if (op == "del") { var nq = JV.Arr(); foreach (var x in Q.Items) if (x["n"].S != n) nq.Add(x); st["quests"] = nq; return null; }
+                        if (op == "done")
+                        {
+                            if (q != null && q["done"].B) return null;
+                            if (q == null) { q = JV.Obj(); q["n"] = n; q["d"] = ""; Q.Add(q); }
+                            q["done"] = true; if (show) { AU.SE("lvup"); await Message($"🎉 クエスト「{n}」 たっせい！"); } return null;
+                        }
+                        if (q != null) return null;
+                        q = JV.Obj(); q["n"] = n; q["d"] = c["desc"].S; q["done"] = false; Q.Add(q);
+                        if (show) { AU.SE("item"); await Message($"📜 クエスト「{n}」を うけた！"); }
+                        return null;
+                    }
                 case "timer":
                     if (c["k"].S == "stop") st["timer"] = JV.Null;
                     else { var tm = JV.Obj(); tm["t"] = Math.Max(1, c["t"].I); tm["sw"] = c["sw"].I; st["timer"] = tm; }
@@ -530,6 +547,11 @@ namespace RPGAtelier
                         else if (k == "dir") ok = pl.dir == c["dir"].I;
                         else if (k == "gold") ok = st["gold"].D >= c["n"].D;
                         else if (k == "party") ok = Party.Any(m => m["a"].S == c["a"].S);
+                        else if (k == "quest")
+                        {
+                            var q = st["quests"].IsArr ? st["quests"].Items.FirstOrDefault(x => x["n"].S == c["qn"].S.Trim()) : null; string qs = c["qs"].Or("done");
+                            ok = qs == "none" ? q == null : qs == "doing" ? q != null && !q["done"].B : q != null && q["done"].B;
+                        }
                         else ok = st["sw"][c["n"].S].B == c["on"].NotFalse;
                         return await Run(c["br"][ok ? 0 : 1], e);
                     }

@@ -205,6 +205,18 @@ namespace RPGAtelier
             }
             return r;
         }
+        // クエスト (engine.js の questMenu と おなじ): すすめている ものを 上に。えらぶと せつめい
+        async Task QuestMenu()
+        {
+            for (;;)
+            {
+                var Q = st["quests"].IsArr ? st["quests"].Items.OrderBy(q => q["done"].B ? 1 : 0).ToList() : new List<JV>();
+                if (Q.Count == 0) { await Message("まだ クエストを うけていない。"); return; }
+                int i = await Choose(Q.Select(q => new CI { t = (q["done"].B ? "✓ " : "・") + q["n"].S, r = q["done"].B ? "たっせい" : "すすめている" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "クエスト" });
+                if (i < 0) return;
+                await Message($"「{Q[i]["n"].S}」\n{(Q[i]["d"].S != "" ? Q[i]["d"].S : Q[i]["done"].B ? "たっせいした！" : "")}");
+            }
+        }
         async Task Menu()
         {
             busy = true; AU.SE("ok"); var pw = PartyWin(false); var gw = GoldWin(); UI.Add(pw); UI.Add(gw);
@@ -212,8 +224,10 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    int k = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
-                    if (k < 0) break;
+                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "クエスト", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
+                    if (k0 < 0) break;
+                    if (k0 == 4) { await QuestMenu(); continue; }
+                    int k = k0 > 4 ? k0 - 1 : k0;
                     if (k == 0)
                     {
                         for (;;)

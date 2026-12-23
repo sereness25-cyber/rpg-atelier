@@ -179,11 +179,17 @@ const ENG = (() => {
     evpos: (c, e) => { const tg = c.who === 'player' ? pl : c.who && c.who.startsWith('ev:') ? evs.find(x => x.ev.id === c.who.slice(3)) : e; if (!tg) return; let x = c.x | 0, y = c.y | 0; if (c.how === 'front') { x = pl.x + DX[pl.dir]; y = pl.y + DY[pl.dir]; } if (x < 0 || y < 0 || x >= map.w || y >= map.h) return; tg.x = x; tg.y = y; tg.moving = false; tg.mv = 0; if (tg === pl) { st.x = x; st.y = y; } if (c.dir !== '' && c.dir != null) { tg.dir = +c.dir; if (tg === pl) st.dir = +c.dir; } },
     tint: c => { st.tint = c.k || 'normal'; },
     weather: c => { st.weather = c.k || 'none'; },
+    quest: async c => {
+      const n = (c.name || '').trim(); if (!n) return; const Q = st.quests || (st.quests = []); let q = Q.find(x => x.n === n);
+      if (c.op === 'del') { st.quests = Q.filter(x => x.n !== n); return; }
+      if (c.op === 'done') { if (q && q.done) return; if (!q) Q.push(q = { n, d: '' }); q.done = true; if (c.show !== false) { AU.se('lvup'); await message(`🎉 クエスト「${n}」 たっせい！`); } return; }
+      if (q) return; Q.push({ n, d: c.desc || '', done: false }); if (c.show !== false) { AU.se('item'); await message(`📜 クエスト「${n}」を うけた！`); }
+    },
     timer: c => { st.timer = c.k === 'stop' ? null : { t: Math.max(1, c.t | 0), sw: c.sw | 0 }; },
     join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a)) return; if (st.party.length >= 4) return message('なかまが いっぱいで くわわれなかった…'); st.party.push(newMember(c.a, c.lv)); AU.se('lvup'); await message(`${a.name}が なかまに くわわった！`); },
     leave: async c => { const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
     heal: async () => { st.party.forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
-    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
+    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else if (c.k === 'quest') { const q = (st.quests || []).find(x => x.n === (c.qn || '').trim()); ok = c.qs === 'none' ? !q : c.qs === 'doing' ? !!q && !q.done : !!q && !!q.done; } else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
     se: c => AU.se(c.s),
     bgm: c => AU.bgm(c.s),
     wait: c => sleep((c.t || 1) * 1000),
@@ -263,6 +269,14 @@ const ENG = (() => {
   const pickMember = async (title, o = {}) => { const i = await choose(st.party.map(m => { const s = stat(m); return { t: s.name, r: `HP${m.hp}/${s.hp}`, dis: o.alive && m.hp <= 0 }; }), { title, x: 4, y: 24, sel: o.sel }); return i; };
 
   /* ---------- メニュー ---------- */
+  // クエスト: すすめている ものを 上に。えらぶと せつめい
+  const questMenu = async () => {
+    for (;;) {
+      const Q = (st.quests || []).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)); if (!Q.length) { await message('まだ クエストを うけていない。'); return; }
+      const i = await choose(Q.map(q => ({ t: (q.done ? '✓ ' : '・') + q.n, r: q.done ? 'たっせい' : 'すすめている' })), { x: 12, y: 30, w: 216, title: 'クエスト' }); if (i < 0) return;
+      await message(`「${Q[i].n}」\n${Q[i].d || (Q[i].done ? 'たっせいした！' : '')}`);
+    }
+  };
   const useItem = async (id, inBattle) => {
     const it = IT(id); if (!it) return false;
     if (it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'acc') { await message('「そうび」から そうびしてね。'); return false; }
@@ -279,7 +293,9 @@ const ENG = (() => {
     busy = true; AU.se('ok'); const pw = partyWin(), gw = goldWin(); UI.push(pw, gw);
     try {
       for (;;) {
-        const k = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82 });
+        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'クエスト', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82 });
+        if (k0 === 4) { await questMenu(); continue; }
+        const k = k0 > 4 ? k0 - 1 : k0;
         if (k < 0) break;
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
