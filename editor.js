@@ -304,6 +304,7 @@ const TEMPLATES = {
   npc: { n: '村人', i: '🧑', make: () => ({ name: '村人', pages: [pg({ spr: 'c:man', walk: true, cmds: [{ c: 'msg', name: '', text: 'こんにちは！\nいい てんきですね。' }] })] }) },
   sign: { n: '看板', i: '🪧', make: () => ({ name: '看板', pages: [pg({ spr: 'o:sign', cmds: [{ c: 'msg', name: '', text: '← はじまりの村' }] })] }) },
   chest: { n: '宝箱', i: '🎁', make: P => ({ name: '宝箱', pages: [pg({ spr: 'o:chest', cmds: [{ c: 'se', s: 'chest' }, { c: 'item', id: (P.items[0] || {}).id, n: 1 }, { c: 'self', on: true }] }), pg({ spr: 'o:chest_open', cond: { sw: 0, self: true, item: '' }, cmds: [{ c: 'msg', name: '', text: 'からっぽだ。' }] })] }) },
+  ship: { n: '船', i: '🚢', make: P => ({ name: '船', ship: 1, pages: [pg({ spr: 'o:ship', trig: 'talk', cmds: [] })] }) },
   door: { n: '出入口', i: '🚪', make: P => ({ name: '出入口', pages: [pg({ spr: 'none', trig: 'touch', cmds: [{ c: 'move', map: P.maps[0].id, x: 0, y: 0, dir: '' }] })] }) },
   stairs: { n: '階段', i: '🪜', make: P => ({ name: '階段', pages: [pg({ spr: 'o:stairs_down', trig: 'touch', cmds: [{ c: 'move', map: P.maps[0].id, x: 0, y: 0, dir: '' }] })] }) },
   shop: { n: 'お店', i: '🏪', make: P => ({ name: 'お店の人', pages: [pg({ spr: 'c:merchant', cmds: [{ c: 'shop', items: P.items.filter(i => i.kind !== 'key').slice(0, 5).map(i => i.id) }] })] }) },

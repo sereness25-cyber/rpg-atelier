@@ -96,6 +96,12 @@ namespace RPGAtelier
         {
             if (string.IsNullOrEmpty(id)) return null;
             if (sprites.TryGetValue(id, out var s)) return s;
+            if (id.StartsWith("o:") || id.StartsWith("c:"))
+            {
+                // あとから ふえた 絵 (船など) は おためしゲームの フォルダから (自動更新で 入る)
+                var f = Path.Combine(Application.streamingAssetsPath, "Games", "rpg_sample", "sprites", id.Replace(':', '_') + ".png");
+                s = File.Exists(f) ? Tex(f, FilterMode.Point) : null; sprites[id] = s; return s;
+            }
             if (!id.StartsWith("img:")) return null;
             var im = Image(id.Substring(4)); if (im == null) return null;
             // 2コマ × 4方向。2コマめは 1ドット ちぢめて 歩いているように

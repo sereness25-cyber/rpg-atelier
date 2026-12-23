@@ -240,7 +240,10 @@ namespace RPGAtelier
             }
             string lead = Party.Count > 0 ? StatOf(Party[0]).spr : "c:hero";
             int pf = pl.moving ? (pl.mv < 0.5f ? 1 + (pl.x + pl.y) % 2 : 0) : 0;
-            ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
+            int sf = Mathf.FloorToInt(t * 1.5f);
+            if (!st["riding"].B && ShipOn) { float sx = st["ship"]["x"].I * TS, sy = st["ship"]["y"].I * TS; ch.Add((sy, () => G.DrawSprite("o:ship", sx - camX, sy - camY, 0, sf))); }
+            if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
+            else ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
             foreach (var o in ch.OrderBy(c => c.y)) o.f();
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
                 {

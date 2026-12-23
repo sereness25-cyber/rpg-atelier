@@ -214,7 +214,18 @@ namespace RPGAtelier
             int b = L1[y * w + x]; if (b != 0 && G.tileInfo.TryGetValue(b, out var bt) && !bt.pass) return false;
             if (evs.Any(e => e != me && Blocks(e) && e.x == x && e.y == y)) return false;
             if (me != null && pl.x == x && pl.y == y) return false;
+            if (ShipAt(x, y)) return false;
             return true;
+        }
+        // 船 (engine.js と おなじ): st.ship = { map, x, y }、st.riding。水 (5, 6) の上だけ すすめる
+        bool ShipOn => st["ship"].IsObj && st["ship"]["map"].S == map["id"].S;
+        bool ShipAt(int x, int y) => !st["riding"].B && ShipOn && st["ship"]["x"].I == x && st["ship"]["y"].I == y;
+        void SetShip(int x, int y) { var o = JV.Obj(); o["map"] = map["id"].S; o["x"] = x; o["y"] = y; st["ship"] = o; }
+        bool IsWater(int x, int y)
+        {
+            int w = map["w"].I, h = map["h"].I; if (x < 0 || y < 0 || x >= w || y >= h) return false;
+            int a = L0[y * w + x], b = L1[y * w + x];
+            return (a == 5 || a == 6) && !(b != 0 && G.tileInfo.TryGetValue(b, out var bt) && !bt.pass) && !evs.Any(e => Blocks(e) && e.x == x && e.y == y);
         }
         void LoadMap(string id, int x, int y, int? dir)
         {
@@ -223,6 +234,8 @@ namespace RPGAtelier
             pl = new Pl { x = x, y = y, dir = st["dir"].I };
             L0 = map["L0"].Items.Select(v => v.I).ToArray(); L1 = map["L1"].Items.Select(v => v.I).ToArray();
             mapTok++; evs = map["events"].Items.Select(ev => new Ev { ev = ev, x = ev["x"].I, y = ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
+            foreach (var e in evs) if (e.ev["ship"].B || e.ev["ship"].I == 1) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; }
+            if (st["riding"].B) SetShip(x, y);
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
         }
         async Task FadeTo(float v, double ms = 260)
@@ -245,6 +258,13 @@ namespace RPGAtelier
         {
             pl.dir = d; st["dir"] = d; int nx = pl.x + DX[d], ny = pl.y + DY[d];
             var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && IsTouch(e)); if (bump != null) { RunEv(bump); return; }
+            if (st["riding"].B)
+            {
+                if (IsWater(nx, ny)) { pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; SetShip(nx, ny); }
+                else if (Pass(nx, ny, null)) { st["riding"] = false; SetShip(pl.x, pl.y); AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; }
+                return;
+            }
+            if (ShipAt(nx, ny)) { st["riding"] = true; AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
             if (!Pass(nx, ny, null)) return;
             pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
         }
@@ -275,6 +295,7 @@ namespace RPGAtelier
         {
             st["x"] = pl.x; st["y"] = pl.y; st["steps"] = st["steps"].I + 1;
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
+            if (st["riding"].B) return;
             var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
             if (rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
             {

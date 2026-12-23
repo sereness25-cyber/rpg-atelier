@@ -68,12 +68,18 @@ const ENG = (() => {
     if (!a || !a.p) return false; if (b && TILES[b] && !TILES[b].p) return false;
     if (evs.some(e => e !== me && blocks(e) && e.x === x && e.y === y)) return false;
     if (me && pl.x === x && pl.y === y) return false;
+    if (shipAt(x, y)) return false;
     return true;
   };
+  // 船: st.ship = { map, x, y }、st.riding = のっている。水 (5, 6) の上だけ すすめる
+  const shipAt = (x, y) => !!(st.ship && !st.riding && st.ship.map === map.id && st.ship.x === x && st.ship.y === y);
+  const isWater = (x, y) => { if (x < 0 || y < 0 || x >= map.w || y >= map.h) return false; const a = tileAt('L0', x, y), b = tileAt('L1', x, y); return (a === 5 || a === 6) && !(b && TILES[b] && !TILES[b].p) && !evs.some(e => blocks(e) && e.x === x && e.y === y); };
   const loadMap = (id, x, y, dir) => {
     map = P.maps.find(m => m.id === id) || P.maps[0]; st.map = map.id; st.x = x; st.y = y; if (dir != null) st.dir = dir;
     pl = { x, y, dir: st.dir || 0, mv: 0, moving: false };
     mapTok++; evs = map.events.map(ev => ({ ev, x: ev.x, y: ev.y, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }));
+    evs.forEach(e => { if (e.ev.ship) { if (!st.ship) st.ship = { map: map.id, x: e.x, y: e.y }; e.gone = true; } });
+    if (st.riding) st.ship = { map: map.id, x, y };
     refresh(); ranAuto = new Set(); AU.bgm(map.bgm || 'none');
   };
   const fadeTo = async (v, ms = 260) => { const s = fadeA, t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await sleep(16); } };
@@ -85,12 +91,19 @@ const ENG = (() => {
   const tryMove = d => {
     pl.dir = d; st.dir = d; const nx = pl.x + DX[d], ny = pl.y + DY[d];
     const bump = evAt(nx, ny).find(e => blocks(e) && (e.pg.trig === 'touch' || e.pg.trig === 'evtouch')); if (bump) return runEv(bump);
+    if (st.riding) {
+      if (isWater(nx, ny)) { pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; st.ship.x = nx; st.ship.y = ny; }
+      else if (pass(nx, ny, null)) { st.riding = false; st.ship = { map: map.id, x: pl.x, y: pl.y }; AU.se('door'); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; }
+      return;
+    }
+    if (shipAt(nx, ny)) { st.riding = true; AU.se('door'); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
     if (!pass(nx, ny, null)) return;
     pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
   };
   const arrive = () => {
     st.x = pl.x; st.y = pl.y; st.steps = (st.steps || 0) + 1;
     const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
+    if (st.riding) return;
     const en = map.enc || {}; if (en.rate > 0 && en.list && en.list.length && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][en.rate]) {
       const n = 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))); const ids = Array.from({ length: n }, () => en.list[Math.floor(Math.random() * en.list.length)]);
       guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
@@ -550,7 +563,9 @@ const ENG = (() => {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileCv(map.L0[y * map.w + x], fr); if (a) b.drawImage(a, Math.round(x * TS - camX), Math.round(y * TS - camY)); const u = map.L1[y * map.w + x]; if (u && TILES[u] && !TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
       const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ob = e.pg.spr.startsWith('o:'); return { y: ey + (e.pg.pri === 'above' ? 1000 : blocks(e) ? 0 : -100), f: () => drawSprite(b, e.pg.spr, ex - camX, ey - camY - (ob ? 0 : 2), e.dir, e.moving ? (e.mv < 0.5 ? 1 + (e.x + e.y) % 2 : 0) : ob ? Math.floor(t * 1.5) : e.pg.step ? [1, 0, 2, 0][Math.floor(t * 5) % 4] : 0, P) }; });
       const lead = st.party[0] ? stat(st.party[0]).spr : 'c:hero';
-      ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
+      if (st.ship && !st.riding && st.ship.map === map.id) ch.push({ y: st.ship.y * TS, f: () => drawSprite(b, 'o:ship', st.ship.x * TS - camX, st.ship.y * TS - camY, 0, Math.floor(t * 1.5), P) });
+      if (st.riding) ch.push({ y: rpy, f: () => drawSprite(b, 'o:ship', rpx - camX, rpy - camY, pl.dir, Math.floor(t * 1.5), P) });
+      else ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
       ch.sort((a, b2) => a.y - b2.y).forEach(o => o.f());
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const u = map.L1[y * map.w + x]; if (u && TILES[u] && TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
       c.drawImage(buf, 0, 0, W * K, H * K, sx * S, sy * S, cv.width, cv.height);
