@@ -704,7 +704,7 @@ const editEvent = (P, m, ev, onDone) => {
   // かんたん作成 / イベント作成
   // まえから ある イベントも、かんたん作成の 形と おなじなら かんたん作成で ひらく
   if (!w.mev && !(w.easy && EASY[w.easy.k]) && (w.pages || []).some(q => (q.cmds || []).length)) for (const k of Object.keys(EASY)) { try { const z = { k, ...EASY[k].def(P, w) }; if (ezNorm(EASY[k].build(P, z)) === ezNorm(w.pages)) { w.easy = z; break; } } catch (e) { } }
-  let mode = !w.mev && w.easy && EASY[w.easy.k] ? 'easy' : 'full';
+  let mode = w._mode && !w.mev ? w._mode : !w.mev && w.easy && EASY[w.easy.k] ? 'easy' : 'full'; delete w._mode; delete ev._mode;
   const ezSame = () => w.easy && EASY[w.easy.k] && ezNorm(EASY[w.easy.k].build(P, w.easy)) === ezNorm(w.pages);
   const easyView = () => {
     const eb = $('#ezbody', body); eb.innerHTML = '';
@@ -889,7 +889,14 @@ const Editor = {
   eventAt(c) {
     const m = Editor.m, ev = m.events.find(e => e.x === c.x && e.y === c.y);
     if (ev) return editEvent(Editor.P, m, ev, r => { if (!r) return; Editor.snap(); if (r === 'delete') m.events.splice(m.events.indexOf(ev), 1); else Object.assign(ev, r); Editor.save(); Editor.draw(); });
-    const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>${(Editor.P.parts || []).length ? `<p class="note">📦 部品箱 (✕で 部品箱から けす)</p><div class="cgrid">${Editor.P.parts.map(q => `<button class="cbtn part" data-p="${q.id}"><span>${partIcon(q.ev)}</span>${esc(q.name)}<i class="pdel" data-pd="${q.id}">✕</i></button>`).join('')}</div>`  : ''}<p class="note">かんたん作成</p><div class="cgrid">${Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : ''}${Object.entries(TEMPLATES).map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div></div>`);
+    const pm = localStorage.getItem('rpgPlaceMode') === 'full' ? 'full' : 'easy', clipB = Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : '';
+    const partsH = (Editor.P.parts || []).length ? `<p class="note">📦 部品箱 (✕で 部品箱から けす)</p><div class="cgrid">${Editor.P.parts.map(q => `<button class="cbtn part" data-p="${q.id}"><span>${partIcon(q.ev)}</span>${esc(q.name)}<i class="pdel" data-pd="${q.id}">✕</i></button>`).join('')}</div>` : '';
+    const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>
+      <div class="evmode"><button data-m="easy">✨ かんたん作成</button><button data-m="full">🛠 イベント作成</button></div>
+      <div data-pane="easy"><p class="note">しゅるいを えらぶと、項目を うめるだけで できます。</p><div class="cgrid">${Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="ezpick"><span>✨</span>ほかの しゅるい</button></div></div>
+      <div data-pane="full"><p class="note">からっぽの イベントから、ページ・条件・コマンドを じぶんで くみたてます。</p><div class="cgrid"><button class="cbtn" data-k="blank"><span>🛠</span>からっぽから つくる</button>${clipB}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div>${partsH}</div></div>`);
+    const setPM = v => { localStorage.setItem('rpgPlaceMode', v); $$('.evmode button', body).forEach(b => b.classList.toggle('on', b.dataset.m === v)); $$('[data-pane]', body).forEach(d => (d.style.display = d.dataset.pane === v ? '' : 'none')); };
+    $$('.evmode button', body).forEach(b => (b.onclick = () => setPM(b.dataset.m))); setPM(pm);
     const s = sheet({ title: 'イベントを おく', body });
     $$('[data-p]', body).forEach(b => (b.onclick = async ev => {
       const pd = ev.target.closest('[data-pd]'); if (pd) { ev.stopPropagation(); const q = Editor.P.parts.find(x => x.id === pd.dataset.pd); if (q && await ask(`「${q.name}」を 部品箱から けしますか？`, 'けす', 'やめる', true)) { Editor.P.parts = Editor.P.parts.filter(x => x !== q); Editor.save(); s.close(); Editor.eventAt(c); } return; }
@@ -900,7 +907,7 @@ const Editor = {
       s.close(); const k = b.dataset.k; let pick;
       if (TEMPLATES[k] && TEMPLATES[k].pick === 'enemy') { if (!Editor.P.enemies.length) return toast('さきに 敵を 作ってね'); pick = await pickEnemy(Editor.P); if (!pick) return; await loadImgs(Editor.P); }
       if (k === 'start') { Editor.P.start = { map: m.id, x: c.x, y: c.y }; Editor.save(); Editor.draw(); toast('スタート地点を ここにしました'); return; }
-      const e = k === 'paste' ? clone(Editor.clip) : TEMPLATES[k].make(Editor.P, pick); e.id = uid(); e.x = c.x; e.y = c.y;
+      const e = k === 'paste' ? clone(Editor.clip) : TEMPLATES[k === 'ezpick' ? 'blank' : k].make(Editor.P, pick); e.id = uid(); e.x = c.x; e.y = c.y; e._mode = k === 'ezpick' ? 'easy' : k === 'blank' ? 'full' : '';
       if (EZ_OF[k] && k !== 'paste') { e.easy = { k: EZ_OF[k], ...EASY[EZ_OF[k]].def(Editor.P, e) }; ezBuild(Editor.P, e); }
       Editor.snap(); m.events.push(e); Editor.save(); Editor.draw();
       editEvent(Editor.P, m, e, r => { if (!r) return; if (r === 'delete') m.events.splice(m.events.indexOf(e), 1); else Object.assign(e, r); Editor.save(); Editor.draw(); });
