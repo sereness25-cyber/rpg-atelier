@@ -101,7 +101,7 @@ namespace RPGAtelier.Tools
         // たりない項目を 足しておく
         void Fix()
         {
-            foreach (var k in new[] { "maps", "actors", "enemies", "items", "skills", "commons", "party", "classes", "sets", "ails", "races", "els", "ecats", "wtypes" }) if (!P[k].IsArr) P[k] = JV.Arr();
+            foreach (var k in new[] { "maps", "actors", "enemies", "items", "skills", "commons", "party", "classes", "sets", "ails", "races", "els", "ecats", "wtypes" }) if (!P[k].IsArr) P[k] = JV.Arr(); GameData.FixEtypes(P);
             foreach (var k in new[] { "images", "swNames", "varNames", "title", "start" }) if (!P[k].IsObj) P[k] = JV.Obj();
             if (P["maps"].Count == 0) P["maps"].Add(NewMap("マップ1", 20, 15, 1));
             foreach (var m in P["maps"].Items) { if (!m["enc"].IsObj) { m["enc"] = JV.Obj(); m["enc"]["rate"] = 0; m["enc"]["list"] = JV.Arr(); } if (!m["events"].IsArr) m["events"] = JV.Arr(); }

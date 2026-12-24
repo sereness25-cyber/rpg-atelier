@@ -274,8 +274,9 @@ namespace RPGAtelier.Tools
             IconField(o);
             var kinds = Pairs(L("itemKinds")).Where(x => x.v.S != "weapon" && x.v.S != "armor" && x.v.S != "acc").ToList(); kinds.AddRange(GameData.ETypes(P).Select(t => ((JV)t.id, t.name + " (そうび)")));
             PopupJV("しゅるい", o, "kind", kinds);
-            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
-            string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), other = eq && kd != "weapon" && kd != "armor";
+            var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["shield"] = "ぼうぎょ +", ["head"] = "ぼうぎょ +", ["foot"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
+            string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), dt = System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0, other = eq && kd != "weapon" && !dt;
+            if (dt) { var so = new List<(JV, string)> { ("", "ぼうぎょ") }; so.AddRange(Pairs(L("accSt")).Where(x => x.v.S != "")); PopupJV("のびる つよさ (からで ぼうぎょ)", o, "st", so); if (o["st"].S != "") other = true; }
             if (other) PopupJV("のびる つよさ", o, "st", Pairs(L("accSt")));
             if (!other || o["st"].S != "") IntF(vl.TryGetValue(kd, out var lab) ? lab : other ? "のびる 数 (マイナスも できる)" : "あたい", o, "val", -999, 99999);
             if (eq)
@@ -283,6 +284,7 @@ namespace RPGAtelier.Tools
                 ChecksF("そうびできる カテゴリ (えらばないと だれでも)", o, "ecat", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」で カテゴリ (女性・剣士 など) を つくると えらべます");
                 ChecksF("キャラ専用 (えらんだ キャラは カテゴリに かかわらず そうびできる)", o, "onlyA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "");
             }
+            if (!eq && kd != "key") BoolF("♻️ つかっても なくならない (なんどでも つかえる)", o, "keep");
             if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("ぶきの しゅるい (わざの じょうけんに つかう)", o, "wtype", wo); }
             if (eq) BoolF("💀 のろわれている (そうびすると はずせない。イベントの「のろいを とく」で とける)", o, "curse");
             if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].B)) TraitFields(o); }
@@ -456,6 +458,13 @@ namespace RPGAtelier.Tools
             NameListF("じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)", "els", "el", "＋ 属性を つくる", new[] { "el", "weak", "res", "nul", "elw", "elr" });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
+            if (GUILayout.Button("＋ 盾・頭・体・足の 欄を まとめて たす", GUILayout.Width(300))) Do(() =>
+            {
+                if (!P["slots"].IsArr || P["slots"].Count == 0) { var arr = JV.Arr(); foreach (var s0 in GameData.Slots(P, null)) { var q = JV.Obj(); q["n"] = s0.n; q["t"] = s0.t; arr.Add(q); } P["slots"] = arr; }
+                foreach (var (n, t) in new[] { ("盾", "shield"), ("頭", "head"), ("体", "armor"), ("足", "foot") })
+                    if (!P["slots"].Items.Any(s0 => s0["t"].S == t) && GameData.ETypes(P).Any(e => e.id == t)) { int i = P["slots"].Items.FindIndex(s0 => s0["t"].S == "acc"); var q = JV.Obj(); q["n"] = n; q["t"] = t; P["slots"].Insert(i < 0 ? P["slots"].Count : i, q); }
+                dirty = true;
+            });
             FormulaField("ふつうの こうげきの ダメージ 計算式 (みかたも てきも)", P, "atkF");
             EditorGUILayout.Space(8);
             EditorGUILayout.LabelField("スイッチの 名前", EditorStyles.boldLabel);

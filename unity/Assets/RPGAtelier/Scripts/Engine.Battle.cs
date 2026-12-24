@@ -409,7 +409,7 @@ namespace RPGAtelier
             if (a.t == "item")
             {
                 var it = IT(a.id); var tm = Party[a.tg]; if (it == null || !(st["items"][a.id].I > 0)) return;
-                st["items"][a.id] = st["items"][a.id].I - 1; await say($"{s.name}は {it["name"].S}を つかった！", 450);
+                if (!it["keep"].B) st["items"][a.id] = st["items"][a.id].I - 1; await say($"{s.name}は {it["name"].S}を つかった！", 450);
                 var ts = StatOf(tm); string kind = it["kind"].S;
                 if (kind == "revive")
                 {

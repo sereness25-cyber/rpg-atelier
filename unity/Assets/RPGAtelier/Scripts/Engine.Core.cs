@@ -154,7 +154,7 @@ namespace RPGAtelier
             foreach (var g in TraitsOf(m))
             {
                 string kd = g["kind"].S; int v = g["val"].I;
-                if (kd == "weapon") st0.atk += v; else if (kd == "armor") st0.def += v;
+                if (kd == "weapon") st0.atk += v; else if (System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0 && g["st"].S == "") st0.def += v;
                 else if (kd != "passive") switch (g["st"].S) { case "atk": st0.atk += v; break; case "def": st0.def += v; break; case "spd": st0.spd += v; break; case "hp": st0.hp += v; break; case "mp": st0.mp += v; break; }
                 st0.hp += g["p_hp"].I; st0.mp += g["p_mp"].I; st0.atk += g["p_atk"].I; st0.def += g["p_def"].I; st0.spd += g["p_spd"].I;
             }

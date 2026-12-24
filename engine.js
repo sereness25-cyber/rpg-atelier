@@ -51,7 +51,7 @@ const ENG = (() => {
     const bn = m.bn || {};
     const s = { name: a.name, spr: a.spr, face: a.face, mon: a.mon, hp: growVal(a, 'hp', m.lv) + (bn.hp | 0), mp: growVal(a, 'mp', m.lv) + (bn.mp | 0), atk: growVal(a, 'atk', m.lv) + (bn.atk | 0), def: growVal(a, 'def', m.lv) + (bn.def | 0), spd: growVal(a, 'spd', m.lv) + (bn.spd | 0) };
     const cl = clsOf(m); if (cl) TR_ST.forEach(k => { const r = cl['cm_' + k]; if (r && r !== 100) s[k] = Math.round(s[k] * r / 100); });
-    traitsOf(m).forEach(g => { if (g.kind === 'weapon') s.atk += g.val | 0; else if (g.kind === 'armor') s.def += g.val | 0; else if (g.kind !== 'passive' && g.st && s[g.st] != null) s[g.st] += g.val | 0; TR_ST.forEach(k => { if (g['p_' + k]) s[k] += g['p_' + k] | 0; }); });
+    traitsOf(m).forEach(g => { if (g.kind === 'weapon') s.atk += g.val | 0; else if (DEF_TYPES.includes(g.kind) && !g.st) s.def += g.val | 0; else if (g.kind !== 'passive' && g.st && s[g.st] != null) s[g.st] += g.val | 0; TR_ST.forEach(k => { if (g['p_' + k]) s[k] += g['p_' + k] | 0; }); });
     TR_ST.forEach(k => { s[k] = Math.max(k === 'hp' ? 1 : 0, s[k]); });
     const fm = B && B.form && B.form.get(m); if (fm && fm.sk.tname) s.name = fm.sk.tname;
     return s;
@@ -400,7 +400,7 @@ const ENG = (() => {
     const m = st.party[i], s = stat(m);
     if (it.kind === 'revive') { if (m.hp > 0) { AU.se('buzz'); await message('なにも おこらなかった。'); return false; } m.hp = Math.max(1, Math.round(s.hp * (it.val || 50) / 100)); }
     else { if (m.hp <= 0) { AU.se('buzz'); await message(`${s.name}は たおれている。`); return false; } if (it.kind === 'mp') m.mp = Math.min(s.mp, m.mp + it.val); else m.hp = Math.min(s.hp, m.hp + it.val); }
-    st.items[id]--; AU.se('heal'); await message(`${s.name}は ${it.name}を つかった！`); return true;
+    if (!it.keep) st.items[id]--; AU.se('heal'); await message(`${s.name}は ${it.name}を つかった！`); return true;
   };
   const itemList = filt => Object.entries(st.items).filter(([id, n]) => n > 0 && IT(id) && (!filt || filt(IT(id)))).map(([id, n]) => ({ id, ic: IT(id).icon, t: IT(id).name, r: '×' + n, h: IT(id).desc }));
   // さくせん: 仲間ごとに 戦闘での うごき方を きめる
@@ -682,7 +682,7 @@ const ENG = (() => {
       }
       return;
     }
-    if (a.t === 'item') { const it = IT(a.id), tm = st.party[a.tg]; if (!it || !(st.items[a.id] > 0)) return; st.items[a.id]--; await say(`${s.name}は ${it.name}を つかった！`, 450); const ts = stat(tm); if (it.kind === 'revive') { if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(ts.hp * (it.val || 50) / 100)); AU.se('heal'); fx('x:light2', ...memXY(tm)); return say(`${ts.name}は いきかえった！`, 700); } if (tm.hp <= 0) return say('なにも おこらなかった。', 500); if (it.kind === 'cure') { if (!badOf(tm)) return say('なにも おこらなかった。', 500); cureX(tm); AU.se('heal'); fx('x:loot3', ...memXY(tm)); return say(`${ts.name}の 状態異常が なおった！`, 650); } if (it.kind === 'mp') { tm.mp = Math.min(ts.mp, tm.mp + it.val); AU.se('heal'); fx('x:heal3', ...memXY(tm)); return say(`${ts.name}の MPが かいふくした！`, 650); } tm.hp = Math.min(ts.hp, tm.hp + it.val); AU.se('heal'); fx('x:heal1', ...memXY(tm)); return say(`${ts.name}の HPが ${it.val} かいふくした！`, 650); }
+    if (a.t === 'item') { const it = IT(a.id), tm = st.party[a.tg]; if (!it || !(st.items[a.id] > 0)) return; if (!it.keep) st.items[a.id]--; await say(`${s.name}は ${it.name}を つかった！`, 450); const ts = stat(tm); if (it.kind === 'revive') { if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(ts.hp * (it.val || 50) / 100)); AU.se('heal'); fx('x:light2', ...memXY(tm)); return say(`${ts.name}は いきかえった！`, 700); } if (tm.hp <= 0) return say('なにも おこらなかった。', 500); if (it.kind === 'cure') { if (!badOf(tm)) return say('なにも おこらなかった。', 500); cureX(tm); AU.se('heal'); fx('x:loot3', ...memXY(tm)); return say(`${ts.name}の 状態異常が なおった！`, 650); } if (it.kind === 'mp') { tm.mp = Math.min(ts.mp, tm.mp + it.val); AU.se('heal'); fx('x:heal3', ...memXY(tm)); return say(`${ts.name}の MPが かいふくした！`, 650); } tm.hp = Math.min(ts.hp, tm.hp + it.val); AU.se('heal'); fx('x:heal1', ...memXY(tm)); return say(`${ts.name}の HPが ${it.val} かいふくした！`, 650); }
     if (a.t === 'skill') {
       if (sealed(m)) return say(`${s.name}は わざを ふうじられている！`, 500);
       const sk = a.s, mc = mpCost(m, sk); if (m.mp < mc) return say(`${s.name}は MPが たりない！`, 500); if (sk.hpc && m.hp <= sk.hpc) return say(`${s.name}は HPが たりない！`, 500); m.mp -= mc; if (sk.hpc) m.hp -= sk.hpc;

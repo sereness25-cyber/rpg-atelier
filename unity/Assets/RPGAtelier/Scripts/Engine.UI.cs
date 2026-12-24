@@ -230,7 +230,7 @@ namespace RPGAtelier
                 if (m["hp"].I <= 0) { AU.SE("buzz"); await Message($"{s.name}は たおれている。"); return false; }
                 if (kind == "mp") m["mp"] = Math.Min(s.mp, m["mp"].I + it["val"].I); else m["hp"] = Math.Min(s.hp, m["hp"].I + it["val"].I);
             }
-            st["items"][id] = st["items"][id].I - 1; AU.SE("heal"); await Message($"{s.name}は {it["name"].S}を つかった！"); return true;
+            if (!it["keep"].B) st["items"][id] = st["items"][id].I - 1; AU.SE("heal"); await Message($"{s.name}は {it["name"].S}を つかった！"); return true;
         }
         List<CI> ItemList(Func<JV, bool> filt = null)
         {

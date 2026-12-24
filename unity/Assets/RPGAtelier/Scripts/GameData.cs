@@ -303,7 +303,15 @@ namespace RPGAtelier
         public static string IconOf(char ch) { int i = ch - ICON_PUA; return i >= 0 && i < ICONS.Length ? ICONS[i].k : null; }
 
         // 装備の しゅるい と 欄 (作品で 共通 / キャラごとに かえられる。Web 版 etypes / slotsOf)
-        public static readonly (string id, string name)[] ETYPES_DEF = { ("weapon", "ぶき"), ("armor", "よろい"), ("acc", "アクセサリー") };
+        public static readonly (string id, string name)[] ETYPES_DEF = { ("weapon", "ぶき"), ("shield", "盾"), ("head", "頭"), ("armor", "体"), ("foot", "足"), ("acc", "アクセサリー") };
+        public static readonly string[] DEF_TYPES = { "armor", "shield", "head", "foot" };
+        // まえの データに 盾・頭・足を たす (1かいだけ。Web 版 fixEtypes)
+        public static void FixEtypes(JV P)
+        {
+            if (P["et2"].B) return; P["et2"] = true; if (!P["etypes"].IsArr || P["etypes"].Count == 0) return;
+            for (int i = 0; i < ETYPES_DEF.Length; i++) { var d = ETYPES_DEF[i]; if (!P["etypes"].Items.Any(t => t["id"].S == d.id)) { var q = JV.Obj(); q["id"] = d.id; q["name"] = d.name; P["etypes"].Insert(System.Math.Min(i, P["etypes"].Count), q); } }
+            var a = P["etypes"].Items.FirstOrDefault(t => t["id"].S == "armor"); if (a != null && a["name"].S == "よろい") a["name"] = "体";
+        }
         public static List<(string id, string name)> ETypes(JV P) { var r = new List<(string, string)>(); foreach (var t in P["etypes"].Items) if (t["id"].S != "") r.Add((t["id"].S, t["name"].Or(t["id"].S))); if (r.Count == 0) r.AddRange(ETYPES_DEF); return r; }
         public static List<(string n, string t)> Slots(JV P, JV a)
         {

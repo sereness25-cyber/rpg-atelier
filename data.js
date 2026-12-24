@@ -187,7 +187,11 @@ const PMAX = P => Math.max(1, Math.min(6, (P && P.pmax) || 4));
 const SWN = P => Math.max(30, Math.min(500, (P && P.swN) | 0), ...Object.keys((P && P.swNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
 const VARN = P => Math.max(30, Math.min(500, (P && P.varN) | 0), ...Object.keys((P && P.varNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
 // 装備の しゅるい と 欄 (作品で 共通 / キャラごとに かえられる)
-const ETYPES_DEF = [{ id: 'weapon', name: 'ぶき' }, { id: 'armor', name: 'よろい' }, { id: 'acc', name: 'アクセサリー' }];
+const ETYPES_DEF = [{ id: 'weapon', name: 'ぶき' }, { id: 'shield', name: '盾' }, { id: 'head', name: '頭' }, { id: 'armor', name: '体' }, { id: 'foot', name: '足' }, { id: 'acc', name: 'アクセサリー' }];
+// ぼうぐ (ねだんの 数が ぼうぎょに なる 装備の しゅるい)
+const DEF_TYPES = ['armor', 'shield', 'head', 'foot'];
+// まえの データに 盾・頭・足を たす (1かいだけ)
+const fixEtypes = P => { if (P.et2) return; P.et2 = true; if (!Array.isArray(P.etypes) || !P.etypes.length) return; ETYPES_DEF.forEach((d, i) => { if (!P.etypes.some(t => t.id === d.id)) P.etypes.splice(Math.min(i, P.etypes.length), 0, { ...d }); }); const a = P.etypes.find(t => t.id === 'armor'); if (a && a.name === 'よろい') a.name = '体'; };
 const etypes = P => (P && Array.isArray(P.etypes) && P.etypes.length ? P.etypes : ETYPES_DEF);
 const SLOTS_DEF = [{ n: 'ぶき', t: 'weapon' }, { n: 'よろい', t: 'armor' }, { n: 'アクセサリー', t: 'acc' }];
 const slotsOf = (P, a) => (a && a.slotOn && Array.isArray(a.slots) && a.slots.length ? a.slots : P && Array.isArray(P.slots) && P.slots.length ? P.slots : SLOTS_DEF);
