@@ -96,7 +96,7 @@ namespace RPGAtelier.Tools
 
         void ActorForm(JV a)
         {
-            int tb = TabBar("actors", new[] { "🧑 きほん", "📈 成長", "✨ わざ・構え", "🛡 装備", "💎 特殊効果" });
+            int tb = TabBar("actors", new[] { "🧑 きほん", "📈 成長", "✨ わざ・構え", "⚔ 戦闘コマンド", "🛡 装備", "💎 特殊効果" });
             if (tb == 0)
             {
                 FaceField("顔", a, "face", false);
@@ -125,7 +125,8 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.Space(6);
                 ChecksF("🤺 つかえる 構え (戦闘の「かまえ」で えらぶ)", a, "stc", P["stances"].Items.Select(s => (s["id"].S, s["name"].S)).ToList(), "「構え」で 構えを つくると えらべます");
             }
-            if (tb == 3)
+            if (tb == 3) BcmdPart(a);
+            if (tb == 4)
             {
                 EditorGUILayout.LabelField("装備の 欄", EditorStyles.boldLabel);
                 ChecksF("このキャラの カテゴリ (女性・剣士 など。装備の せいげんに つかう)", a, "cats", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」で カテゴリを つくると えらべます");
@@ -133,7 +134,7 @@ namespace RPGAtelier.Tools
                 if (a["slotOn"].B) SlotsField(a, "slots");
                 BoolF("⚔ 二刀流 (盾の 欄に ぶきも そうびできる。2つ もつと こうげきが 2かいに)", a, "dual");
             }
-            if (tb == 4)
+            if (tb == 5)
             {
                 EditorGUILayout.LabelField("特殊効果 (このキャラだけ)", EditorStyles.boldLabel);
                 BoolF("✨ 特殊効果を つける", a, "trOn");
@@ -360,7 +361,7 @@ namespace RPGAtelier.Tools
             PopupJV("しゅるい", o, "kind", kinds);
             var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["shield"] = "ぼうぎょ +", ["head"] = "ぼうぎょ +", ["foot"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
             string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), dt = System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0, other = eq && kd != "weapon" && !dt;
-            int tb = eq ? TabBar("items", new[] { "🎁 きほん", "🛡 装備" }) : 0;
+            int tb = eq ? TabBar("items", new[] { "🎁 きほん", "🧑 だれが そうび", "✨ エフェクト", "💎 特殊効果" }) : 0;
             if (tb == 0)
             {
                 if (dt) { var so = new List<(JV, string)> { ("", "ぼうぎょ") }; so.AddRange(Pairs(L("accSt")).Where(x => x.v.S != "")); PopupJV("のびる つよさ (からで ぼうぎょ)", o, "st", so); if (o["st"].S != "") other = true; }
@@ -379,8 +380,53 @@ namespace RPGAtelier.Tools
                 }
                 if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("ぶきの しゅるい (わざの じょうけんに つかう)", o, "wtype", wo); }
                 if (eq) BoolF("💀 のろわれている (そうびすると はずせない。イベントの「のろいを とく」で とける)", o, "curse");
-                if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].IsArr ? o[t].Count > 0 : o[t].B)) TraitFields(o); }
             }
+            if (tb == 2)
+            {
+                var fo = L("skillFx").Items.Select(x => ((JV)x[0].S, x[0].S == "" ? "いつもの (きりつけ)" : x[1].S)).ToList();
+                PopupJV("こうげきの エフェクト", o, "fx", fo); FxPreview(o["fx"].S == "" ? "slash" : o["fx"].S);
+                EditorGUILayout.HelpBox("ふつうの こうげきで 出る エフェクト。ぶきに ないときは ほかの 装備の エフェクトを つかいます。", MessageType.None);
+            }
+            if (tb == 3) { EditorGUILayout.LabelField("💎 そうびしている あいだの 効果 (2かいこうげき・属性・かいしん など)", EditorStyles.boldLabel); TraitFields(o); }
+        }
+        static readonly (string v, string n)[] BCMD_C = { ("b_fight", "たたかう"), ("b_skill", "わざ (ぜんぶ)"), ("b_item", "どうぐ"), ("b_guard", "ぼうぎょ"), ("b_run", "にげる"), ("b_stance", "かまえ"), ("sk", "ひとつの わざ"), ("sg", "わざの グループ") };
+        /// <summary>キャラごとの 戦闘コマンド (actor.bcmd = [{ c, n, s, ss }])</summary>
+        void BcmdPart(JV a)
+        {
+            EditorGUILayout.LabelField("戦闘の コマンド (ならび・名前・わざを コマンドに)", EditorStyles.boldLabel);
+            if (!a["bcmd"].IsArr) a["bcmd"] = JV.Arr(); var L = a["bcmd"];
+            var SO = P["skills"].Items.Where(x => x["kind"].S != "passive").ToList();
+            if (L.Count == 0)
+            {
+                EditorGUILayout.HelpBox("いまは いつもの コマンド (たたかう・わざ・どうぐ・ぼうぎょ・にげる・かまえ) です。", MessageType.None);
+                if (GUILayout.Button("✏️ じぶんで きめる")) Do(() => { foreach (var c in new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run", "b_stance" }) { var q = JV.Obj(); q["c"] = c; L.Add(q); } dirty = true; });
+            }
+            for (int i = 0; i < L.Count; i++)
+            {
+                var q = L[i]; int ii = i;
+                EditorGUILayout.BeginHorizontal();
+                int ci = Mathf.Max(0, System.Array.FindIndex(BCMD_C, x => x.v == q["c"].S)), cn = EditorGUILayout.Popup(ci, BCMD_C.Select(x => x.n).ToArray(), GUILayout.Width(120));
+                if (cn != ci || q["c"].S == "") { q["c"] = BCMD_C[cn].v; if (q["c"].S == "sk" && q["s"].S == "" && SO.Count > 0) q["s"] = SO[0]["id"].S; if (q["c"].S == "sg" && !q["ss"].IsArr) q["ss"] = JV.Arr(); dirty = true; }
+                var nn = EditorGUILayout.TextField(q["n"].S); if (nn != q["n"].S) { q["n"] = nn; dirty = true; }
+                if (q["c"].S == "sk") { int si = Mathf.Max(0, SO.FindIndex(x => x["id"].S == q["s"].S)), sn = EditorGUILayout.Popup(si, SO.Select(x => x["name"].S).ToArray(), GUILayout.Width(120)); if (SO.Count > 0 && (sn != si || q["s"].S == "")) { q["s"] = SO[sn]["id"].S; dirty = true; } }
+                GUI.enabled = i > 0; if (GUILayout.Button("▲", GUILayout.Width(24))) Do(() => { var x = L[ii]; L.RemoveAt(ii); L.Insert(ii - 1, x); dirty = true; }); GUI.enabled = true;
+                if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { L.RemoveAt(ii); dirty = true; });
+                EditorGUILayout.EndHorizontal();
+                if (q["c"].S == "sg")
+                {
+                    if (!q["ss"].IsArr) q["ss"] = JV.Arr(); EditorGUI.indentLevel++;
+                    foreach (var sk in SO) { bool on = q["ss"].Items.Any(x => x.S == sk["id"].S), nv = EditorGUILayout.ToggleLeft(sk["name"].S, on); if (nv != on) { if (nv) q["ss"].Add(sk["id"].S); else q["ss"].Items.RemoveAll(x => x.S == sk["id"].S); dirty = true; } }
+                    EditorGUI.indentLevel--;
+                }
+            }
+            if (L.Count > 0)
+            {
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("＋ コマンドを ふやす") && L.Count < 10) Do(() => { var q = JV.Obj(); q["c"] = "sk"; q["s"] = SO.Count > 0 ? SO[0]["id"].S : ""; L.Add(q); dirty = true; });
+                if (GUILayout.Button("↩ いつもに もどす")) Do(() => { L.Items.Clear(); dirty = true; });
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.HelpBox("・ひとつの わざ: その わざを そのまま コマンドに (れい: ぬすむ・いのる)\n・わざの グループ: えらんだ わざだけを まとめて 出す (れい: まほう / とくぎ)。ここで つかった わざは「わざ」コマンドには 出ません\n・名前が からなら いつもの 名前。おぼえて いない わざの コマンドは 出ません", MessageType.None);
         }
         void SkillForm(JV o)
         {

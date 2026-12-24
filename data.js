@@ -231,6 +231,9 @@ const PCS = new Set(PCHARS.map(a => a[0]));
 // ステータスの 名前 (「設定」で かえられる)
 const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ'], ['lv', 'レベル'], ['exp', 'けいけんち'], ['gold', 'G']];
 // コマンドの 名前 (「設定」で かえられる)
+// キャラごとの 戦闘コマンド (actor.bcmd)
+const BCMD_DEF = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run', 'b_stance'];
+const BCMD_C = [['b_fight', 'たたかう'], ['b_skill', 'わざ (ぜんぶ)'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['b_stance', 'かまえ'], ['sk', 'ひとつの わざ'], ['sg', 'わざの グループ']];
 const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['m_item', 'どうぐ'], ['m_skill', 'わざ'], ['m_equip', 'そうび'], ['m_status', 'つよさ'], ['m_order', 'ならびかえ'], ['m_tac', 'さくせん'], ['m_quest', 'クエスト'], ['m_rec', 'きろく'], ['m_save', 'セーブ'], ['m_title', 'タイトルへ'], ['b_stance', 'かまえ'], ['t_new', 'はじめから'], ['t_cont', 'つづきから']];
 // まどの デザイン: [なかの 色 (r,g,b), ふちの 色]
 const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wood', '木'], ['pink', 'ピンク'], ['green', 'みどり'], ['sky', 'そら色'], ['gold', '金の ふち']];

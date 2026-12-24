@@ -495,6 +495,8 @@ namespace RPGAtelier.Tools
             if (!e["pages"].IsArr || e["pages"].Count == 0) { e["pages"] = JV.Arr(); e["pages"].Add(NewPage()); }
             if (!ReferenceEquals(selEv, e)) { selEv = e; selPage = 0; selCmd = null; }
             selPage = Mathf.Clamp(selPage, 0, e["pages"].Count - 1);
+            if (w.ezMode < 0 && !mev && !EzOk(e) && e["pages"].Items.Any(q => q["cmds"].Count > 0))
+                foreach (var z in EZK) { var d = EzDef(z.k, e); if (EzNorm(EzBuild(d)) == EzNorm(e["pages"])) { e["easy"] = d; break; } }
             if (w.ezMode < 0) w.ezMode = !mev && EzOk(e) ? 1 : 0; bool easy = w.ezMode == 1 && !mev;
 
             // ---- 上: 名前・ページ ----

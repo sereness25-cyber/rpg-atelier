@@ -143,13 +143,34 @@ namespace RPGAtelier
             return res;
         }
         // null = ひとつ前の人に もどる
+        /// <summary>わざを えらんだ あとの あいて えらび</summary>
+        async Task<Act> SkAct(JV sk)
+        {
+            string kind = sk["kind"].S;
+            if (kind == "atk" || kind == "debuff" || kind == "steal") { int tg = await PickEnemy(); return tg >= 0 ? new Act { t = "skill", s = sk, tg = tg } : null; }
+            if (kind == "heal" || kind == "cure" || kind == "buff" || kind == "revive" || kind == "mpheal") { int tg = await PickAlly(); return tg >= 0 ? new Act { t = "skill", s = sk, tg = tg } : null; }
+            return new Act { t = "skill", s = sk, tg = -1 };
+        }
         async Task<Act> PartyCmd(JV m, bool canRun)
         {
             for (;;)
             {
-                var SL = StcList(m); var BL = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run" }.Concat(SL.Count > 0 ? new[] { "b_stance" } : new string[0]).Select(CN).ToArray(); var cmds = Items(BL); cmds[4].dis = !canRun;
-                B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); int k = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
-                if (k == -1) return null;
+                var SL = StcList(m); var SKS = SkillsOf(m); var RAW = A(m["a"].S)?["bcmd"].Items.Where(q => q["c"].S != "").ToList() ?? new List<JV>();
+                if (RAW.Count == 0) RAW = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run", "b_stance" }.Select(c => { var q = JV.Obj(); q["c"] = c; return q; }).ToList();
+                var E = RAW.Where(q => (q["c"].S != "b_stance" || SL.Count > 0) && (q["c"].S != "sk" || SKS.Any(s => s["id"].S == q["s"].S)) && (q["c"].S != "sg" || SKS.Any(s => q["ss"].Items.Any(x => x.S == s["id"].S)))).ToList();
+                if (E.Count == 0) return new Act { t = "guard" };
+                var cov = new HashSet<string>(); foreach (var q in E) { if (q["c"].S == "sk") cov.Add(q["s"].S); if (q["c"].S == "sg") foreach (var x in q["ss"].Items) cov.Add(x.S); }
+                var BL = E.Select(q => q["n"].S.Trim() != "" ? q["n"].S.Trim() : q["c"].S == "sk" ? SKS.First(s => s["id"].S == q["s"].S)["name"].S : q["c"].S == "sg" ? "わざ" : CN(q["c"].S)).ToArray();
+                var cmds = Items(BL); for (int ci = 0; ci < E.Count; ci++) if (E[ci]["c"].S == "b_run") cmds[ci].dis = !canRun;
+                B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); int k0 = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
+                if (k0 == -1) return null;
+                string C = E[k0]["c"].S; int k = C == "b_fight" ? 0 : C == "b_item" ? 2 : C == "b_guard" ? 3 : C == "b_run" ? 4 : C == "b_stance" ? 5 : 1;
+                if (C == "sk")
+                {
+                    var sk = SKS.First(s => s["id"].S == E[k0]["s"].S);
+                    if (Sealed(m) || !CanUse(m, sk)) { AU.SE("buzz"); await Message(Sealed(m) ? $"{StatOf(m).name}は わざを ふうじられている！" : (!string.IsNullOrEmpty(WhyNot(m, sk)) ? WhyNot(m, sk) : "いまは つかえない！")); continue; }
+                    var r = await SkAct(sk); if (r != null) return r; continue;
+                }
                 if (k == 5)
                 {
                     string cur = SL.Any(s => s["id"].S == m["stance"].S) ? m["stance"].S : "";
@@ -161,12 +182,10 @@ namespace RPGAtelier
                 if (k == 0) { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "atk", tg = tg }; }
                 if (k == 1)
                 {
-                    var L = SkillsOf(m); if (L.Count == 0 || Sealed(m)) { AU.SE("buzz"); if (Sealed(m)) await Message($"{StatOf(m).name}は わざを ふうじられている！"); continue; }
+                    var q0 = E[k0]; var L = C == "sg" ? SKS.Where(s => q0["ss"].Items.Any(x => x.S == s["id"].S)).ToList() : SKS.Where(s => !cov.Contains(s["id"].S)).ToList();
+                    if (L.Count == 0 || Sealed(m)) { AU.SE("buzz"); if (Sealed(m)) await Message($"{StatOf(m).name}は わざを ふうじられている！"); continue; }
                     int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WhyNot(m, s) }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
-                    if (j < 0) continue; var sk = L[j]; string kind = sk["kind"].S;
-                    if (kind == "atk" || kind == "debuff" || kind == "steal") { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
-                    if (kind == "heal" || kind == "cure" || kind == "buff" || kind == "revive" || kind == "mpheal") { int tg = await PickAlly(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
-                    return new Act { t = "skill", s = sk, tg = -1 };
+                    if (j < 0) continue; var r = await SkAct(L[j]); if (r != null) return r; continue;
                 }
                 if (k == 2)
                 {
@@ -184,10 +203,16 @@ namespace RPGAtelier
             var c = Party.FirstOrDefault(x => x != m && x["hp"].I > 0 && TSum(x, "cover") > 0 && Rand() * 100 < TSum(x, "cover")); if (c == null) return m;
             AU.SE("shield"); await say($"{StatOf(c).name}は {StatOf(m).name}を かばった！", 450); return c;
         }
+        /// <summary>ふつうの こうげきの エフェクト: その手の ぶき → ほかの ぶき → ほかの 装備 → きりつけ</summary>
+        string AtkFx(JV m, JV w = null)
+        {
+            if (w != null && w["fx"].S != "") return w["fx"].S; var g = GearOf(m).ToList();
+            var q = g.FirstOrDefault(x => x["kind"].S == "weapon" && x["fx"].S != "") ?? g.FirstOrDefault(x => x["fx"].S != ""); return q != null ? q["fx"].S : "slash";
+        }
         async Task CounterM(JV m, BEn b, Func<string, double, Task> say)
         {
             double p = TSum(m, "cnt"); if (p <= 0 || m["hp"].I <= 0 || b.hp <= 0 || Rand() * 100 >= p) return; var s = StatOf(m);
-            await say($"{s.name}の はんげき！", 400); AddFx("slash", b.x, b.cy); await Sleep(150);
+            await say($"{s.name}の はんげき！", 400); AddFx(AtkFx(m), b.x, b.cy); await Sleep(150);
             await HitEnemy(b, Math.Max(1, (int)Round((s.atk * Bm(m, "atk") - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15))), say, false);
         }
         async Task CounterE(BEn b, JV m, Func<string, double, Task> say)
@@ -458,9 +483,9 @@ namespace RPGAtelier
                     if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); continue; }
                     bool crit = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em = ElMul(b.e, elw), sa = (dw && h < ws.Count ? s.atk - wsum + ws[h]["val"].I : s.atk) * Bm(m, "atk");
                     double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
-                    if (em == 0) { AddFx("slash", b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
+                    if (em == 0) { AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
                     int d = Math.Max(1, (int)Round(dd * em * sm * EnvMul(elw))); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }
-                    AddFx("slash", b.x, b.cy); await Sleep(200);
+                    AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await Sleep(200);
                     if (em > 1) await say("こうかは ばつぐんだ！", 400); else if (em < 1) await say($"{b.name}には あまり きかない…", 400);
                     await HitEnemy(b, d, say, crit); if (em > 1) await BrkHit(b, say); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say); await AddsHit(gA, b, say); await CounterE(b, m, say); if (m["hp"].I <= 0) return;
                 }
