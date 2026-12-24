@@ -28,13 +28,39 @@ namespace RPGAtelier
         public bool Running => alive;
 
         /* ---------- タイトル・おわり ---------- */
-        string SavePath => Path.Combine(Application.persistentDataPath, "saves", "rpgatelier-" + GameData.Safe(P["id"].S) + ".json");
-        void Save()
+        // セーブは 3つ まで (0ばんは まえからの ファイル = いままでの セーブも そのまま つかえる)
+        const int NSLOT = 3;
+        string SavePath(int i) => Path.Combine(Application.persistentDataPath, "saves", "rpgatelier-" + GameData.Safe(P["id"].S) + (i > 0 ? "-s" + i : "") + ".json");
+        JV ReadSlot(int i) { try { var p = SavePath(i); if (!File.Exists(p)) return null; var d = JV.Parse(File.ReadAllText(p)); return d["party"].IsArr ? d : null; } catch { return null; } }
+        void Save(int i)
         {
-            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, st.ToJson()); }
+            st["slot"] = i;
+            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(i))); File.WriteAllText(SavePath(i), st.ToJson()); }
             catch (Exception e) { Debug.LogWarning("セーブできませんでした: " + e.Message); }
         }
-        bool HasSave() { try { return File.Exists(SavePath); } catch { return false; } }
+        bool HasSave() { for (int i = 0; i < NSLOT; i++) if (ReadSlot(i) != null) return true; return false; }
+        static string PtStr(double s) { int n = (int)Math.Floor(s); return $"{n / 3600}:{(n / 60) % 60:00}"; }
+        async Task<int> SlotPick(string title, bool load)
+        {
+            var L = new List<CI>();
+            for (int i = 0; i < NSLOT; i++)
+            {
+                var d = ReadSlot(i); if (d == null) { L.Add(new CI { t = $"{i + 1}:  ----  からっぽ  ----", dis = load }); continue; }
+                var m0 = d["party"].Count > 0 ? d["party"][0] : null; var a = m0 != null ? A(m0["a"].S) : null; var mp = Find(P["maps"], d["map"].S);
+                L.Add(new CI { t = $"{i + 1}: {(a != null ? a["name"].S : "?")}  L{(m0 != null ? m0["lv"].I : 1)}  {(mp != null ? mp["name"].S : "")}", r = PtStr(d["pt"].D) });
+            }
+            int sel = st != null ? st["slot"].I : 0; if (load && ReadSlot(sel) == null) sel = Enumerable.Range(0, NSLOT).FirstOrDefault(i => ReadSlot(i) != null);
+            return await Choose(L, new CO { title = title, x = 12, y = 40, w = W - 24, sel = sel });
+        }
+        async Task SaveMenu()
+        {
+            for (; ; )
+            {
+                int i = await SlotPick("どこに セーブする？", false); if (i < 0) return;
+                if (ReadSlot(i) != null && !await AskYN($"{i + 1}ばんに うわがき しますか？")) continue;
+                Save(i); AU.SE("save"); await Message($"{i + 1}ばんに セーブしました。"); return;
+            }
+        }
         class MapFx { public Mover tg; public Texture2D im; public double t0; public float sz; }
         readonly List<MapFx> mapFx = new List<MapFx>();
         readonly List<Action> fxDraw = new List<Action>();
@@ -58,8 +84,8 @@ namespace RPGAtelier
                 if (k == 0) { st = NewGame(); break; }
                 if (k == 1)
                 {
-                    try { st = JV.Parse(File.ReadAllText(SavePath)); foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
-                    catch (Exception e) { Debug.LogWarning(e.Message); }
+                    int si = await SlotPick("どれから はじめる？", true); var d = si >= 0 ? ReadSlot(si) : null;
+                    if (d != null) { st = d; st["slot"] = si; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
                 }
             }
             await FadeTo(1, 400); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 400);
@@ -102,6 +128,7 @@ namespace RPGAtelier
         void Step(float dt)
         {
             t += dt; if (shakeT > 0) shakeT -= dt;
+            if (st != null && mode != "title" && mode != "gameover" && st["party"].IsArr) st["pt"] = st["pt"].D + dt;
             if (flashA > 0) flashA = Mathf.Max(0, flashA - dt * (mode == "battle" ? 2.5f : 2f));
             if (mode != "map" || map == null) return;
             if (pl.moving)

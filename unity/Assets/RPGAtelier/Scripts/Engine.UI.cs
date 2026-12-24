@@ -359,7 +359,7 @@ namespace RPGAtelier
                         };
                         UI.Add(u); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("cancel");
                     }
-                    if (k == 4) { Save(); AU.SE("save"); await Message("セーブしました。"); }
+                    if (k == 4) await SaveMenu();
                     if (k == 5)
                     {
                         if (await AskYN("タイトルに もどりますか？")) { RmUI(pw); RmUI(gw); busy = false; await Title(); return; }

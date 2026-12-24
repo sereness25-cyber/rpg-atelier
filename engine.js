@@ -204,7 +204,7 @@ const ENG = (() => {
     face: (c, e) => { if (e && e.pg) e.dir = +c.dir; },
     flash: async () => { flashA = 1; AU.se('magic'); await sleep(300); },
     shake: async () => { shakeT = 0.5; AU.se('crit'); await sleep(500); },
-    save: async () => { const i = await askYN('セーブしますか？'); if (i) { save(); AU.se('save'); await message('セーブしました。'); } },
+    save: async () => { if (await askYN('セーブしますか？')) await saveMenu(); },
     end: async c => { await ending(c.text); return 'stop'; },
     gameover: async () => { await gameOver(); return 'stop'; },
   };
@@ -363,7 +363,7 @@ const ENG = (() => {
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
         if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const sl = await choose([{ t: 'ぶき', r: IT(m.wpn) ? IT(m.wpn).name : 'なし' }, { t: 'よろい', r: IT(m.arm) ? IT(m.arm).name : 'なし' }, { t: 'アクセサリー', r: IT(m.acc) ? IT(m.acc).name : 'なし' }], { x: 4, y: 24, w: 170, title: stat(m).name + ` こうげき${stat(m).atk} ぼうぎょ${stat(m).def}` }); if (sl < 0) break; const slot = ['wpn', 'arm', 'acc'][sl], kind = ['weapon', 'armor', 'acc'][sl], L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue; if (m[slot]) st.items[m[slot]] = (st.items[m[slot]] || 0) + 1; m[slot] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
         if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['アクセサリー', IT(m.acc) ? IT(m.acc).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 8.8, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 8.8, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
-        if (k === 4) { save(); AU.se('save'); await message('セーブしました。'); }
+        if (k === 4) { await saveMenu(); }
         if (k === 5) { if (await askYN(opts.test ? 'テストプレイを おわりますか？' : 'タイトルに もどりますか？')) { rmUI(pw); rmUI(gw); busy = false; if (opts.test && opts.onQuit) return opts.onQuit(); return title(); } }
       }
     } finally { rmUI(pw); rmUI(gw); }
@@ -623,16 +623,25 @@ const ENG = (() => {
   };
 
   /* ---------- タイトル・おわり ---------- */
-  const SAVE = () => 'rpgatelier-save:' + P.id + (opts.test ? ':test' : '');
-  const save = () => { try { localStorage.setItem(SAVE(), JSON.stringify(st)); } catch {} };
-  const hasSave = () => { try { return !!localStorage.getItem(SAVE()); } catch { return false; } };
+  // セーブは 3つ まで (0ばんは まえからの 場所 = いままでの セーブも そのまま つかえる)
+  const NSLOT = 3, SAVE = i => 'rpgatelier-save:' + P.id + (opts.test ? ':test' : '') + (i ? ':s' + i : '');
+  const readSlot = i => { try { const d = JSON.parse(localStorage.getItem(SAVE(i))); return d && d.party ? d : null; } catch { return null; } };
+  const save = i => { st.slot = i; st.at = Date.now(); try { localStorage.setItem(SAVE(i), JSON.stringify(st)); } catch {} };
+  const hasSave = () => [0, 1, 2].some(i => readSlot(i));
+  const ptStr = s => { s = Math.floor(s || 0); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; };
+  const slotPick = async (title, load) => {
+    const L = [...Array(NSLOT)].map((_, i) => { const d = readSlot(i); if (!d) return { t: `${i + 1}:  ----  からっぽ  ----`, dis: load }; const m0 = d.party[0], a = m0 && A(m0.a), mp = P.maps.find(m => m.id === d.map); return { t: `${i + 1}: ${a ? a.name : '?'}  L${m0 ? m0.lv : 1}  ${mp ? mp.name : ''}`, r: ptStr(d.pt) }; });
+    const fs = readSlot(st && st.slot | 0) ? (st.slot | 0) : 0;
+    return choose(L, { title, x: 12, y: 40, w: W - 24, sel: load ? Math.max(0, L.findIndex((x, i) => readSlot(i) && i === fs)) : (st && st.slot) | 0 });
+  };
+  const saveMenu = async () => { for (;;) { const i = await slotPick('どこに セーブする？'); if (i < 0) return false; if (readSlot(i) && !(await askYN(`${i + 1}ばんに うわがき しますか？`))) continue; save(i); AU.se('save'); await message(`${i + 1}ばんに セーブしました。`); return true; } };
   const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).slice(0, PMAX(P)).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, v: {}, steps: 0 });
   const title = async () => {
     mode = 'title'; busy = true; UI = []; fadeA = 0; B = null; AU.bgm(P.title.bgm || 'title');
     for (;;) {
       const k = await choose(['はじめから', { t: 'つづきから', dis: !hasSave() }], { x: W / 2 - 46, y: H - 50, w: 92, cancel: false, sel: hasSave() ? 1 : 0 });
       if (k === 0) { st = newGame(); break; }
-      if (k === 1) { try { st = JSON.parse(localStorage.getItem(SAVE())); break; } catch {} }
+      if (k === 1) { const i = await slotPick('どれから はじめる？', true); const d = i >= 0 && readSlot(i); if (d) { st = d; st.slot = i; break; } }
     }
     await fadeTo(1, 400); start(st.map, st.x, st.y); await fadeTo(0, 400);
   };
@@ -715,6 +724,7 @@ const ENG = (() => {
     if (fadeA > 0) { c.fillStyle = `rgba(0,0,0,${fadeA})`; c.fillRect(-10, -10, W + 20, H + 20); }
   };
   const update = dt => {
+    if (st && mode !== 'title' && mode !== 'gameover') st.pt = (st.pt || 0) + dt;
     t += dt; if (shakeT > 0) shakeT -= dt; if (flashA > 0 && mode !== 'battle') flashA = Math.max(0, flashA - dt * 2); else if (flashA > 0) flashA = Math.max(0, flashA - dt * 2.5);
     if (mode !== 'map' || !map) return;
     if (pl.moving) { pl.mv += dt * SPD; if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }

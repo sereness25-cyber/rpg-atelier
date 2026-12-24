@@ -597,7 +597,7 @@ namespace RPGAtelier
                 case "face": if (e != null && e.pg != null) e.dir = c["dir"].I; return null;
                 case "flash": flashA = 1; AU.SE("magic"); await Sleep(300); return null;
                 case "shake": shakeT = 0.5f; AU.SE("crit"); await Sleep(500); return null;
-                case "save": if (await AskYN("セーブしますか？")) { Save(); AU.SE("save"); await Message("セーブしました。"); } return null;
+                case "save": if (await AskYN("セーブしますか？")) await SaveMenu(); return null;
                 case "end": await Ending(c["text"].S); return "stop";
                 case "gameover": await GameOver(); return "stop";
             }
