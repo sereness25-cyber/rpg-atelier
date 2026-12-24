@@ -325,3 +325,10 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .ezgrid button span { font-size: 22px; } .ezgrid button b { font-size: 14px; } .ezgrid button small { font-size: 11px; color: var(--tx2); line-height: 1.35; }
 .ezhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--bg2); border-radius: 12px; padding: 8px 10px; margin: 4px 0 8px; }
 .ezhead span { font-size: 22px; } .ezhead b { font-size: 15px; } .ezhead small { flex: 1 1 100%; color: var(--tx2); font-size: 11px; order: 3; } .ezhead .btn { margin-left: auto; }
+
+/* イベントを おく: かんたん作成も イベント作成も おなじ 大きさで コンパクトに */
+.place [data-pane] { min-height: 272px; }
+.place .cgrid { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.place .cbtn { padding: 6px 2px; font-size: 11px; border-radius: 10px; line-height: 1.25; text-align: center; min-height: 58px; justify-content: center; }
+.place .cbtn span { font-size: 19px; }
+.place .note { margin: 4px 0; font-size: 12px; }

@@ -891,7 +891,7 @@ const Editor = {
     if (ev) return editEvent(Editor.P, m, ev, r => { if (!r) return; Editor.snap(); if (r === 'delete') m.events.splice(m.events.indexOf(ev), 1); else Object.assign(ev, r); Editor.save(); Editor.draw(); });
     const pm = localStorage.getItem('rpgPlaceMode') === 'full' ? 'full' : 'easy', clipB = Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : '';
     const partsH = (Editor.P.parts || []).length ? `<p class="note">📦 部品箱 (✕で 部品箱から けす)</p><div class="cgrid">${Editor.P.parts.map(q => `<button class="cbtn part" data-p="${q.id}"><span>${partIcon(q.ev)}</span>${esc(q.name)}<i class="pdel" data-pd="${q.id}">✕</i></button>`).join('')}</div>` : '';
-    const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>
+    const body = h(`<div class="place"><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>
       <div class="evmode"><button data-m="easy">✨ かんたん作成</button><button data-m="full">🛠 イベント作成</button></div>
       <div data-pane="easy"><p class="note">しゅるいを えらぶと、項目を うめるだけで できます。</p><div class="cgrid">${Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}</div></div>
       <div data-pane="full"><p class="note">からっぽの イベントから、ページ・条件・コマンドを じぶんで くみたてます。</p><div class="cgrid"><button class="cbtn" data-k="blank"><span>🛠</span>からっぽから つくる</button>${clipB}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div>${partsH}</div></div>`);
