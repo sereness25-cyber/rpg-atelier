@@ -364,3 +364,23 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 #dlist .drow .tag { position: absolute; top: 2px; right: 4px; font-size: 9px; padding: 1px 4px; }
 #dlist .drow { position: relative; }
 .dform .frow.hdr { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 6px 2px 0; }
+
+/* 設定: コンパクトに */
+#setBody .stabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 2px 0 6px; }
+#setBody .stabs::-webkit-scrollbar { display: none; }
+#setBody .stabs button { flex: none; padding: 5px 10px; font-size: 12px; }
+#setBody .tprev { max-width: 230px; margin: 4px auto 6px; }
+#setBody .tprev canvas { width: 100%; height: auto; }
+#setBody .sgrp { margin: 8px 0 4px; font-size: 13px; }
+#setBody .form { gap: 6px 8px; margin: 4px 0 8px; }
+#setBody .frow { padding: 5px 8px; gap: 2px; border-radius: 8px; }
+#setBody .fl { font-size: 11px; line-height: 1.3; }
+#setBody .inp { padding: 6px 8px; border-radius: 8px; }
+#setBody .frow.chk { padding: 4px 8px; gap: 6px; }
+#setBody .frow.chk input { width: 18px; height: 18px; }
+#setBody .frow.chk .fl { font-size: 13px; }
+#setBody .frow.hdr { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 6px 2px 0; margin-top: 4px; }
+#setBody .frow.hdr .fl { font-size: 13px; }
+#setBody .checks { gap: 2px 8px; font-size: 13px; }
+#setBody .note { font-size: 11px; margin: 2px 0; }
+#setBody .btn { padding-top: 7px; padding-bottom: 7px; }
