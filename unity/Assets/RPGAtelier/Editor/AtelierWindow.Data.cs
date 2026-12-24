@@ -550,7 +550,7 @@ namespace RPGAtelier.Tools
             NameListF("じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)", "els", "el", "＋ 属性を つくる", new[] { "el", "weak", "res", "nul", "elw", "elr" });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
-            IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu");
+            IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu"); BoolF("🧭 ミニマップを 右上に 出す", P, "mini");
             if (GUILayout.Button("＋ 盾・頭・体・足の 欄を まとめて たす", GUILayout.Width(300))) Do(() =>
             {
                 if (!P["slots"].IsArr || P["slots"].Count == 0) { var arr = JV.Arr(); foreach (var s0 in GameData.Slots(P, null)) { var q = JV.Obj(); q["n"] = s0.n; q["t"] = s0.t; arr.Add(q); } P["slots"] = arr; }

@@ -262,6 +262,7 @@ const ENG = (() => {
     join: async c => { const a = A(c.a); if (!a) return; const n = [...st.party, ...RES()].filter(m => m.a === c.a).length;
       if (c.a[0] === '@' ? n >= Math.max(1, a.mon.jmax | 0) : n > 0) return; await addMember(c.a, c.lv || (c.a[0] === '@' ? a.lv : 0), a.name); },
     craft: async c => craft(c.ids),
+    mini: async c => { st.miniOff = !c.on; },
     cook: async c => craft(c.ids, c),
     fish: async c => fish(c),
     hilo: async c => hilo(c),
@@ -1059,6 +1060,28 @@ const ENG = (() => {
     if (wt === 'storm' && Math.floor(t * 0.7) % 7 === 0 && (t * 0.7) % 1 < 0.08) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-10, -10, W + 20, H + 20); }
     if (st.timer) { const s = Math.max(0, Math.ceil(st.timer.t)), txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; winBox(c, W - 52, 4, 48, 18); tx(c, txt, W - 28, 8, '#ffffff', 10, 'center'); }
   };
+  // ミニマップ: タイルの 平均の 色で 1マス 1ドットの 絵を つくり、まわりを 2ばいで 右上に かく
+  const tAvg = new Map(); let miniCv = null, miniFor = null;
+  const avgOf = cvT => { if (!cvT) return '#000'; const k = cvT; if (tAvg.has(k)) return tAvg.get(k); const o = document.createElement('canvas'); o.width = o.height = 1; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cvT, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; const col = `rgb(${d[0]},${d[1]},${d[2]})`; tAvg.set(k, col); return col; };
+  const buildMini = () => {
+    const o = document.createElement('canvas'); o.width = map.w; o.height = map.h; const g = o.getContext('2d');
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const u = map.L1[y * map.w + x]; const top = u && TILES[u] ? tileCv(u, 0) : tileAt0(map, x, y, 0); g.fillStyle = avgOf(top); g.fillRect(x, y, 1, 1); if (u && TILES[u] && !TILES[u].p) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 1, 1); } }
+    miniCv = o; miniFor = map;
+  };
+  const miniOn = () => P.mini && !map.noMini && !st.miniOff && !UI.some(u => u.type !== 'msg');
+  const drawMini = c => {
+    if (miniFor !== map) buildMini();
+    const Z = 2, vw = 30, vh = 22, bw = vw * Z + 4, bh = vh * Z + 4, x0 = W - bw - 4, y0 = 4;
+    const cxT = Math.max(0, Math.min(Math.max(0, map.w - vw), pl.x - (vw >> 1))), cyT = Math.max(0, Math.min(Math.max(0, map.h - vh), pl.y - (vh >> 1)));
+    c.save(); c.globalAlpha = 0.85; c.fillStyle = '#000'; c.fillRect(x0, y0, bw, bh); c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh - 1);
+    const sw = Math.min(vw, map.w), sh = Math.min(vh, map.h), ox = x0 + 2 + (vw - sw) * Z / 2, oy = y0 + 2 + (vh - sh) * Z / 2;
+    c.imageSmoothingEnabled = false; c.drawImage(miniCv, cxT, cyT, sw, sh, ox, oy, sw * Z, sh * Z); c.globalAlpha = 1;
+    const inV = (x, y) => x >= cxT && y >= cyT && x < cxT + sw && y < cyT + sh;
+    evs.forEach(e => { if (!e.pg || e.gone || !e.pg.spr || e.pg.spr === 'none' || e.pg.spr.startsWith('o:') || !inV(e.x, e.y)) return; c.fillStyle = '#ffe680'; c.fillRect(ox + (e.x - cxT) * Z, oy + (e.y - cyT) * Z, Z, Z); });
+    for (const [o2, col] of [[st.ship, '#8ad0ff'], [st.air, '#ff9ad0']]) if (o2 && o2.map === map.id && inV(o2.x, o2.y) && !(o2 === st.ship && st.riding) && !(o2 === st.air && st.flying)) { c.fillStyle = col; c.fillRect(ox + (o2.x - cxT) * Z, oy + (o2.y - cyT) * Z, Z, Z); }
+    { c.fillStyle = Math.floor(t * 3) % 2 ? '#ff3a3a' : '#ffffff'; c.fillRect(ox + (pl.x - cxT) * Z - 1, oy + (pl.y - cyT) * Z - 1, Z + 2, Z + 2); }
+    c.restore();
+  };
   const render = () => {
     const c = cx; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
     const sx = shakeT > 0 ? (Math.random() - 0.5) * 6 : 0, sy = shakeT > 0 ? (Math.random() - 0.5) * 4 : 0;
@@ -1086,6 +1109,7 @@ const ENG = (() => {
     if (mode === 'gameover') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); tx(c, 'GAME OVER', W / 2, H / 2 - 12, '#ff4a4a', 20, 'center'); }
     if (mode === 'end') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); const k = Math.min(1, (performance.now() - endT) / 1500); c.globalAlpha = k; const L = wrap(endText, W - 30, 12); L.forEach((l, i) => tx(c, l, W / 2, H / 2 - L.length * 9 + i * 18, '#ffffff', 12, 'center')); c.globalAlpha = 1; }
     if (pic && pic.im) { const im = pic.im, k = Math.min(W / im.width, H / im.height); c.save(); c.globalAlpha = pic.a; c.imageSmoothingEnabled = true; c.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); c.restore(); }
+    if (mode === 'map' && map && st && miniOn()) drawMini(c);
     UI.forEach(u => u.draw && u.draw(c));
     if (mode === 'battle' && B) drawFxB(c);
     if (achPop && performance.now() - achPop.t < 2600) { winBox(c, 30, 4, W - 60, 22); tx(c, '★ じっせき たっせい！ ' + achPop.n, W / 2, 11, '#ffe680', 9, 'center'); }

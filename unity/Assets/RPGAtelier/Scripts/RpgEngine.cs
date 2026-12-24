@@ -251,6 +251,7 @@ namespace RPGAtelier
                     Gfx.Alpha = 1;
                 }
                 if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
+                if (mode == "map" && map != null && st != null && MiniOn()) DrawMini();
                 foreach (var u in UI.ToList()) u.draw?.Invoke();
                 if (mode == "battle" && B != null) DrawFxB();
                 if (achPopN != null && Now - achPopT < 2600) { Gfx.Box(30, 4, W - 60, 22); Tx("★ じっせき たっせい！ " + achPopN, W / 2, 11, "#ffe680", 9, 1); }

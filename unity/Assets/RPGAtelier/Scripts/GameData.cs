@@ -209,6 +209,17 @@ namespace RPGAtelier
             for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) px[y * 16 + x] = raw[(15 - y) * 16 + x];
             return tilePx[key] = px;
         }
+        readonly Dictionary<long, Color32> tileAvg = new Dictionary<long, Color32>();
+        /// <summary>タイルの 平均の 色 (ミニマップ用)</summary>
+        public Color32 TileAvg(int id, int[] n = null)
+        {
+            if (!tileInfo.ContainsKey(id)) return new Color32(0, 0, 0, 255);
+            var tex = n != null ? TileAuto(id, 0, n) : null; long key = tex != null ? -1 - tex.GetInstanceID() * 1L : id;
+            if (tileAvg.TryGetValue(key, out var c)) return c;
+            Color32[] px = tex != null ? tex.GetPixels32() : TilePx(id, 0); double r = 0, g = 0, b = 0, a = 0;
+            foreach (var q in px) { double w = q.a / 255.0; r += q.r * w; g += q.g * w; b += q.b * w; a += w; }
+            if (a <= 0) a = 1; c = new Color32((byte)(r / a), (byte)(g / a), (byte)(b / a), 255); return tileAvg[key] = c;
+        }
         public static int[] Neighbors(Func<int, int, int> at, int w, int h, int x, int y)
         {
             var n = new int[8]; for (int k = 0; k < 8; k++) { int X = x + NB8[k][0], Y = y + NB8[k][1]; n[k] = X < 0 || Y < 0 || X >= w || Y >= h ? -1 : at(X, Y); } return n;

@@ -272,6 +272,36 @@ namespace RPGAtelier
             int a = L0[y * w + x], b = L1[y * w + x];
             return (a == 5 || a == 6) && !(b != 0 && G.tileInfo.TryGetValue(b, out var bt) && !bt.pass) && !evs.Any(e => Blocks(e) && e.x == x && e.y == y);
         }
+        // ミニマップ: 1マス 1ドットの 絵を つくって、まわりを 2ばいで 右上に かく
+        Texture2D miniTex; JV miniFor;
+        bool MiniOn() => P["mini"].B && !map["noMini"].B && !st["miniOff"].B && !UI.Any(u => !(u is MsgWin));
+        void BuildMini()
+        {
+            int w = map["w"].I, h = map["h"].I; var px = new Color32[w * h];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x, u = L1[i]; Color32 c;
+                    if (u != 0 && G.tileInfo.TryGetValue(u, out var ti)) { c = G.TileAvg(u); if (!ti.pass) c = new Color32((byte)(c.r * 0.65), (byte)(c.g * 0.65), (byte)(c.b * 0.65), 255); }
+                    else { int xx = x, yy = y; c = G.TileAvg(L0[i], GameData.Neighbors((X, Y) => L0[Y * w + X], w, h, xx, yy)); }
+                    px[(h - 1 - y) * w + x] = c;
+                }
+            if (miniTex != null) Destroy(miniTex);
+            miniTex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; miniTex.SetPixels32(px); miniTex.Apply(false); miniFor = map;
+        }
+        void DrawMini()
+        {
+            if (!ReferenceEquals(miniFor, map) || miniTex == null) BuildMini();
+            int Z = 2, vw = 30, vh = 22, bw = vw * Z + 4, bh = vh * Z + 4; float x0 = W - bw - 4, y0 = 4; int mw = map["w"].I, mh = map["h"].I;
+            int cxT = Math.Max(0, Math.Min(Math.Max(0, mw - vw), pl.x - vw / 2)), cyT = Math.Max(0, Math.Min(Math.Max(0, mh - vh), pl.y - vh / 2));
+            Gfx.Rect(x0, y0, bw, bh, "#000000", 0.85f); Gfx.Rect(x0, y0, bw, 1, "#ffffff"); Gfx.Rect(x0, y0 + bh - 1, bw, 1, "#ffffff"); Gfx.Rect(x0, y0, 1, bh, "#ffffff"); Gfx.Rect(x0 + bw - 1, y0, 1, bh, "#ffffff");
+            int sw = Math.Min(vw, mw), sh = Math.Min(vh, mh); float ox = x0 + 2 + (vw - sw) * Z / 2f, oy = y0 + 2 + (vh - sh) * Z / 2f;
+            Gfx.Img(miniTex, cxT, cyT, sw, sh, ox, oy, sw * Z, sh * Z, 0.9f, false);
+            bool InV(int x, int y) => x >= cxT && y >= cyT && x < cxT + sw && y < cyT + sh;
+            foreach (var e in evs) { if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none" || sp.StartsWith("o:") || !InV(e.x, e.y)) continue; Gfx.Rect(ox + (e.x - cxT) * Z, oy + (e.y - cyT) * Z, Z, Z, "#ffe680"); }
+            if (ShipOn && !st["riding"].B && InV(st["ship"]["x"].I, st["ship"]["y"].I)) Gfx.Rect(ox + (st["ship"]["x"].I - cxT) * Z, oy + (st["ship"]["y"].I - cyT) * Z, Z, Z, "#8ad0ff");
+            if (AirOn && !st["flying"].B && InV(st["air"]["x"].I, st["air"]["y"].I)) Gfx.Rect(ox + (st["air"]["x"].I - cxT) * Z, oy + (st["air"]["y"].I - cyT) * Z, Z, Z, "#ff9ad0");
+            Gfx.Rect(ox + (pl.x - cxT) * Z - 1, oy + (pl.y - cyT) * Z - 1, Z + 2, Z + 2, Mathf.FloorToInt(t * 3) % 2 == 1 ? "#ff3a3a" : "#ffffff");
+        }
         void LoadMap(string id, int x, int y, int? dir)
         {
             map = Find(P["maps"], id) ?? P["maps"][0];
@@ -591,6 +621,7 @@ namespace RPGAtelier
                         await AddMember(aid, c["lv"].I > 0 ? c["lv"].I : mon ? a["lv"].I : 0, a["name"].S); return null;
                     }
                 case "craft": await Craft(c["ids"]); return null;
+                case "mini": st["miniOff"] = !c["on"].B; return null;
                 case "cook": await Craft(c["ids"], c); return null;
                 case "fish": await Fish(c); return null;
                 case "hilo": await HiLo(c); return null;
