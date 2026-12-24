@@ -638,34 +638,65 @@ namespace RPGAtelier
                 return;
             }
         }
+        // 勝ったとき: けいけんち・お金・おとした アイテムを くばり、リザルト画面に まとめて 出す (P.noResult で むかしの メッセージ)
+        double ExpFrac(JV m) { int lv = m["lv"].I; if (lv >= 99) return 1; int a = ExpFor(lv, m), b = ExpFor(lv + 1, m); return Math.Max(0, Math.Min(1, (m["exp"].I - a) / (double)Math.Max(1, b - a))); }
+        class ResRow { public JV m; public int lv0; public double f0, f1; public string up = ""; public bool dead; }
         async Task Victory()
         {
             AU.BGM("victory"); B.text = "";
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
             int exp = (int)Round(B.en.Sum(b => b.e["exp"].I) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I) * up("goldUp"));
-            await Message($"まものたちを やっつけた！\n{exp}ポイントの {TM("exp")}を かくとく。\n{gold}{GN()}を てにいれた！");
             st["gold"] = st["gold"].I + gold;
+            var got = new List<(JV it, string who)>();
+            void AddI(JV it, string who) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; got.Add((it, who)); }
+            foreach (var b in B.en) if (b.e["drop"].B && Rand() * 100 < b.e["rate"].D) { var it = IT(b.e["drop"].S); if (it != null) AddI(it, b.name); }
+            foreach (var b in B.en) foreach (var d in b.e["drops"].Items.ToList()) { var it = IT(d["id"].S); if (it != null && Rand() * 100 < d["n"].D) AddI(it, b.name); }
+            var rows = new List<ResRow>(); var learn = new List<string>();
             foreach (var m in Party.ToList())
             {
-                if (m["hp"].I <= 0) continue; m["exp"] = m["exp"].I + exp; var s0 = SkillsAll(m).Select(s => s["id"].S).ToList();
-                while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99)
-                {
-                    var a = StatOf(m); m["lv"] = m["lv"].I + 1; var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; AU.SE("lvup");
-                    await Message($"{b.name}は {TM("lv")}{m["lv"].I}に あがった！\n{TM("hp")}+{b.hp - a.hp} {TM("atk")}+{b.atk - a.atk} {TM("def")}+{b.def - a.def}");
-                    foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); await Message($"{b.name}は {s["name"].S}を おぼえた！"); }
-                }
+                var r = new ResRow { m = m, lv0 = m["lv"].I, f0 = ExpFrac(m), dead = m["hp"].I <= 0 }; rows.Add(r); if (r.dead) { r.f1 = r.f0; continue; }
+                m["exp"] = m["exp"].I + exp; var s0 = SkillsAll(m).Select(s => s["id"].S).ToList(); var a = StatOf(m);
+                while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99) { var x = StatOf(m); m["lv"] = m["lv"].I + 1; var y = StatOf(m); m["hp"] = m["hp"].I + y.hp - x.hp; m["mp"] = m["mp"].I + y.mp - x.mp; }
+                var b2 = StatOf(m); if (m["lv"].I > r.lv0) r.up = $"{TM("hp")}+{b2.hp - a.hp} {TS1("atk")}+{b2.atk - a.atk} {TS1("def")}+{b2.def - a.def}"; r.f1 = ExpFrac(m);
+                foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); learn.Add($"{b2.name}は {s["name"].S}を おぼえた！"); }
             }
-            foreach (var b in B.en)
-                if (b.e["drop"].B && Rand() * 100 < b.e["rate"].D)
+            if (P["noResult"].B)
+            {
+                await Message($"まものたちを やっつけた！\n{exp}ポイントの {TM("exp")}を かくとく。\n{gold}{GN()}を てにいれた！");
+                foreach (var r in rows) if (r.up != "") { AU.SE("lvup"); await Message($"{StatOf(r.m).name}は {TM("lv")}{r.m["lv"].I}に あがった！\n{r.up}"); }
+                foreach (var l in learn) await Message(l);
+                foreach (var g in got) { AU.SE("item"); await Message($"{g.who}は {g.it["name"].S}を おとしていった！"); }
+            }
+            else
+            {
+                double t0 = Now; var iL = got.GroupBy(g => g.it["name"].S).Select(gr => gr.Key + (gr.Count() > 1 ? "×" + gr.Count() : "")).ToList();
+                bool anyUp = rows.Any(r => r.up != ""); bool played = false;
+                var u = new UIEl
                 {
-                    var it = IT(b.e["drop"].S);
-                    if (it != null) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; AU.SE("item"); await Message($"{b.name}は {it["name"].S}を おとしていった！"); }
-                }
-            foreach (var b in B.en) foreach (var d in b.e["drops"].Items.ToList())
-                {
-                    var it = IT(d["id"].S); if (it != null && Rand() * 100 < d["n"].D) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; AU.SE("item"); await Message($"{b.name}は {it["name"].S}を おとしていった！"); }
-                }
+                    draw = () =>
+                    {
+                        float k = Mathf.Min(1, (float)((Now - t0) / 700)); int n = rows.Count; float rh = n > 4 ? 14 : 18, x0 = 12, ww = W - 24, hh = 44 + (iL.Count > 0 ? 12 : 0) + n * rh + 14, y0 = Mathf.Max(4, (H - hh) / 2 - 6);
+                        if (!played && k >= 0.6f) { played = true; if (anyUp) AU.SE("lvup"); else if (got.Count > 0) AU.SE("item"); }
+                        Gfx.Rect(-10, -10, W + 20, H + 20, Gfx.Hex("#000000", 0.5f)); Gfx.Box(x0, y0, ww, hh); Tx("🏆 しょうり！", W / 2, y0 + 5, "#ffe680", 12, 1);
+                        Tx($"{TM("exp")} +{exp}", x0 + 10, y0 + 24, "#ffffff", 9); Tx($"+{gold} {TM("gold")}", x0 + ww - 10, y0 + 24, "#ffe680", 9, 2);
+                        float y = y0 + 37; if (iL.Count > 0) { string il = "🎁 " + string.Join("、", iL); while (il.Length > 4 && Gfx.Measure(il, 8) > ww - 20) il = il.Substring(0, il.Length - 2) + "…"; Tx(il, x0 + 10, y, "#a0ffa0", 8); y += 12; }
+                        Gfx.Rect(x0 + 8, y, ww - 16, 1, Gfx.Hex("#ffffff", 0.25f)); y += 4;
+                        for (int i = 0; i < n; i++)
+                        {
+                            var r = rows[i]; float yy = y + i * rh; var s = StatOf(r.m); bool hasUp = r.up != "", done = k >= 0.6f || !hasUp;
+                            Tx(s.name, x0 + 10, yy, r.dead ? "#ff7a7a" : "#ffffff", n > 4 ? 8 : 9);
+                            Tx(hasUp && k >= 0.6f ? $"{TM("lv")} {r.lv0} → {r.m["lv"].I}" : $"{TM("lv")} {r.lv0}", x0 + 88, yy, hasUp && k >= 0.6f ? "#ffe680" : "#a8b0d8", 8);
+                            double f = hasUp ? (k < 0.6f ? r.f0 + (1 - r.f0) * k / 0.6 : r.f1 * (k - 0.6) / 0.4) : r.f0 + (r.f1 - r.f0) * k; float bx = x0 + 10, by = yy + (n > 4 ? 10 : 11), bw = 70;
+                            Gfx.Rect(bx - 1, by - 1, bw + 2, 5, "#18161f"); Gfx.Rect(bx, by, bw, 3, "#3a3f6a"); Gfx.Rect(bx, by, bw * (float)f, 3, r.dead ? "#806060" : "#6ac8ff");
+                            if (hasUp && done) { if (Mathf.FloorToInt(t * 3) % 3 != 0) Tx("LEVEL UP!", x0 + ww - 10, yy, "#ffe680", 8, 2); if (n <= 4) Tx(r.up, x0 + ww - 10, yy + 9, "#a0ffa0", 7, 2); }
+                        }
+                        if (k >= 1 && Mathf.FloorToInt(t * 2) % 2 == 1) Tx("A ▶", x0 + ww - 10, y0 + hh - 11, "#a8b0d8", 7, 2);
+                    }
+                };
+                UI.Add(u); await Sleep(350); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("ok");
+                foreach (var l in learn) await Message(l);
+            }
             st["wins"] = st["wins"].I + 1;
             await Recruit();
         }

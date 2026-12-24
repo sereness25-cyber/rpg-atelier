@@ -563,7 +563,7 @@ namespace RPGAtelier.Tools
             foreach (var (ck, cn) in new[] { ("b_fight", "戦闘: たたかう"), ("b_skill", "戦闘: わざ"), ("b_item", "戦闘: どうぐ"), ("b_guard", "戦闘: ぼうぎょ"), ("b_run", "戦闘: にげる"), ("m_item", "メニュー: どうぐ"), ("m_skill", "メニュー: わざ"), ("m_equip", "メニュー: そうび"), ("m_status", "メニュー: つよさ"), ("m_order", "メニュー: ならびかえ"), ("m_tac", "メニュー: さくせん"), ("m_quest", "メニュー: クエスト"), ("m_rec", "メニュー: きろく"), ("m_save", "メニュー: セーブ"), ("m_title", "メニュー: タイトルへ"), ("t_new", "タイトル: はじめから"), ("t_cont", "タイトル: つづきから") }) TextF(cn, P["cmdN"], ck);
             EditorGUILayout.LabelField("まどの デザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
             PopupJV("まどの 色", P, "winTheme", new List<(JV, string)> { ("", "こい青 (いつもの)"), ("black", "くろ"), ("wood", "木"), ("pink", "ピンク"), ("green", "みどり"), ("sky", "そら色"), ("gold", "金の ふち") });
-            IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast");
+            IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast"); BoolF("🏆 勝ったときの リザルト画面を つかわない (メッセージで 出す)", P, "noResult");
             if (GUILayout.Button("＋ 盾・頭・体・足の 欄を まとめて たす", GUILayout.Width(300))) Do(() =>
             {
                 if (!P["slots"].IsArr || P["slots"].Count == 0) { var arr = JV.Arr(); foreach (var s0 in GameData.Slots(P, null)) { var q = JV.Obj(); q["n"] = s0.n; q["t"] = s0.t; arr.Add(q); } P["slots"] = arr; }

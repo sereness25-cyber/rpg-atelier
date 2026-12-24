@@ -1026,22 +1026,51 @@ const ENG = (() => {
   };
   // 召喚が おわる: よびだした モンスターは きえて、さがっていた なかまが そのままの 状態で もどる
   const endSum = async say => { const S = B && B.sum; if (!S) return; st.party = S.saved; B.sum = null; B.sts.delete(S.m); B.form.delete(S.m); AU.se('door'); await say(`${S.name}は かえっていった。\nなかまが もどってきた！`, 900); };
+  // 勝ったとき: けいけんち・お金・おとした アイテムを くばり、リザルト画面に まとめて 出す (P.noResult で むかしの メッセージ)
+  const expFrac = m => { if (m.lv >= 99) return 1; const a = expFor(m.lv, m), b = expFor(m.lv + 1, m); return Math.max(0, Math.min(1, (m.exp - a) / Math.max(1, b - a))); };
   const victory = async () => {
     AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
     const exp = Math.round(B.en.reduce((a, b) => a + (b.e.exp || 0), 0) * up('expUp')), gold = Math.round(B.en.reduce((a, b) => a + (b.e.gold || 0), 0) * up('goldUp'));
-    await message(`まものたちを やっつけた！\n${exp}ポイントの ${TM('exp')}を かくとく。\n${gold}${GN()}を てにいれた！`);
     st.gold += gold;
+    const got = [], addI = (it, who) => { st.items[it.id] = (st.items[it.id] || 0) + 1; got.push({ it, who }); };
+    for (const b of B.en) if (b.e.drop && Math.random() * 100 < (b.e.rate || 0)) { const it = IT(b.e.drop); if (it) addI(it, b.name); }
+    for (const b of B.en) for (const d of b.e.drops || []) { const it = IT(d.id); if (it && Math.random() * 100 < (d.n || 0)) addI(it, b.name); }
+    const rows = [], learn = [];
     for (const m of st.party) {
-      if (m.hp <= 0) continue; m.exp += exp; const s0 = skillsAll(m).map(s => s.id);
-      while (m.exp >= expFor(m.lv + 1, m) && m.lv < 99) {
-        const a = stat(m); m.lv++; const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; AU.se('lvup');
-        await message(`${b.name}は ${TM('lv')}${m.lv}に あがった！\n${TM('hp')}+${b.hp - a.hp} ${TM('atk')}+${b.atk - a.atk} ${TM('def')}+${b.def - a.def}`);
-        for (const s of skillsAll(m)) if (!s0.includes(s.id)) { s0.push(s.id); await message(`${b.name}は ${s.name}を おぼえた！`); }
-      }
+      const r = { m, lv0: m.lv, f0: expFrac(m), up: '', dead: m.hp <= 0 }; rows.push(r); if (r.dead) { r.f1 = r.f0; continue; }
+      m.exp += exp; const s0 = skillsAll(m).map(s => s.id), a = stat(m);
+      while (m.exp >= expFor(m.lv + 1, m) && m.lv < 99) { const x = stat(m); m.lv++; const y = stat(m); m.hp += y.hp - x.hp; m.mp += y.mp - x.mp; }
+      const b = stat(m); if (m.lv > r.lv0) r.up = `${TM('hp')}+${b.hp - a.hp} ${TS1('atk')}+${b.atk - a.atk} ${TS1('def')}+${b.def - a.def}`; r.f1 = expFrac(m);
+      for (const s of skillsAll(m)) if (!s0.includes(s.id)) { s0.push(s.id); learn.push(`${b.name}は ${s.name}を おぼえた！`); }
     }
-    for (const b of B.en) if (b.e.drop && Math.random() * 100 < (b.e.rate || 0)) { const it = IT(b.e.drop); if (it) { st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message(`${b.name}は ${it.name}を おとしていった！`); } }
-    for (const b of B.en) for (const d of b.e.drops || []) { const it = IT(d.id); if (it && Math.random() * 100 < (d.n || 0)) { st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message(`${b.name}は ${it.name}を おとしていった！`); } }
+    if (P.noResult) {
+      await message(`まものたちを やっつけた！\n${exp}ポイントの ${TM('exp')}を かくとく。\n${gold}${GN()}を てにいれた！`);
+      for (const r of rows) if (r.up) { AU.se('lvup'); await message(`${stat(r.m).name}は ${TM('lv')}${r.m.lv}に あがった！\n${r.up}`); }
+      for (const l of learn) await message(l);
+      for (const g of got) { AU.se('item'); await message(`${g.who}は ${g.it.name}を おとしていった！`); }
+    } else {
+      const t0 = performance.now(), cnt = {}; got.forEach(g => { cnt[g.it.name] = (cnt[g.it.name] || 0) + 1; }); const iL = Object.entries(cnt).map(([k, v]) => k + (v > 1 ? '×' + v : ''));
+      if (rows.some(r => r.up)) setTimeout(() => AU.se('lvup'), 650); else if (got.length) setTimeout(() => AU.se('item'), 400);
+      const u = { type: 'res', draw: c => {
+        const k = Math.min(1, (performance.now() - t0) / 700), n = rows.length, rh = n > 4 ? 14 : 18, x0 = 12, ww = W - 24, hh = 44 + (iL.length ? 12 : 0) + n * rh + 14, y0 = Math.max(4, (H - hh) / 2 - 6);
+        c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(-10, -10, W + 20, H + 20); winBox(c, x0, y0, ww, hh); tx(c, '🏆 しょうり！', W / 2, y0 + 5, '#ffe680', 12, 'center');
+        tx(c, `${TM('exp')} +${exp}`, x0 + 10, y0 + 24, '#ffffff', 9); tx(c, `+${gold} ${TM('gold')}`, x0 + ww - 10, y0 + 24, '#ffe680', 9, 'right');
+        let y = y0 + 37; if (iL.length) { c.save(); c.beginPath(); c.rect(x0 + 4, y - 2, ww - 8, 12); c.clip(); tx(c, '🎁 ' + iL.join('、'), x0 + 10, y, '#a0ffa0', 8); c.restore(); y += 12; }
+        c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x0 + 8, y, ww - 16, 1); y += 4;
+        rows.forEach((r, i) => {
+          const yy = y + i * rh, s = stat(r.m), done = k >= 0.6 || !r.up;
+          tx(c, s.name, x0 + 10, yy, r.dead ? '#ff7a7a' : '#ffffff', n > 4 ? 8 : 9);
+          tx(c, r.up && k >= 0.6 ? `${TM('lv')} ${r.lv0} → ${r.m.lv}` : `${TM('lv')} ${r.lv0}`, x0 + 88, yy, r.up && k >= 0.6 ? '#ffe680' : '#a8b0d8', 8);
+          const f = r.up ? (k < 0.6 ? r.f0 + (1 - r.f0) * k / 0.6 : r.f1 * (k - 0.6) / 0.4) : r.f0 + (r.f1 - r.f0) * k, bx = x0 + 10, by = yy + (n > 4 ? 10 : 11), bw = 70;
+          c.fillStyle = '#18161f'; c.fillRect(bx - 1, by - 1, bw + 2, 5); c.fillStyle = '#3a3f6a'; c.fillRect(bx, by, bw, 3); c.fillStyle = r.dead ? '#806060' : '#6ac8ff'; c.fillRect(bx, by, bw * f, 3);
+          if (r.up && done) { if (Math.floor(t * 3) % 3) tx(c, 'LEVEL UP!', x0 + ww - 10, yy, '#ffe680', 8, 'right'); if (n <= 4) tx(c, r.up, x0 + ww - 10, yy + 9, '#a0ffa0', 7, 'right'); }
+        });
+        if (k >= 1 && Math.floor(t * 2) % 2) tx(c, 'A ▶', x0 + ww - 10, y0 + hh - 11, '#a8b0d8', 7, 'right');
+      } };
+      UI.push(u); await sleep(350); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('ok');
+      for (const l of learn) await message(l);
+    }
     st.wins = (st.wins | 0) + 1;
     await recruit();
   };
