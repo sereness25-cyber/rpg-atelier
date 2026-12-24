@@ -83,6 +83,7 @@ namespace RPGAtelier.Tools
         void MapList()
         {
             EditorGUILayout.LabelField("マップ", EditorStyles.boldLabel);
+            bool sw = GUILayout.Toggle(showWorld, "🗺 ワールドの地図", EditorStyles.miniButton); if (sw != showWorld) Do(() => showWorld = sw);
             var maps = P["maps"];
             for (int i = 0; i < maps.Count; i++)
             {
@@ -163,8 +164,58 @@ namespace RPGAtelier.Tools
         }
 
         // ---------- マップの絵と マウス ----------
+        // ---------- ワールドの地図 (Web 版の worldMap と おなじ ならべ方) ----------
+        bool showWorld; Vector2 scW;
+        List<(int a, int b)> MapLinks()
+        {
+            var idx = new Dictionary<string, int>(); for (int i = 0; i < P["maps"].Count; i++) idx[P["maps"][i]["id"].S] = i;
+            var set = new HashSet<(int, int)>();
+            void Walk(JV v, int from)
+            {
+                if (v == null) return;
+                if (v.IsArr) { foreach (var x in v.Items) Walk(x, from); return; }
+                if (!v.IsObj) return;
+                if (v["c"].S == "move" && idx.TryGetValue(v["map"].S, out var to) && to != from) set.Add((from, to));
+                foreach (var kv in v.Pairs) if (kv.Value.IsArr) Walk(kv.Value, from);
+            }
+            for (int i = 0; i < P["maps"].Count; i++) foreach (var e in P["maps"][i]["events"].Items) foreach (var pg in e["pages"].Items) Walk(pg["cmds"], i);
+            return set.ToList();
+        }
+        void WorldView()
+        {
+            var maps = P["maps"]; int n = maps.Count; var links = MapLinks(); var adj = Enumerable.Range(0, n).Select(_ => new HashSet<int>()).ToList();
+            foreach (var (a, b) in links) { adj[a].Add(b); adj[b].Add(a); }
+            int s0 = Mathf.Max(0, maps.Items.FindIndex(m => m["id"].S == P["start"]["map"].S)); var dep = Enumerable.Repeat(-1, n).ToArray(); dep[s0] = 0; var q = new Queue<int>(); q.Enqueue(s0);
+            while (q.Count > 0) { int a = q.Dequeue(); foreach (var b in adj[a]) if (dep[b] < 0) { dep[b] = dep[a] + 1; q.Enqueue(b); } }
+            int md = Mathf.Max(0, dep.Max()); var rows = new Dictionary<int, int>(); var pos = new Vector2Int[n];
+            for (int i = 0; i < n; i++) { int col = dep[i] < 0 ? md + 1 : dep[i]; rows.TryGetValue(col, out var r); pos[i] = new Vector2Int(col, r); rows[col] = r + 1; }
+            const float BW = 150, BH = 70, GX = 70, GY = 24; int cols = rows.Keys.Max() + 1, rmax = rows.Values.Max();
+            EditorGUILayout.HelpBox("マップを クリックすると ひらきます。線は「場所移動」の つながり (きいろ = いききできる)。", MessageType.None);
+            scW = EditorGUILayout.BeginScrollView(scW, GUILayout.ExpandHeight(true));
+            var area = GUILayoutUtility.GetRect(cols * (BW + GX) + 20, rmax * (BH + GY) + 20);
+            Rect Box(int i) => new Rect(area.x + 10 + pos[i].x * (BW + GX), area.y + 10 + pos[i].y * (BH + GY), BW, BH);
+            if (Event.current.type == EventType.Repaint)
+            {
+                EditorGUI.DrawRect(area, new Color(0.11f, 0.11f, 0.17f));
+                foreach (var (a, b) in links)
+                {
+                    bool both = links.Contains((b, a)); if (both && a > b) continue;
+                    var A = Box(a).center; var B = Box(b).center; Handles.color = both ? new Color(1f, 0.82f, 0.4f) : new Color(0.48f, 0.85f, 1f);
+                    Handles.DrawAAPolyLine(3, A, B); var d = (B - A).normalized; var tip = B - d * 50; var nn = new Vector2(-d.y, d.x);
+                    Handles.DrawAAConvexPolygon(tip, tip - d * 10 + nn * 5, tip - d * 10 - nn * 5);
+                    if (both) { var tip2 = A + d * 50; Handles.DrawAAConvexPolygon(tip2, tip2 + d * 10 + nn * 5, tip2 + d * 10 - nn * 5); }
+                }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var m = maps[i]; var r = Box(i); bool st = m["id"].S == P["start"]["map"].S;
+                if (GUI.Button(r, $"{(st ? "🏁 " : "")}{m["name"].S}\n{m["w"].I}×{m["h"].I}・イベント {m["events"].Count}")) { int ii = i; Do(() => { mi = ii; selEv = null; showWorld = false; }); }
+            }
+            EditorGUILayout.EndScrollView();
+        }
         void MapCanvas(JV map, bool evMode)
         {
+            if (showWorld) { WorldView(); return; }
             int w = map["w"].I, h = map["h"].I; float ts = 16 * zoom;
             sc2 = EditorGUILayout.BeginScrollView(sc2, GUILayout.ExpandHeight(true));
             var area = GUILayoutUtility.GetRect(w * ts, h * ts, GUILayout.Width(w * ts), GUILayout.Height(h * ts));

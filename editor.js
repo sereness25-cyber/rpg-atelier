@@ -192,6 +192,39 @@ const pickPos = (P, mapId, x, y) => new Promise(ok => {
   $('#ppOk', s).onclick = () => { done = true; ok({ map: m.id, x: px, y: py }); s.close(); };
   draw(); setTimeout(() => { const w = $('.ppWrap', body); w.scrollLeft = px * 16 * Z / 1.25 - w.clientWidth / 2; w.scrollTop = py * 16 * Z / 1.25 - w.clientHeight / 2; }, 50);
 });
+// ワールドの地図: マップどうしが「場所移動」で どう つながっているかを 1まいの 図に (スタートの マップから じゅんに ならべる)
+const mapLinks = P => {
+  const L = new Map(), idx = new Map(P.maps.map((m, i) => [m.id, i]));
+  const walk = (cmds, from) => (cmds || []).forEach(c => { if (!c || typeof c !== 'object') return; if (c.c === 'move' && idx.has(c.map) && idx.get(c.map) !== from) { const k = from + '>' + idx.get(c.map); L.set(k, (L.get(k) || 0) + 1); } for (const v of Object.values(c)) if (Array.isArray(v)) v.forEach(x => Array.isArray(x) ? walk(x, from) : x && typeof x === 'object' && x.c ? walk([x], from) : 0); });
+  P.maps.forEach((m, i) => (m.events || []).forEach(e => (e.pages || []).forEach(pg => walk(pg.cmds, i))));
+  return [...L.keys()].map(k => k.split('>').map(Number));
+};
+const worldLayout = P => {
+  const n = P.maps.length, links = mapLinks(P), adj = P.maps.map(() => new Set()); links.forEach(([a, b]) => { adj[a].add(b); adj[b].add(a); });
+  const s0 = Math.max(0, P.maps.findIndex(m => m.id === P.start.map)), dep = Array(n).fill(-1), q = [s0]; dep[s0] = 0;
+  while (q.length) { const a = q.shift(); for (const b of adj[a]) if (dep[b] < 0) { dep[b] = dep[a] + 1; q.push(b); } }
+  const md = Math.max(0, ...dep), rows = [], pos = [];
+  for (let i = 0; i < n; i++) { const col = dep[i] < 0 ? md + 1 : dep[i]; rows[col] = (rows[col] || 0) + 1; pos[i] = { col, row: rows[col] - 1, lost: dep[i] < 0 }; }
+  return { pos, links, cols: rows.length, rmax: Math.max(1, ...rows.filter(Boolean)) };
+};
+const worldMap = P => {
+  const { pos, links, cols, rmax } = worldLayout(P), BW = 150, BH = 120, GX = 70, GY = 34, W0 = cols * (BW + GX) + 20, H0 = rmax * (BH + GY) + 20;
+  const body = h(`<div><p class="note">マップを タップすると ひらきます。線は「場所移動」の つながり (→ の むきに いける)。${pos.some(p => p.lost) ? ' いちばん右の 列は どこからも いけない マップです。' : ''}</p><div class="wmap"><div class="wbox"><canvas></canvas></div></div></div>`);
+  const cv = $('canvas', body), wl = $('.wbox', body), K = 2; cv.width = W0 * K; cv.height = H0 * K; cv.style.width = W0 + 'px'; cv.style.height = H0 + 'px';
+  const c = cv.getContext('2d'); c.scale(K, K); const box = i => ({ x: 10 + pos[i].col * (BW + GX), y: 10 + pos[i].row * (BH + GY) });
+  c.fillStyle = '#1b1d2b'; c.fillRect(0, 0, W0, H0);
+  const two = new Set(links.map(([a, b]) => a + '>' + b));
+  links.forEach(([a, b]) => { if (two.has(b + '>' + a) && a > b) return; const A = box(a), B = box(b), ax = A.x + BW / 2, ay = A.y + BH / 2, bx = B.x + BW / 2, by = B.y + BH / 2, both = two.has(b + '>' + a);
+    c.strokeStyle = both ? '#ffd166' : '#7ad8ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    const arr = (x0, y0, x1, y1) => { const an = Math.atan2(y1 - y0, x1 - x0), d = Math.hypot(x1 - x0, y1 - y0), t = Math.max(0.5, 1 - 70 / Math.max(1, d)), mx = x0 + (x1 - x0) * t, my = y0 + (y1 - y0) * t; c.fillStyle = c.strokeStyle; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx - 10 * Math.cos(an - 0.45), my - 10 * Math.sin(an - 0.45)); c.lineTo(mx - 10 * Math.cos(an + 0.45), my - 10 * Math.sin(an + 0.45)); c.fill(); };
+    arr(ax, ay, bx, by); if (both) arr(bx, by, ax, ay); });
+  P.maps.forEach((m, i) => { const { x, y } = box(i), th = mkc(m.w * 16, m.h * 16); drawMapTo(th.getContext('2d'), m, P); const k = Math.min((BW - 12) / th.width, (BH - 34) / th.height), tw = th.width * k, thh = th.height * k;
+    c.fillStyle = m === Editor.m ? '#3a3f66' : '#262a40'; c.strokeStyle = m.id === P.start.map ? '#ffd166' : '#5a6090'; c.lineWidth = 2; c.beginPath(); c.roundRect(x, y, BW, BH, 10); c.fill(); c.stroke();
+    c.imageSmoothingEnabled = true; c.drawImage(th, x + (BW - tw) / 2, y + 6 + (BH - 34 - thh) / 2, tw, thh);
+    wl.append(h(`<div class="wlab" style="left:${x}px;top:${y + BH - 30}px;width:${BW}px"><b>${m.id === P.start.map ? '🏁 ' : ''}${esc(m.name)}</b><small>${m.w}×${m.h}・イベント ${m.events.length}</small></div>`)); });
+  const s = sheet({ title: '🗺 ワールドの地図', body, full: true });
+  cv.onclick = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; const i = P.maps.findIndex((m, j) => { const b = box(j); return mx >= b.x && mx <= b.x + BW && my >= b.y && my <= b.y + BH; }); if (i < 0) return; Editor.m = P.maps[i]; Editor.maps(); Editor.fit(true); s.close(); };
+};
 const drawMapTo = (c, m, P, o = {}) => {
   c.imageSmoothingEnabled = false; c.fillStyle = '#111'; c.fillRect(0, 0, m.w * 16, m.h * 16);
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16); const b = m.L1[y * m.w + x]; if (b) c.drawImage(tileCv(b), x * 16, y * 16); }
@@ -418,6 +451,7 @@ const Editor = {
     $('#mapSel').onchange = e => { Editor.m = Editor.P.maps.find(m => m.id === e.target.value); Editor.fit(true); };
     $('#mapAdd').onclick = () => Editor.addMap();
     $('#mapSet').onclick = () => Editor.mapSettings();
+    $('#mapWorld').onclick = () => worldMap(Editor.P);
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
