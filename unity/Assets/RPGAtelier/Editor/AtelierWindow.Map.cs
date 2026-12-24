@@ -310,6 +310,10 @@ namespace RPGAtelier.Tools
                     if (t[0].S == "enemy") { foreach (var en in P["enemies"].Items) { var ee = en; m.AddItem(new GUIContent("かんたん作成/" + t[1].S + "/" + ee["name"].S + (MonWalk(ee) == "" ? " (歩く絵なし)" : "")), false, () => Do(() => NewEventAt(map, c, SymbolEvent(ee)))); } continue; }
                     m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2])));
                 }
+            // 部品箱 (Web 版と おなじ P.parts = [{ id, name, ev }])
+            if (ev == null && P["parts"].IsArr) foreach (var q in P["parts"].Items) { var qq = q; m.AddItem(new GUIContent("部品箱/" + q["name"].S), false, () => Do(() => { var ne = AddEvent(map, c, qq["ev"]); ne["name"] = qq["ev"]["name"].S; })); }
+            if (ev != null) m.AddItem(new GUIContent("部品箱に いれる"), false, () => Do(() => AddPart(ev)));
+            if (P["parts"].IsArr && P["parts"].Count > 0) foreach (var q in P["parts"].Items) { var qq = q; m.AddItem(new GUIContent("部品箱から けす/" + q["name"].S), false, () => Do(() => P["parts"].Items.Remove(qq))); }
             m.AddSeparator("");
             if (ev != null) m.AddItem(new GUIContent("コピー"), false, () => { evClip = ev.Clone(); ShowNotification(new GUIContent("コピーしました")); });
             else m.AddDisabledItem(new GUIContent("コピー"));
@@ -341,6 +345,13 @@ namespace RPGAtelier.Tools
             if (blank) { var pg = NewPage(); pg["spr"] = "none"; tmpl = JV.Obj(); tmpl["name"] = "イベント" + (map["events"].Count + 1); tmpl["pages"] = JV.Arr(); tmpl["pages"].Add(pg); }
             var ev = AddEvent(map, c, tmpl);
             OpenEvent(map, ev, true);
+        }
+        void AddPart(JV ev)
+        {
+            if (!P["parts"].IsArr) P["parts"] = JV.Arr();
+            var q = JV.Obj(); q["id"] = Uid(); q["name"] = ev["name"].S != "" ? ev["name"].S : "イベント";
+            var dup = ev.Clone(); dup["x"] = 0; dup["y"] = 0; q["ev"] = dup; P["parts"].Add(q);
+            ShowNotification(new GUIContent("部品箱に いれました"));
         }
         void PasteEvent(JV map, Vector2Int c)
         {

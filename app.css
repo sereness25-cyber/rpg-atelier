@@ -262,3 +262,4 @@ body.solo #playX { display: none; }
 #playDbg { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 60px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 16px; z-index: 5; }
 body.solo #playDbg { display: none; }
 @media (orientation: landscape) { #playDbg { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 60px); } }
+.cbtn.part { position: relative; } .cbtn .pdel { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 12px; opacity: .7; padding: 2px 4px; }

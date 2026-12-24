@@ -312,6 +312,7 @@ const pickEnemy = P => new Promise(ok => {
   const s = sheet({ title: '歩くモンスター', body, full: true, onClose: () => { if (!done) ok(null); } });
   P.enemies.forEach(e => { const b = h(`<button class="scell"><canvas width="96" height="96"></canvas><small>${esc(e.name)}${monWalk(e) ? '' : ' (歩く絵なし)'}</small></button>`); const c = $('canvas', b).getContext('2d'), d = () => { const im = enemyCv(e, P); c.clearRect(0, 0, 96, 96); c.imageSmoothingEnabled = im.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, 96, 96); }; d(); if (!e.img && e.art && e.art.startsWith('pc:')) pcLoad(e.art.slice(3) + '_b', P).then(d); b.onclick = () => { done = true; ok(e); s.close(); }; $('#pe', body).append(b); });
 });
+const partIcon = ev => { const sp = ((ev.pages || [])[0] || {}).spr || ''; return /chest/.test(sp) ? '🎁' : /door|stairs|warp/.test(sp) ? '🚪' : /^(pc|c):/.test(sp) ? '🧑' : sp && sp !== 'none' ? '📦' : '✨'; };
 const TEMPLATES = {
   npc: { n: '村人', i: '🧑', make: () => ({ name: '村人', pages: [pg({ spr: 'c:man', walk: true, cmds: [{ c: 'msg', name: '', text: 'こんにちは！\nいい てんきですね。' }] })] }) },
   sign: { n: '看板', i: '🪧', make: () => ({ name: '看板', pages: [pg({ spr: 'o:sign', cmds: [{ c: 'msg', name: '', text: '← はじまりの村' }] })] }) },
@@ -334,7 +335,7 @@ const TEMPLATES = {
 const editEvent = (P, m, ev, onDone) => {
   const w = clone(ev); let pi = 0, done = false;
   const body = h(`<div class="evE"><div class="evTop"><input class="inp" id="evName" placeholder="イベントの名前"><span class="note">場所 (${w.x}, ${w.y})</span></div><div class="ptabs" id="ptabs"></div><div id="pbody"></div></div>`);
-  const s = sheet({ title: 'イベント', body, full: true, foot: `<button class="btn danger sm" id="evDel">🗑 けす</button><button class="btn sm" id="evCopy">⧉ コピー</button><button class="btn pri" id="evOk">OK</button>`, onClose: () => { if (!done) onDone(null); } });
+  const s = sheet({ title: 'イベント', body, full: true, foot: `<button class="btn danger sm" id="evDel">🗑 けす</button><button class="btn sm" id="evCopy">⧉ コピー</button><button class="btn sm" id="evPart">📦 部品に</button><button class="btn pri" id="evOk">OK</button>`, onClose: () => { if (!done) onDone(null); } });
   $('#evName', body).value = w.name || ''; $('#evName', body).oninput = e => (w.name = e.target.value);
   const tabs = () => {
     const t = $('#ptabs', body); t.innerHTML = '';
@@ -393,6 +394,7 @@ const editEvent = (P, m, ev, onDone) => {
   tabs(); page();
   $('#evOk', s).onclick = () => { done = true; onDone(w); s.close(); };
   $('#evDel', s).onclick = async () => { if (await ask('このイベントを けしますか？', 'けす', 'やめる', true)) { done = true; onDone('delete'); s.close(); } };
+  $('#evPart', s).onclick = async () => { const n = await prompt2('部品の 名前 (部品箱に いれて ほかの 場所でも つかえる)', w.name || 'イベント'); if (n == null) return; const ev = clone(w); delete ev.x; delete ev.y; (P.parts || (P.parts = [])).push({ id: uid(), name: n || 'イベント', ev }); Editor.save(); toast(`「${n}」を 部品箱に いれました`); };
   $('#evCopy', s).onclick = () => { Editor.clip = clone(w); toast('コピーしました。イベントの道具で あいている所を タップすると はりつけられます'); };
 };
 
@@ -541,8 +543,13 @@ const Editor = {
   eventAt(c) {
     const m = Editor.m, ev = m.events.find(e => e.x === c.x && e.y === c.y);
     if (ev) return editEvent(Editor.P, m, ev, r => { if (!r) return; Editor.snap(); if (r === 'delete') m.events.splice(m.events.indexOf(ev), 1); else Object.assign(ev, r); Editor.save(); Editor.draw(); });
-    const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p><div class="cgrid">${Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : ''}${Object.entries(TEMPLATES).map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div></div>`);
+    const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>${(Editor.P.parts || []).length ? `<p class="note">📦 部品箱 (✕で 部品箱から けす)</p><div class="cgrid">${Editor.P.parts.map(q => `<button class="cbtn part" data-p="${q.id}"><span>${partIcon(q.ev)}</span>${esc(q.name)}<i class="pdel" data-pd="${q.id}">✕</i></button>`).join('')}</div>`  : ''}<p class="note">かんたん作成</p><div class="cgrid">${Editor.clip ? `<button class="cbtn" data-k="paste"><span>📋</span>はりつけ</button>` : ''}${Object.entries(TEMPLATES).map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div></div>`);
     const s = sheet({ title: 'イベントを おく', body });
+    $$('[data-p]', body).forEach(b => (b.onclick = async ev => {
+      const pd = ev.target.closest('[data-pd]'); if (pd) { ev.stopPropagation(); const q = Editor.P.parts.find(x => x.id === pd.dataset.pd); if (q && await ask(`「${q.name}」を 部品箱から けしますか？`, 'けす', 'やめる', true)) { Editor.P.parts = Editor.P.parts.filter(x => x !== q); Editor.save(); s.close(); Editor.eventAt(c); } return; }
+      s.close(); const q = Editor.P.parts.find(x => x.id === b.dataset.p); if (!q) return; const e = clone(q.ev); e.id = uid(); e.x = c.x; e.y = c.y;
+      Editor.snap(); m.events.push(e); Editor.save(); Editor.draw(); toast(`「${q.name}」を おきました`);
+    }));
     $$('[data-k]', body).forEach(b => (b.onclick = async () => {
       s.close(); const k = b.dataset.k; let pick;
       if (TEMPLATES[k] && TEMPLATES[k].pick === 'enemy') { if (!Editor.P.enemies.length) return toast('さきに 敵を 作ってね'); pick = await pickEnemy(Editor.P); if (!pick) return; await loadImgs(Editor.P); }
