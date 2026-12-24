@@ -168,7 +168,7 @@ namespace RPGAtelier
                 string Go(int d)
                 {
                     int nx = e.x + DX[d], ny = e.y + DY[d]; if (!pg["fix"].B || m == "route") e.dir = d;
-                    if (pl.x == nx && pl.y == ny) { if ((pg["trig"].S == "evtouch" || (m == "chase" && pg["trig"].S == "touch")) && !pl.moving) RunEv(e); return "pl"; }
+                    if (pl.x == nx && pl.y == ny) { if ((pg["trig"].S == "evtouch" || (m == "chase" && pg["trig"].S == "touch")) && !pl.moving) { if (pl.dir == d) nextPre = "e"; RunEv(e); } return "pl"; }
                     if (Pass(nx, ny, e)) { e.x = nx; e.y = ny; e.moving = true; e.mv = 0; return "ok"; }
                     return "";
                 }
@@ -290,7 +290,7 @@ namespace RPGAtelier
                 if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none") continue;
                 float ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS;
                 bool obj = sp.StartsWith("o:"); int f = e.moving ? (e.mv < 0.5f ? 1 + (e.x + e.y) % 2 : 0) : obj ? Mathf.FloorToInt(t * 1.5f) : e.pg["step"].B ? new[] { 1, 0, 2, 0 }[Mathf.FloorToInt(t * 5) % 4] : 0; int dir = e.dir;
-                ch.Add((ey + (e.pg["pri"].S == "above" ? 1000 : Blocks(e) ? 0 : -100), () => G.DrawSprite(sp, ex - camX, ey - camY - (obj ? 0 : 2), dir, f)));
+                ch.Add((ey + (e.pg["pri"].S == "above" ? 1000 : Blocks(e) ? 0 : -100), () => { if (sp.StartsWith("en:")) { var en0 = EN(sp.Substring(3)); if (en0 != null) { Gfx.Rect(ex - camX + 3, ey - camY + 11, 10, 3, "#00000040"); Gfx.Img(G.Enemy(en0), ex - camX, ey - camY - 3 + Mathf.Sin(t * 6 + ex) * 1, 16, 16, 1, false); } } else G.DrawSprite(sp, ex - camX, ey - camY - (obj ? 0 : 2), dir, f); }));
             }
             string lead = Party.Select(m => StatOf(m).spr).FirstOrDefault(x => !string.IsNullOrEmpty(x)) ?? "c:hero";
             int pf = pl.moving ? (pl.mv < 0.5f ? 1 + (pl.x + pl.y) % 2 : 0) : 0;
@@ -350,7 +350,9 @@ namespace RPGAtelier
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
                 if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, 118, 1); }
+                if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = 118 - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
+            if (B.sum != null) { var S = B.sum; float ik = Mathf.Min(1, (float)((now - S.t0) / 500)), lg = S.fl < 0 && now + S.fl < 200 ? 5 : 0; Gfx.Img(G.Enemy(S.e), 4 + lg, 118 - 34 + Mathf.Sin(t * 3) * 1.5f, 34, 34, ik, false); Tx($"あと{S.t}", 21, 119, "#a0ffa0", 7, 1); }
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
             if (!string.IsNullOrEmpty(B.text))
             {

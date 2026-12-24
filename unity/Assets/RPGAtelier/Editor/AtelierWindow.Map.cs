@@ -128,9 +128,11 @@ namespace RPGAtelier.Tools
             PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
             { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); PopupJV("戦闘の BGM", map, "bbgm", bo); }
             BoolF("このマップでは ミニマップを 出さない", map, "noMini");
+            PopupJV("この ばしょで つよく なる 属性 (1.3ばい)", map, "elUp", PL("els")); PopupJV("この ばしょで よわく なる 属性 (0.7ばい)", map, "elDn", PL("els"));
             var enc = map["enc"];
             PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());
             if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
+                BoolF("👾 敵を マップの 上に 歩かせる (うしろから ぶつかると 先制)", enc, "sym"); if (enc["sym"].B) IntF("歩く 敵の 数 (0で 4)", enc, "symN", 0, 10);
                 var bal = GameData.MapBal(P, enc);
                 EditorGUILayout.HelpBox(bal is GameData.Bal b ? $"⚖ バランスの 目安 (はじめの 仲間で 敵2体と 戦うとして)\nおすすめ レベル: Lv{b.lv}{(b.lv >= 99 ? "+" : "")}\n1回の けいけんち {b.exp} / お金 {b.gold}\nLv1から おすすめまで 約{b.from1}回、つぎの レベルまで 約{b.next}回" : "敵を えらぶと バランスの 目安が 出ます", MessageType.None); }
         }

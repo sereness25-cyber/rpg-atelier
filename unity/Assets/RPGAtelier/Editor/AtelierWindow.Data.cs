@@ -244,7 +244,7 @@ namespace RPGAtelier.Tools
             MultiF("つかう わざ", e, "skills", "skills");
             EActsField(e);
             PopupJV("弱点 (ダメージ 2ばい)", e, "weak", PL("els")); PopupJV("つよい 属性 (ダメージ はんぶん)", e, "res", PL("els"));
-            PopupJV("きかない 属性 (ダメージ 0)", e, "nul", PL("els")); PopupJV("種族 (とっこうに つかう。「設定」で つくる)", e, "race", RaceOpts());
+            PopupJV("きかない 属性 (ダメージ 0)", e, "nul", PL("els")); IntF("ブレイク: 弱点を この 回数 つくと くずれる (0で なし)", e, "brk", 0, 9); PopupJV("種族 (とっこうに つかう。「設定」で つくる)", e, "race", RaceOpts());
             AddsField("こうげきの 追加効果 (状態・バフ・デバフ)", e);
             PopupJV("こうげきに つく 状態異常", e, "ail", PL("ails")); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
             EditorGUILayout.Space(6);
@@ -313,6 +313,7 @@ namespace RPGAtelier.Tools
             IntF("スキルポイントで おぼえる (つかう SP・0で ふつうに おぼえる)", o, "sp", 0, 99);
             if (o["sp"].I > 0) PopupJV("さきに おぼえる わざ (スキルツリー)", o, "req", IdList("skills", "(なし)").Where(x => x.Item1.S != o["id"].S).ToList());
             ChecksF("この ぶきを そうびしているときだけ つかえる (えらばないと いつでも)", o, "needW", P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList(), "「設定」で ぶきの しゅるい (剣・弓 など) を つくると えらべます");
+            if (kd == "summon") { PopupJV("よびだす モンスター (「敵」から えらぶ)", o, "sum", IdList("enemies", "(えらんでね)")); IntF("いっしょに たたかう ターン (0で 3)", o, "sumT", 0, 9); }
             if (kd == "trans")
             {
                 TextF("かわった あとの 名前 (からで そのまま)", o, "tname"); IntF("つづく ターン (0で 戦闘が おわるまで)", o, "tt", 0, 99);

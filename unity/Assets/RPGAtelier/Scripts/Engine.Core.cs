@@ -297,7 +297,7 @@ namespace RPGAtelier
             int sw = Math.Min(vw, mw), sh = Math.Min(vh, mh); float ox = x0 + 2 + (vw - sw) * Z / 2f, oy = y0 + 2 + (vh - sh) * Z / 2f;
             Gfx.Img(miniTex, cxT, cyT, sw, sh, ox, oy, sw * Z, sh * Z, 0.9f, false);
             bool InV(int x, int y) => x >= cxT && y >= cyT && x < cxT + sw && y < cyT + sh;
-            foreach (var e in evs) { if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none" || sp.StartsWith("o:") || !InV(e.x, e.y)) continue; Gfx.Rect(ox + (e.x - cxT) * Z, oy + (e.y - cyT) * Z, Z, Z, "#ffe680"); }
+            foreach (var e in evs) { if (e.pg == null || e.gone) continue; var sp = e.pg["spr"].S; if (sp == "" || sp == "none" || sp.StartsWith("o:") || !InV(e.x, e.y)) continue; Gfx.Rect(ox + (e.x - cxT) * Z, oy + (e.y - cyT) * Z, Z, Z, e.ev["id"].S.StartsWith("sym") ? "#ff5a5a" : "#ffe680"); }
             if (ShipOn && !st["riding"].B && InV(st["ship"]["x"].I, st["ship"]["y"].I)) Gfx.Rect(ox + (st["ship"]["x"].I - cxT) * Z, oy + (st["ship"]["y"].I - cyT) * Z, Z, Z, "#8ad0ff");
             if (AirOn && !st["flying"].B && InV(st["air"]["x"].I, st["air"]["y"].I)) Gfx.Rect(ox + (st["air"]["x"].I - cxT) * Z, oy + (st["air"]["y"].I - cyT) * Z, Z, Z, "#ff9ad0");
             Gfx.Rect(ox + (pl.x - cxT) * Z - 1, oy + (pl.y - cyT) * Z - 1, Z + 2, Z + 2, Mathf.FloorToInt(t * 3) % 2 == 1 ? "#ff3a3a" : "#ffffff");
@@ -312,7 +312,24 @@ namespace RPGAtelier
             foreach (var e in evs) { if (e.ev["ship"].B) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; } if (e.ev["air"].B) { if (!st["air"].IsObj) SetAir(e.x, e.y); e.gone = true; } }
             if (st["riding"].B) SetShip(x, y);
             if (st["flying"].B) SetAir(x, y);
+            SpawnSym(x, y);
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
+        }
+        // 見える敵: マップの「出てくる敵」から えらんで マップの 上を 歩かせる (ぶつかると 戦闘、たおすと きえる)
+        string nextPre;
+        string SymSpr(JV e0) { if (e0 == null) return "en:"; var art = e0["art"].S; var k = art.StartsWith("pc:") ? art.Substring(3) : ""; return k != "" && G.PC(k) != null ? "pc:" + k : "en:" + e0["id"].S; }
+        void SpawnSym(int x, int y)
+        {
+            var en = map["enc"]; if (!en["sym"].B || en["rate"].I <= 0 || en["list"].Count == 0) return;
+            int N = Math.Max(1, Math.Min(10, en["symN"].I > 0 ? en["symN"].I : 4)), w = map["w"].I, h = map["h"].I;
+            for (int i = 0, tries = 0; i < N && tries < 400; tries++)
+            {
+                int sx = (int)Math.Floor(Rand() * w), sy = (int)Math.Floor(Rand() * h);
+                if (Math.Abs(sx - x) + Math.Abs(sy - y) < 6 || !Pass(sx, sy, null) || evs.Any(e => e.x == sx && e.y == sy)) continue;
+                int n = 1 + (int)Math.Floor(Rand() * 3); var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();
+                string js = "{\"id\":\"sym" + i + "\",\"x\":" + sx + ",\"y\":" + sy + ",\"pages\":[{\"cond\":{},\"spr\":\"" + SymSpr(EN(ids[0])) + "\",\"trig\":\"evtouch\",\"mt\":\"chase\",\"walk\":true,\"spd\":3,\"freq\":3,\"step\":true,\"cmds\":[{\"c\":\"battle\",\"sym\":true,\"en\":[" + string.Join(",", ids.Select(q => "\"" + q + "\"")) + "]},{\"c\":\"erase\"}]}]}";
+                evs.Add(new Ev { ev = JV.Parse(js), x = sx, y = sy, wt = (float)Rnd(1, 3) }); i++;
+            }
         }
         async Task FadeTo(float v, double ms = 260)
         {
@@ -338,7 +355,7 @@ namespace RPGAtelier
         void TryMove(int d)
         {
             pl.dir = d; st["dir"] = d; int nx = pl.x + DX[d], ny = pl.y + DY[d];
-            var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && IsTouch(e)); if (bump != null) { RunEv(bump); return; }
+            var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && IsTouch(e)); if (bump != null) { if (bump.dir == d && MtOf(bump.pg) != "") nextPre = "p"; RunEv(bump); return; }
             if (st["flying"].B) { if (nx >= 0 && ny >= 0 && nx < map["w"].I && ny < map["h"].I) { pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; SetAir(nx, ny); } return; }
             if (st["riding"].B)
             {
@@ -382,7 +399,7 @@ namespace RPGAtelier
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
             var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
-            if (!dbgNoEnc && rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
+            if (!dbgNoEnc && rate > 0 && !en["sym"].B && en["list"].Count > 0 && Rand() < ENC[rate])
             {
                 int n = 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3));
                 var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();
@@ -399,7 +416,7 @@ namespace RPGAtelier
         {
             busy = true; int od = e.dir; var sp = e.pg["spr"].S;
             if (talk && (sp.StartsWith("c:") || sp.StartsWith("pc:") || sp.StartsWith("img:")) && !e.pg["fix"].B) e.dir = new[] { 3, 2, 1, 0 }[pl.dir];
-            var r = await Run(e.pg["cmds"], e); busy = false; if (r == "stop") return;
+            var r = await Run(e.pg["cmds"], e); nextPre = null; busy = false; if (r == "stop") return;
             if (e.pg != null && !e.pg["fix"].B && talk) e.dir = od; Refresh(); AutoCheck();
         }
         void AutoCheck()
@@ -606,7 +623,7 @@ namespace RPGAtelier
                 case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;
                 case "battle":
                     {
-                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), bgm = c["bgm"].S, lv = c["lv"].I, fixedLv = true });
+                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = c["sym"].B || !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), bgm = c["bgm"].S, lv = c["lv"].I, fixedLv = !c["sym"].B });
                         if (r == "lose")
                         {
                             if (c["cont"].B) { foreach (var m in Party) m["hp"] = Math.Max(1, m["hp"].I); return null; }
