@@ -283,6 +283,7 @@ namespace RPGAtelier.Tools
                 ChecksF("そうびできる カテゴリ (えらばないと だれでも)", o, "ecat", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」で カテゴリ (女性・剣士 など) を つくると えらべます");
                 ChecksF("キャラ専用 (えらんだ キャラは カテゴリに かかわらず そうびできる)", o, "onlyA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "");
             }
+            if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("ぶきの しゅるい (わざの じょうけんに つかう)", o, "wtype", wo); }
             if (eq) BoolF("💀 のろわれている (そうびすると はずせない。イベントの「のろいを とく」で とける)", o, "curse");
             if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].B)) TraitFields(o); }
             IntF("ねだん", o, "price", 0, 999999);
@@ -294,8 +295,9 @@ namespace RPGAtelier.Tools
             IconField(o);
             PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
             string kd = o["kind"].S; bool atk = kd == "atk" || kd == "all";
-            if (kd == "passive") { EditorGUILayout.HelpBox("パッシブ: おぼえているだけで ずっと 効きます (戦闘で えらぶ ことは ありません)", MessageType.None); TraitFields(o); TextF("せつめい", o, "desc"); return; }
+            if (kd == "passive") { ChecksF("この ぶきを そうびしているときだけ 効く", o, "needW", P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList(), ""); EditorGUILayout.HelpBox("パッシブ: おぼえているだけで ずっと 効きます (戦闘で えらぶ ことは ありません)", MessageType.None); TraitFields(o); TextF("せつめい", o, "desc"); return; }
             IntF("つかう MP", o, "mp", 0, 999); IntF("つかう HP (0で なし)", o, "hpc", 0, 9999);
+            ChecksF("この ぶきを そうびしているときだけ つかえる (えらばないと いつでも)", o, "needW", P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList(), "「設定」で ぶきの しゅるい (剣・弓 など) を つくると えらべます");
             if (kd == "trans")
             {
                 TextF("かわった あとの 名前 (からで そのまま)", o, "tname"); IntF("つづく ターン (0で 戦闘が おわるまで)", o, "tt", 0, 99);
@@ -450,6 +452,7 @@ namespace RPGAtelier.Tools
             }
             if (GUILayout.Button("＋ カテゴリを つくる (れい: 女性・剣士)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "ec" + Uid(); q["name"] = "あたらしい カテゴリ"; P["ecats"].Add(q); dirty = true; });
             NameListF("敵の 種族 (ドラゴン・アンデッド など)。装備や わざの「とっこう」で その 種族に つよく できます", "races", "rc", "＋ 種族を つくる", new[] { "race", "slay" });
+            NameListF("ぶきの しゅるい (剣・弓・つえ など)。装備に つけて、わざの「この ぶきの ときだけ」に つかいます", "wtypes", "wt", "＋ ぶきの しゅるいを つくる", new[] { "wtype" });
             NameListF("じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)", "els", "el", "＋ 属性を つくる", new[] { "el", "weak", "res", "nul", "elw", "elr" });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");

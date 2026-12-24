@@ -70,7 +70,10 @@ namespace RPGAtelier
             return r;
         }
         List<JV> SkillsOf(JV m) => SkillsAll(m).Where(s => s["kind"].S != "passive").ToList();
-        List<JV> PassOf(JV m) => SkillsAll(m).Where(s => s["kind"].S == "passive").ToList();
+        // ぶきの しゅるいが いる わざ (needW)
+        bool WOk(JV m, JV sk) => sk["needW"].Count == 0 || GearOf(m).Any(g => sk["needW"].Items.Any(x => x.S == g["wtype"].S && x.S != ""));
+        string WNeed(JV sk) => string.Join("・", sk["needW"].Items.Select(id => P["wtypes"].Items.FirstOrDefault(w => w["id"].S == id.S)?["name"].S ?? "?"));
+        List<JV> PassOf(JV m) => SkillsAll(m).Where(s => s["kind"].S == "passive" && WOk(m, s)).ToList();
         List<JV> TraitsOf(JV m)
         {
             var L = GearOf(m); L.AddRange(PassOf(m)); var a = A(m["a"].S);
@@ -85,7 +88,7 @@ namespace RPGAtelier
         int MpCost(JV m, JV sk) => Math.Max(0, (int)Math.Ceiling(sk["mp"].I * (1 - Math.Min(90, TSum(m, "mpc")) / 100)));
         bool CanUse(JV m, JV sk)
         {
-            if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I)) return false;
+            if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I) || !WOk(m, sk)) return false;
             if (sk["kind"].S == "trans") { if (B == null || FormOf(m) != null) return false; if (sk["hpU"].D > 0 && m["hp"].I > StatOf(m).hp * sk["hpU"].D / 100) return false; if (sk["once"].B && transUsed.Contains(m["a"].S + ":" + sk["id"].S)) return false; }
             return true;
         }

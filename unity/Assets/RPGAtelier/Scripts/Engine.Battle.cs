@@ -142,7 +142,7 @@ namespace RPGAtelier
                 if (k == 1)
                 {
                     var L = SkillsOf(m); if (L.Count == 0 || Sealed(m)) { AU.SE("buzz"); if (Sealed(m)) await Message($"{StatOf(m).name}は わざを ふうじられている！"); continue; }
-                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = s["desc"].S }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
+                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WOk(m, s) ? s["desc"].S : WNeed(s) + "を そうびすると つかえる" }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
                     if (j < 0) continue; var sk = L[j]; string kind = sk["kind"].S;
                     if (kind == "atk" || kind == "debuff") { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
                     if (kind == "heal" || kind == "cure" || kind == "buff" || kind == "revive" || kind == "mpheal") { int tg = await PickAlly(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }

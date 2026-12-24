@@ -35,7 +35,10 @@ const ENG = (() => {
   const catsOf = m => [...((A(m.a) || {}).cats || []), ...((clsOf(m) || {}).cats || [])];
   const trOf = (o, name) => { const t = { name }; TRK.forEach(k => { if (o[k]) t[k] = o[k]; }); return t; };
   const gearOf = m => eqOf(m).map(IT).filter(x => isEquip(P, x));
-  const passOf = m => skillsAll(m).filter(s => s.kind === 'passive');
+  // ぶきの しゅるいが いる わざ (needW): その しゅるいの 装備を して いるときだけ
+  const wOk = (m, sk) => !(sk.needW && sk.needW.length) || gearOf(m).some(g => sk.needW.includes(g.wtype));
+  const wNeed = sk => (sk.needW || []).map(id => ((P.wtypes || []).find(w => w.id === id) || { name: '?' }).name).join('・');
+  const passOf = m => skillsAll(m).filter(s => s.kind === 'passive' && wOk(m, s));
   // 効果の もと: 装備 + パッシブスキル + キャラの 特殊効果
   const traitsOf = m => { const a = A(m.a) || {}, L = [...gearOf(m), ...passOf(m)]; if (a.trOn) L.push(trOf(a, a.name + 'の ちから'));
     const c = clsOf(m); if (c && c.trOn) L.push(trOf(c, c.name));
@@ -54,7 +57,7 @@ const ENG = (() => {
     return s;
   };
   const mpCost = (m, sk) => Math.max(0, Math.ceil((sk.mp | 0) * (1 - Math.min(90, tsum(m, 'mpc')) / 100)));
-  const canUse = (m, sk) => { if (m.mp < mpCost(m, sk) || (sk.hpc && m.hp <= sk.hpc)) return false;
+  const canUse = (m, sk) => { if (m.mp < mpCost(m, sk) || (sk.hpc && m.hp <= sk.hpc) || !wOk(m, sk)) return false;
     if (sk.kind === 'trans') { if (!B || (B.form && B.form.has(m))) return false; if (sk.hpU && m.hp > stat(m).hp * sk.hpU / 100) return false; if (sk.once && B.used && B.used.has(m.a + ':' + sk.id)) return false; }
     return true; };
   const skillsAll = m => { const L = [...((A(m.a) || {}).skills || []), ...((clsOf(m) || {}).skills || [])].filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean); return L.filter((s, i) => L.indexOf(s) === i); };
@@ -528,7 +531,7 @@ const ENG = (() => {
       if (k === 0) { const tg = await pickEnemy(); if (tg >= 0) return { t: 'atk', tg }; }
       if (k === 1) {
         const L = skillsOf(m); if (!L.length || sealed(m)) { AU.se('buzz'); if (sealed(m)) await say(`${stat(m).name}は わざを ふうじられている！`, 500); continue; }
-        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !canUse(m, s), h: s.desc })), { x: 4, up: true, y: H - 4, w: 182, rows: 4 }); if (j < 0) continue;
+        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !canUse(m, s), h: wOk(m, s) ? s.desc : `${wNeed(s)}を そうびすると つかえる` })), { x: 4, up: true, y: H - 4, w: 182, rows: 4 }); if (j < 0) continue;
         const s = L[j];
         if (s.kind === 'atk' || s.kind === 'debuff') { const tg = await pickEnemy(); if (tg >= 0) return { t: 'skill', s, tg }; continue; }
         if (['heal', 'cure', 'buff', 'revive', 'mpheal'].includes(s.kind)) { const tg = await pickAlly(); if (tg >= 0) return { t: 'skill', s, tg }; continue; }
