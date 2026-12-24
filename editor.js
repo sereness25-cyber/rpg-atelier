@@ -581,9 +581,10 @@ const editEvent = (P, m, ev, onDone) => {
   const page = () => {
     const p = w.pages[pi], b = $('#pbody', body); b.innerHTML = '';
     p.cond = p.cond || {}; { const c = p.cond; if (!Array.isArray(c.swc)) c.swc = []; ['sw', 'sw2'].forEach(k => { if (c[k]) c.swc.push({ n: c[k], on: true }); delete c[k]; }); if (!Array.isArray(c.vrc)) c.vrc = []; if (c.v) c.vrc.push({ n: c.v, cmp: c.vc || 'ge', val: c.vv | 0 }); delete c.v; delete c.vc; delete c.vv; } if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
-    b.append(h(`<p class="note">ページは うしろほど 強い。条件に あう いちばん うしろの ページが つかわれます。</p>`));
-    b.append(h(`<div class="sgrp">このページが でる 条件</div>`));
-    b.append(Form(p.cond, [
+    const sC = h('<div class="evsec"></div>'), sL = h('<div class="evsec"></div>'), sQ = h('<div class="evsec"></div>');
+    sQ.append(h(`<p class="note">ページは うしろほど 強い。条件に あう いちばん うしろの ページが つかわれます。</p>`));
+    sQ.append(h(`<div class="sgrp">このページが でる 条件</div>`));
+    sQ.append(Form(p.cond, [
       { k: 'swc', t: 'swconds', l: 'スイッチ (ぜんぶ あうと でる)' },
       { k: 'vrc', t: 'varconds', l: '変数 (ぜんぶ あうと でる。数か ほかの 変数と くらべる)' },
       { k: 'self', t: 'bool', l: 'このイベントの セルフスイッチが ON' },
@@ -591,35 +592,41 @@ const editEvent = (P, m, ev, onDone) => {
       { k: 'item', t: 'item', l: 'アイテムを もっている' },
       { k: 'actor', t: 'actor', l: '仲間に いる' },
     ], P));
-    if (w.mev) { p.spr = 'none'; p.through = true; if (!MTRIGS.some(t => t[0] === p.trig)) p.trig = 'auto'; b.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`)); b.append(Form(p, [{ k: 'trig', t: 'sel', l: 'はじまり方', opts: MTRIGS, wide: true }], P)); b.append(h(`<p class="note">「じどうで」は マップに 入ったとき (と、条件が かわって この ページに なったとき) に 1回 うごきます。おわりに スイッチを ON に すると つぎの ページへ すすめます。</p>`)); }
+    if (w.mev) { p.spr = 'none'; p.through = true; if (!MTRIGS.some(t => t[0] === p.trig)) p.trig = 'auto'; sC.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`)); sC.append(Form(p, [{ k: 'trig', t: 'sel', l: 'はじまり方', opts: MTRIGS, wide: true }], P)); sC.append(h(`<p class="note">「じどうで」は マップに 入ったとき (と、条件が かわって この ページに なったとき) に 1回 うごきます。おわりに スイッチを ON に すると つぎの ページへ すすめます。</p>`)); }
     if (!w.mev) {
-    b.append(h(`<div class="sgrp">見た目</div>`));
-    b.append(Form(p, [
+    sL.append(h(`<div class="sgrp">見た目</div>`));
+    sL.append(Form(p, [
       { k: 'spr', t: 'spr', l: '見た目' },
       { k: 'dir', t: 'sel', l: 'さいしょの むき', opts: DIRS.slice(1), numv: 1 },
     ], P));
-    b.append(h(`<div class="sgrp">うごき方 (自律移動)</div>`));
-    b.append(Form(p, [
+    sL.append(h(`<div class="sgrp">うごき方 (自律移動)</div>`));
+    sL.append(Form(p, [
       { k: 'mt', t: 'sel', l: 'うごき方', opts: MTYPES, wide: true },
       { k: 'mroute', t: 'route', l: 'くりかえす ルート', when: c => c.mt === 'route' },
       { k: 'spd', t: 'sel', l: 'はやさ', opts: LV5, numv: 1, when: c => !!c.mt },
       { k: 'freq', t: 'sel', l: 'うごく 回数', opts: FQ5, numv: 1, when: c => !!c.mt },
       { k: 'walk', t: 'bool', l: '主人公が とおくに いる時は うろうろ', when: c => c.mt === 'chase' || c.mt === 'flee' },
     ], P));
-    b.append(h(`<div class="sgrp">オプション</div>`));
-    b.append(Form(p, [
+    sL.append(h(`<div class="sgrp">オプション</div>`));
+    sL.append(Form(p, [
       { k: 'pri', t: 'sel', l: '主人公との かさなり', opts: PRIS, wide: true },
       { k: 'step', t: 'bool', l: 'とまっていても 足ぶみ する' },
       { k: 'fix', t: 'bool', l: 'むきを かえない (話しかけても ふりむかない)' },
       { k: 'through', t: 'bool', l: 'すりぬけられる' },
     ], P));
-    b.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`));
-    b.append(Form(p, [
+    sC.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`));
+    sC.append(Form(p, [
       { k: 'trig', t: 'sel', l: 'はじまり方', opts: TRIGS, wide: true },
     ], P));
     }
-    b.append(h(`<div class="sgrp">すること</div>`));
-    p.cmds = p.cmds || []; b.append(CmdList(P, p.cmds));
+    sC.append(h(`<div class="sgrp">すること</div>`));
+    p.cmds = p.cmds || []; sC.append(CmdList(P, p.cmds));
+    // ページの 中を タブで わける: すること / 見た目・うごき / でる条件
+    { const c = p.cond, nC = (c.swc || []).length + (c.vrc || []).length + (c.self ? 1 : 0) + (c.item ? 1 : 0) + (c.actor ? 1 : 0);
+      const T = w.mev ? [['📜 すること', sC], ['🔑 でる条件' + (nC ? ` (${nC})` : ''), sQ]] : [['📜 すること', sC], ['🧍 見た目・うごき', sL], ['🔑 でる条件' + (nC ? ` (${nC})` : ''), sQ]];
+      const bar = h(`<div class="ftabs evtabs">${T.map(([l], i) => `<button data-i="${i}">${esc(l)}</button>`).join('')}</div>`);
+      const show = () => { const t = Math.min(T.length - 1, Editor.evTab | 0); T.forEach(([, el], i) => { el.style.display = i === t ? '' : 'none'; }); bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.i === t)); };
+      bar.querySelectorAll('button').forEach(x => (x.onclick = () => { Editor.evTab = +x.dataset.i; show(); })); b.append(bar, ...T.map(([, el]) => el)); show(); }
     const pr = h(`<div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"></div>`); b.append(pr);
     const pb = (t, f, cls = '') => { const x = h(`<button class="btn sm ${cls}">${t}</button>`); x.onclick = f; pr.append(x); };
     pb('⧉ ページを コピー', () => { Editor.pageClip = clone(p); toast('ページを コピーしました'); page(); });
@@ -673,16 +680,22 @@ const Editor = {
   tools() {
     $$('#tools [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === Editor.tool));
     $$('#layers [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === Editor.layer && Editor.tool !== 'event'));
-    $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
+    $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
     $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
   },
   palette() {
     const box = $('#palette'); box.innerHTML = ''; const L = Editor.layer;
+    // しゅるいの ボタン (すべて・しぜん・水…・さいきん)
+    const inL = id => (L ? id >= 30 : id < 30), RC = (Editor.recent || (Editor.recent = (() => { try { return JSON.parse(localStorage.getItem('rpgRecentTiles') || '[]'); } catch (_) { return []; } })())).filter(id => TILES[id] && inL(id));
+    const cats = [['', 'すべて'], ...TCATS.filter(([, , ids]) => ids.some(id => TILES[id] && inL(id))).map(([k, n]) => [k, n]), ...(TILE_IDS.some(id => inL(id) && !TCATS.some(c => c[2].includes(id))) ? [['x', '🧩 その他']] : []), ...(RC.length ? [['r', '🕘 さいきん']] : [])];
+    const pc = Editor.pcat || (Editor.pcat = {}); if (!cats.some(c => c[0] === (pc[L] || ''))) pc[L] = '';
+    const cb = $('#pcats'); cb.innerHTML = cats.map(([k, n]) => `<button data-c="${k}" class="${(pc[L] || '') === k ? 'on' : ''}">${n}</button>`).join(''); $$('button', cb).forEach(x => (x.onclick = () => { pc[L] = x.dataset.c; Editor.palette(); }));
+    const cur = pc[L] || '', okC = id => cur === '' ? true : cur === 'r' ? RC.includes(id) : cur === 'x' ? !TCATS.some(c => c[2].includes(id)) : (TCATS.find(c => c[0] === cur) || [, , []])[2].includes(id);
     if (L === 1) { const b = h(`<button class="pt ${Editor.tile[1] === 0 ? 'on' : ''}" title="なし"><span class="ptNone">なし</span></button>`); b.onclick = () => { Editor.tile[1] = 0; Editor.palette(); Editor.pickTool(); }; box.append(b); }
-    TILE_IDS.filter(id => (L ? id >= 30 : id < 30)).forEach(id => {
+    (cur === 'r' ? RC : TILE_IDS.filter(id => inL(id) && okC(id))).forEach(id => {
       const T = TILES[id], b = h(`<button class="pt ${Editor.tile[L] === id ? 'on' : ''}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}${T.over ? '<i class="ov">↑</i>' : ''}</button>`);
       const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; if (L) c.drawImage(tileCv(1), 0, 0, 32, 32); c.drawImage(tileCv(id), 0, 0, 32, 32);
-      b.onclick = () => { Editor.tile[L] = id; Editor.palette(); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
+      b.onclick = () => { Editor.tile[L] = id; Editor.recent = [id, ...(Editor.recent || []).filter(x => x !== id)].slice(0, 12); try { localStorage.setItem('rpgRecentTiles', JSON.stringify(Editor.recent)); } catch (_) { } if (cur !== 'r') Editor.palette(); else $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
       box.append(b);
     });
     const on = $('.pt.on', box); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -808,7 +821,7 @@ const Editor = {
   mapSettings() {
     const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini, bbgm: m.bbgm || '', sym: !!m.enc.sym, symN: m.enc.symN || 4, elUp: m.elUp || '', elDn: m.elDn || '' };
     const body = h('<div></div>');
-    body.append(Form(o, [
+    body.append(Form(o, TABS([
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
       { k: 'bgm', t: 'sel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'sel', l: '戦闘の背景', opts: BBGS },
       { k: 'bbgm', t: 'sel', l: '戦闘の BGM', opts: [['', 'たたかい (いつもの)'], ...BGMS] },
@@ -819,7 +832,7 @@ const Editor = {
       { k: 'elv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99, when: x => x.rate > 0 },
       { k: 'sym', t: 'bool', l: '👾 敵を マップの 上に 歩かせる (ぶつかると 戦闘。うしろから ぶつかると 先制)', when: x => x.rate > 0 }, { k: 'symN', t: 'num', l: '歩く 敵の 数', min: 1, max: 10, when: x => x.rate > 0 && x.sym },
       { k: '_mb', t: 'mbal', when: x => x.rate > 0 },
-    ], Editor.P));
+    ], [['🗺 きほん', ['name', 'w', 'h', 'noMini']], ['🎵 音・背景', ['bgm', 'bbg', 'bbgm']], ['👾 敵・属性', ['elUp', 'elDn', 'rate']]]), Editor.P));
     const s = sheet({ title: 'マップの設定', body, foot: `<button class="btn danger sm" id="msDel">🗑 けす</button><button class="btn sm" id="msDup">⧉ コピー</button><button class="btn pri" id="msOk">OK</button>` });
     $('#msOk', s).onclick = () => {
       Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0, ...(o.sym ? { sym: true, symN: Math.max(1, Math.min(10, o.symN | 0 || 4)) } : {}) }; if (o.elUp) m.elUp = o.elUp; else delete m.elUp; if (o.elDn) m.elDn = o.elDn; else delete m.elDn; if (o.noMini) m.noMini = true; else delete m.noMini; if (o.bbgm) m.bbgm = o.bbgm; else delete m.bbgm;

@@ -116,25 +116,35 @@ namespace RPGAtelier.Tools
         {
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("このマップの 設定", EditorStyles.boldLabel);
-            TextF("名前", map, "name");
-            if (sizeFor != map["id"].S) { sizeFor = map["id"].S; newW = map["w"].I; newH = map["h"].I; }
-            EditorGUILayout.BeginHorizontal();
-            newW = Mathf.Clamp(EditorGUILayout.IntField("よこ × たて", newW), 5, 500); newH = Mathf.Clamp(EditorGUILayout.IntField(newH, GUILayout.Width(40)), 5, 500);
-            GUI.enabled = newW != map["w"].I || newH != map["h"].I;
-            if (GUILayout.Button("変える", GUILayout.Width(50))) { int w = newW, h = newH; Do(() => { Pushundo(); Resize(map, w, h); }); }
-            GUI.enabled = true;
-            EditorGUILayout.EndHorizontal();
-            PopupJV("BGM", map, "bgm", Pairs(L("bgms")));
-            PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
-            { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); PopupJV("戦闘の BGM", map, "bbgm", bo); }
-            BoolF("このマップでは ミニマップを 出さない", map, "noMini");
-            PopupJV("この ばしょで つよく なる 属性 (1.3ばい)", map, "elUp", PL("els")); PopupJV("この ばしょで よわく なる 属性 (0.7ばい)", map, "elDn", PL("els"));
-            var enc = map["enc"];
-            PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());
-            if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
-                BoolF("👾 敵を マップの 上に 歩かせる (うしろから ぶつかると 先制)", enc, "sym"); if (enc["sym"].B) IntF("歩く 敵の 数 (0で 4)", enc, "symN", 0, 10);
-                var bal = GameData.MapBal(P, enc);
-                EditorGUILayout.HelpBox(bal is GameData.Bal b ? $"⚖ バランスの 目安 (はじめの 仲間で 敵2体と 戦うとして)\nおすすめ レベル: Lv{b.lv}{(b.lv >= 99 ? "+" : "")}\n1回の けいけんち {b.exp} / お金 {b.gold}\nLv1から おすすめまで 約{b.from1}回、つぎの レベルまで 約{b.next}回" : "敵を えらぶと バランスの 目安が 出ます", MessageType.None); }
+            int mtb = TabBar("mapset", new[] { "🗺 きほん", "🎵 音・背景", "👾 敵・属性" });
+            if (mtb == 0)
+            {
+                TextF("名前", map, "name");
+                if (sizeFor != map["id"].S) { sizeFor = map["id"].S; newW = map["w"].I; newH = map["h"].I; }
+                EditorGUILayout.BeginHorizontal();
+                newW = Mathf.Clamp(EditorGUILayout.IntField("よこ × たて", newW), 5, 500); newH = Mathf.Clamp(EditorGUILayout.IntField(newH, GUILayout.Width(40)), 5, 500);
+                GUI.enabled = newW != map["w"].I || newH != map["h"].I;
+                if (GUILayout.Button("変える", GUILayout.Width(50))) { int w = newW, h = newH; Do(() => { Pushundo(); Resize(map, w, h); }); }
+                GUI.enabled = true;
+                EditorGUILayout.EndHorizontal();
+                BoolF("このマップでは ミニマップを 出さない", map, "noMini");
+            }
+            if (mtb == 1)
+            {
+                PopupJV("BGM", map, "bgm", Pairs(L("bgms")));
+                PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
+                { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); PopupJV("戦闘の BGM", map, "bbgm", bo); }
+            }
+            if (mtb == 2)
+            {
+                PopupJV("この ばしょで つよく なる 属性 (1.3ばい)", map, "elUp", PL("els")); PopupJV("この ばしょで よわく なる 属性 (0.7ばい)", map, "elDn", PL("els"));
+                var enc = map["enc"];
+                PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());
+                if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
+                    BoolF("👾 敵を マップの 上に 歩かせる (うしろから ぶつかると 先制)", enc, "sym"); if (enc["sym"].B) IntF("歩く 敵の 数 (0で 4)", enc, "symN", 0, 10);
+                    var bal = GameData.MapBal(P, enc);
+                    EditorGUILayout.HelpBox(bal is GameData.Bal b ? $"⚖ バランスの 目安 (はじめの 仲間で 敵2体と 戦うとして)\nおすすめ レベル: Lv{b.lv}{(b.lv >= 99 ? "+" : "")}\n1回の けいけんち {b.exp} / お金 {b.gold}\nLv1から おすすめまで 約{b.from1}回、つぎの レベルまで 約{b.next}回" : "敵を えらぶと バランスの 目安が 出ます", MessageType.None); }
+            }
         }
         static void Resize(JV map, int w, int h)
         {
@@ -150,10 +160,20 @@ namespace RPGAtelier.Tools
             map["events"] = JV.Arr(map["events"].Items.Where(e => e["x"].I < w && e["y"].I < h));
         }
 
+        // パーツの しゅるい (Web 版 TCATS と おなじ)
+        static readonly (string k, string n, int[] ids)[] TCATS = {
+            ("n", "🌿 しぜん", new[] { 1, 2, 3, 4, 7, 8, 16, 24, 30, 31, 39, 42 }), ("w", "💧 水・きけん", new[] { 5, 6, 15, 21, 22 }), ("b", "🏠 たてもの", new[] { 9, 10, 11, 12, 13, 14, 19, 23, 40 }),
+            ("c", "🕳 どうくつ", new[] { 17, 18, 20 }), ("o", "🪑 もの", new[] { 32, 33, 34, 35, 36, 37, 38, 41 }) };
+        readonly Dictionary<int, string> pcat = new Dictionary<int, string>(); readonly List<int> recentTiles = new List<int>();
         void Palette()
         {
             EditorGUILayout.LabelField(layer == 0 ? "地面の タイル" : "上に のせる タイル", EditorStyles.boldLabel);
-            var list = G.tileInfo.Values.Where(t => layer == 0 ? t.id < 30 : t.id >= 30).OrderBy(t => t.id).ToList();
+            var all = G.tileInfo.Values.Where(t => layer == 0 ? t.id < 30 : t.id >= 30).OrderBy(t => t.id).ToList();
+            var cats = new List<(string k, string n)> { ("", "すべて") }; foreach (var c in TCATS) if (all.Any(t => c.ids.Contains(t.id))) cats.Add((c.k, c.n));
+            var rc = recentTiles.Where(id => all.Any(t => t.id == id)).ToList(); if (rc.Count > 0) cats.Add(("r", "🕘 さいきん"));
+            if (!pcat.TryGetValue(layer, out var ck) || !cats.Any(c => c.k == ck)) ck = "";
+            int ci = cats.FindIndex(c => c.k == ck), nci = GUILayout.SelectionGrid(ci, cats.Select(c => c.n).ToArray(), 3, EditorStyles.miniButton); if (nci != ci) { pcat[layer] = cats[nci].k; ck = cats[nci].k; }
+            var list = ck == "" ? all : ck == "r" ? rc.Select(id => all.First(t => t.id == id)).ToList() : all.Where(t => TCATS.First(c => c.k == ck).ids.Contains(t.id)).ToList();
             int cols = 5, size = 42, n = list.Count + (layer == 1 ? 1 : 0);
             var area = GUILayoutUtility.GetRect(cols * size, Mathf.Ceil(n / (float)cols) * size + 18);
             for (int i = 0; i < n; i++)
@@ -164,7 +184,7 @@ namespace RPGAtelier.Tools
                 if (id == 0) GUI.Label(r, "なし\n(けす)", new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter });
                 else { var ti = G.tileInfo[id]; GUI.DrawTextureWithTexCoords(r, G.tiles, new Rect(0, 1 - (ti.row + 1) * 16f / G.tiles.height, 16f / G.tiles.width, 16f / G.tiles.height)); }
                 if (id == curTile) { var c = Color.yellow; EditorGUI.DrawRect(new Rect(r.x, r.y, r.width, 2), c); EditorGUI.DrawRect(new Rect(r.x, r.yMax - 2, r.width, 2), c); EditorGUI.DrawRect(new Rect(r.x, r.y, 2, r.height), c); EditorGUI.DrawRect(new Rect(r.xMax - 2, r.y, 2, r.height), c); }
-                if (Event.current.type == EventType.MouseDown && r.Contains(Event.current.mousePosition)) { int sel = id; Do(() => { curTile = sel; if (tool == 3) tool = 0; }); Event.current.Use(); }
+                if (Event.current.type == EventType.MouseDown && r.Contains(Event.current.mousePosition)) { int sel = id; Do(() => { curTile = sel; if (tool == 3) tool = 0; if (sel != 0) { recentTiles.Remove(sel); recentTiles.Insert(0, sel); if (recentTiles.Count > 12) recentTiles.RemoveAt(12); } }); Event.current.Use(); }
             }
             string nm = curTile == 0 ? "なし (けす)" : G.tileInfo.TryGetValue(curTile, out var t2) ? t2.name + (t2.pass ? "" : " (とおれない)") : "?";
             GUI.Label(new Rect(area.x, area.yMax - 16, area.width, 16), "えらんでいる: " + nm, EditorStyles.miniLabel);
@@ -504,7 +524,8 @@ namespace RPGAtelier.Tools
             var c0 = p["cond"];
             if (p["mt"].IsNull) p["mt"] = p["chase"].B ? "chase" : p["walk"].B ? "rand" : "";
             if (p["spd"].IsNull) p["spd"] = 3; if (p["freq"].IsNull) p["freq"] = 3; if (p["pri"].IsNull) p["pri"] = "same";
-            Group("出現条件", () =>
+            int etb = TabBar("evleft", new[] { "🧍 見た目・うごき・はじまり方", "🔑 でる条件" }); if (mev) etb = etb == 1 ? 1 : 0;
+            if (etb == 1) Group("出現条件", () =>
             {
                 // スイッチは いくつでも (ON / OFF)。ふるい sw / sw2 は swc に うつす
                 if (!c0["swc"].IsArr) c0["swc"] = JV.Arr();
@@ -557,11 +578,14 @@ namespace RPGAtelier.Tools
             });
             if (mev)
             {
+                if (etb == 0)
+                {
                 p["spr"] = "none"; p["through"] = true; if (p["trig"].S != "auto" && p["trig"].S != "para") p["trig"] = "auto";
                 Group("トリガー (はじまり方)", () => PopupJV("はじまり方", p, "trig", new List<(JV, string)> { ("auto", "マップに 入ったら じどうで (1回)"), ("para", "並列処理 (マップに いる あいだ ずっと)") }));
                 EditorGUILayout.HelpBox("「じどうで」は マップに 入ったとき (と、条件が かわって この ページに なったとき) に 1回 うごきます。", MessageType.None);
+                }
             }
-            else {
+            else if (etb == 0) {
             Group("画像", () =>
             {
                 SpriteField("見た目", p, "spr");
