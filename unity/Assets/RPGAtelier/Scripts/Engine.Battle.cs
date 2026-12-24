@@ -11,7 +11,7 @@ namespace RPGAtelier
 
     public partial class RpgEngine
     {
-        class BEn { public JV e; public int hp, mp; public string name; public float x, w, cy; public double fl, dead, sh; public Ail ail; }
+        class BEn { public JV e; public int hp, mp; public string name; public float x, w, cy; public double fl, dead, sh, rise; public Ail ail; }
         class Ail { public string k; public int t; }
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
         class Pop { public float x, y; public string s, col; public double t0; }
@@ -416,10 +416,10 @@ namespace RPGAtelier
                 var e = b.e; string id = e["id"].S, aid = "@" + id;
                 if (done.Contains(id) || e["jr"].D <= 0 || Party.Any(m => m["a"].S == aid) || Res.Any(m => m["a"].S == aid)) continue; done.Add(id);
                 if (Rand() * 100 >= e["jr"].D) continue;
-                AU.SE("heal"); await Message($"{e["name"].S}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…");
+                b.rise = Now; AU.SE("heal"); await Sleep(700); await Message($"{e["name"].S}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…");
                 var w = ShowMsg($"{e["name"].S}を なかまに しますか？", "", true, null);
                 int i = await Choose(new List<CI> { new CI { t = "はい" }, new CI { t = "いいえ" } }, new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true }); RmUI(w);
-                if (i == 0) await AddMember(aid, 1, e["name"].S); else await Message($"{e["name"].S}は すこし さみしそうに さっていった。");
+                if (i == 0) await AddMember(aid, 1, e["name"].S); else { b.rise = 0; b.dead = Now; } if (i != 0) await Message($"{e["name"].S}は すこし さみしそうに さっていった。");
                 return;
             }
         }

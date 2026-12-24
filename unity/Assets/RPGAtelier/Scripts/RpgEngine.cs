@@ -299,7 +299,8 @@ namespace RPGAtelier
                 float ik = Mathf.Min(1, (float)((now - B.it0) / B.itD));
                 if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = 118 - h; } else y -= 8 * (1 - ik); }
                 if (b.sh > 0 && now - b.sh < 300) dx = Mathf.Sin((float)(now - b.sh) / 18) * 3 * (1 - (float)(now - b.sh) / 300);
-                if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = 118 - h; }
+                if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = 118 - h; }
+                else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = 118 - h; }
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);

@@ -585,9 +585,9 @@ const ENG = (() => {
     if (!B.join) return; const has = id => st.party.some(m => m.a === '@' + id) || RES().some(m => m.a === '@' + id), done = new Set();
     for (const b of B.en) {
       const e = b.e; if (done.has(e.id) || !(e.jr > 0) || has(e.id)) continue; done.add(e.id); if (Math.random() * 100 >= e.jr) continue;
-      AU.se('heal'); await message(`${e.name}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…`);
+      b.rise = performance.now(); AU.se('heal'); await sleep(700); await message(`${e.name}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…`);
       const w = showMsg(`${e.name}を なかまに しますか？`, '', true), i = await choose(['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); rmUI(w);
-      if (i === 0) await addMember('@' + e.id, 1, e.name); else await message(`${e.name}は すこし さみしそうに さっていった。`);
+      if (i === 0) await addMember('@' + e.id, 1, e.name); else { b.rise = 0; b.dead = performance.now(); await message(`${e.name}は すこし さみしそうに さっていった。`); }
       return;
     }
   };
@@ -625,10 +625,11 @@ const ENG = (() => {
       const img = enemyCv(b.e, P); let w = b.w, h = w, y = 118 - h, a = 1, dx = 0;
       const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = 118 - h; } else y -= 8 * (1 - ik); }
       if (b.sh && now - b.sh < 300) dx = Math.sin((now - b.sh) / 18) * 3 * (1 - (now - b.sh) / 300);
-      if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = 118 - h; }
+      if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = 118 - h; }
+      else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = 118 - h; }
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
-      c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
+      c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead && !b.rise) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
       if (B.sel === i) tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center');
       if (b.ail && b.hp > 0 && AILN[b.ail.k]) tx(c, AILN[b.ail.k][1], b.x, 120, AILN[b.ail.k][2], 8, 'center');
     });
