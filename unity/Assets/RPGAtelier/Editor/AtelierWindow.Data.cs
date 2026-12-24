@@ -77,8 +77,8 @@ namespace RPGAtelier.Tools
             PopupJV("はじめの さくせん", a, "tac", Pairs(L("tacs")));
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("仲間に なる スイッチ", EditorStyles.boldLabel);
-            PopupJV("この スイッチが ON の ときだけ 仲間に できる", a, "jsw", SwList("(いつでも)"));
-            PopupJV("仲間に なったら ON に する スイッチ", a, "onsw", SwList("(なし)"));
+            SwPopup("この スイッチが ON の ときだけ 仲間に できる", a, "jsw", ("(いつでも)"));
+            SwPopup("仲間に なったら ON に する スイッチ", a, "onsw", ("(なし)"));
         }
 
         // 成長曲線と おぼえる わざ (仲間と、仲間に なる 敵で つかう)
@@ -156,8 +156,8 @@ namespace RPGAtelier.Tools
             IntF("たおしたあと 仲間に なりたがる 確率 (%)", e, "jr", 0, 100);
             if (e["jr"].I <= 0) BoolF("イベントの「仲間がふえる」で 仲間に する", e, "jev");
             if (e["jr"].I > 0) IntF("おなじ 敵が 仲間に なれる 数", e, "jmax", 1, 9);
-            PopupJV("この スイッチが ON の ときだけ 仲間に できる (戦闘でも イベントでも)", e, "jsw", SwList("(いつでも)"));
-            PopupJV("仲間に なったら ON に する スイッチ", e, "onsw", SwList("(なし)"));
+            SwPopup("この スイッチが ON の ときだけ 仲間に できる (戦闘でも イベントでも)", e, "jsw", ("(いつでも)"));
+            SwPopup("仲間に なったら ON に する スイッチ", e, "onsw", ("(なし)"));
             if (e["jr"].I > 0 || e["jsw"].I > 0 || e["onsw"].I > 0 || e["jev"].B)
             {
                 if (e["jr"].I > 0) TextF("おきあがったときの ことば (からで いつもの)", e, "jmsg");
@@ -276,9 +276,11 @@ namespace RPGAtelier.Tools
         bool showAllNames;
         void NameTable(JV names, string def)
         {
-            int n = showAllNames ? 50 : 10;
+            bool sw = def == "スイッチ"; int all = sw ? System.Math.Max(50, GameData.SwN(P)) : System.Math.Max(50, GameData.VarN(P));
+            int n = showAllNames ? all : 10;
             for (int i = 1; i <= n; i++) { var k = i.ToString(); string cur = names[k].S, nv = EditorGUILayout.TextField($"{i}", cur, GUILayout.MaxWidth(420)); if (nv != cur) Set(names, k, nv); }
-            if (!showAllNames && GUILayout.Button("50まで 出す", GUILayout.Width(100))) Do(() => showAllNames = true);
+            if (!showAllNames && GUILayout.Button("ぜんぶ 出す", GUILayout.Width(100))) Do(() => showAllNames = true);
+            if (showAllNames && GUILayout.Button($"＋ 10こ ふやす (いま {all}こ)", GUILayout.Width(180))) Do(() => P[sw ? "swN" : "varN"] = System.Math.Min(500, all + 10));
         }
     }
 }

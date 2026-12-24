@@ -330,13 +330,13 @@ namespace RPGAtelier
             {
                 var L = Items("スイッチ", "変数", $"かべ すりぬけ: {(dbgThru ? "ON" : "OFF")}", $"敵が でない: {(dbgNoEnc ? "ON" : "OFF")}", "お金 +1000", "アイテムを ぜんぶ +10", "ぜんいん 全回復", "ぜんいん レベル +5", "ほかの マップへ");
                 int k = await Choose(L, new CO { title = "テストの べんり画面", x = 12, y = 30, w = 190, rows = 9, sel = sel }); if (k < 0) return; sel = k;
-                if (k == 0) { int s0 = 0; for (; ; ) { var SL = Enumerable.Range(1, 30).Select(j => new CI { t = $"{j}: {(P["swNames"][j.ToString()].S != "" ? P["swNames"][j.ToString()].S : "スイッチ" + j)}", r = st["sw"][j.ToString()].B ? "ON" : "OFF" }).ToList(); int i = await Choose(SL, new CO { title = "スイッチ (Aで きりかえ)", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; st["sw"][(i + 1).ToString()] = !st["sw"][(i + 1).ToString()].B; AU.SE("ok"); Refresh(); } }
+                if (k == 0) { int s0 = 0; for (; ; ) { var SL = Enumerable.Range(1, GameData.SwN(P)).Select(j => new CI { t = $"{j}: {(P["swNames"][j.ToString()].S != "" ? P["swNames"][j.ToString()].S : "スイッチ" + j)}", r = st["sw"][j.ToString()].B ? "ON" : "OFF" }).ToList(); int i = await Choose(SL, new CO { title = "スイッチ (Aで きりかえ)", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; st["sw"][(i + 1).ToString()] = !st["sw"][(i + 1).ToString()].B; AU.SE("ok"); Refresh(); } }
                 if (k == 1)
                 {
                     int s0 = 0;
                     for (; ; )
                     {
-                        var VL = Enumerable.Range(1, 30).Select(j => new CI { t = $"{j}: {(P["varNames"][j.ToString()].S != "" ? P["varNames"][j.ToString()].S : "変数" + j)}", r = st["v"][j.ToString()].I.ToString() }).ToList();
+                        var VL = Enumerable.Range(1, GameData.VarN(P)).Select(j => new CI { t = $"{j}: {(P["varNames"][j.ToString()].S != "" ? P["varNames"][j.ToString()].S : "変数" + j)}", r = st["v"][j.ToString()].I.ToString() }).ToList();
                         int i = await Choose(VL, new CO { title = "変数", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; string vk = (i + 1).ToString(); int s1 = 0;
                         for (; ; ) { int d = await Choose(Items("+1", "-1", "+10", "-10", "0に する"), new CO { title = $"変数{i + 1} = {st["v"][vk].I}", x = W - 110, y = 60, w = 96, sel = s1 }); if (d < 0) break; s1 = d; st["v"][vk] = d == 4 ? 0 : st["v"][vk].I + new[] { 1, -1, 10, -10 }[d]; AU.SE("ok"); Refresh(); }
                     }

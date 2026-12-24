@@ -50,10 +50,20 @@ namespace RPGAtelier.Tools
             var r = new List<(JV, string)> { (0, none) };
             for (int i = 1; i <= 50; i++) r.Add((i, $"{i}: {P["varNames"][i.ToString()].Or("変数" + i)}")); return r;
         }
+        // あたらしい スイッチ: 名前の ない いちばん 小さい ばんごう (なければ 1つ ふやす)。名前は 設定タブで かえられる
+        int NewSwitch()
+        {
+            int n = 1, max = GameData.SwN(P); while (n <= max && P["swNames"][n.ToString()].S != "") n++;
+            if (n > max) P["swN"] = n; if (!P["swNames"].IsObj) P["swNames"] = JV.Obj(); P["swNames"][n.ToString()] = "スイッチ" + n + " (あたらしい)"; dirty = true;
+            ShowNotification(new GUIContent($"スイッチ {n} を つくりました (名前は 設定タブで)")); return n;
+        }
+        /// <summary>スイッチの えらぶ欄 (「＋ あたらしい スイッチ」を えらぶと つくる)</summary>
+        void SwPopup(string label, JV o, string k, string none = "(なし)") { if (o[k].I == -1) o[k] = NewSwitch(); SwPopup(label, o, k, (none)); }
         List<(JV v, string n)> SwList(string none = "(なし)")
         {
             var r = new List<(JV, string)> { (0, none) };
-            for (int i = 1; i <= 50; i++) r.Add((i, $"{i}: {P["swNames"][i.ToString()].Or("スイッチ" + i)}")); return r;
+            int n = Math.Max(50, GameData.SwN(P)); for (int i = 1; i <= n; i++) r.Add((i, $"{i}: {P["swNames"][i.ToString()].Or("スイッチ" + i)}"));
+            r.Add((-1, "＋ あたらしい スイッチを つくる")); return r;
         }
         void IntF(string label, JV o, string k, int min = int.MinValue, int max = int.MaxValue)
         {
@@ -434,7 +444,7 @@ namespace RPGAtelier.Tools
                     case "num": IntF(l, c, k, f["min"].IsNull ? int.MinValue : f["min"].I, f["max"].IsNull ? int.MaxValue : f["max"].I); break;
                     case "bool": BoolF(l, c, k); break;
                     case "var": PopupJV(l, c, k, VarList()); break;
-                    case "sw": PopupJV(l, c, k, SwList("(えらぶ)")); break;
+                    case "sw": SwPopup(l, c, k, ("(えらぶ)")); break;
                     case "item": PopupJV(l, c, k, IdList("items")); break;
                     case "actor": PopupJV(l, c, k, IdList("actors", "(えらばない)")); break;
                     case "member":

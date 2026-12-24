@@ -212,6 +212,7 @@ namespace RPGAtelier
                 var c = pages[i]["cond"];
                 if (c["sw"].B && !st["sw"][c["sw"].S].B) continue;
                 if (c["sw2"].B && !st["sw"][c["sw2"].S].B) continue;
+                if (c["swc"].Items.Any(q => q["n"].I > 0 && st["sw"][q["n"].S].B != !((!q["on"].IsNull && !q["on"].B)))) continue;
                 if (c["self"].B && !st["self"][SelfKey(e, c["selfK"].S)].B) continue;
                 if (c["item"].B && !(st["items"][c["item"].S].D > 0)) continue;
                 if (c["v"].B && !CmpOk(V()[c["v"].S].I, c["vv"].I, c["vc"].Or("ge"))) continue;
@@ -262,7 +263,7 @@ namespace RPGAtelier
             st["map"] = map["id"]; st["x"] = x; st["y"] = y; if (dir != null) st["dir"] = dir.Value;
             pl = new Pl { x = x, y = y, dir = st["dir"].I };
             L0 = map["L0"].Items.Select(v => v.I).ToArray(); L1 = map["L1"].Items.Select(v => v.I).ToArray();
-            mapTok++; evs = map["events"].Items.Select(ev => new Ev { ev = ev, x = ev["x"].I, y = ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
+            mapTok++; evs = map["events"].Items.Concat(map["mevs"].Items).Select(ev => new Ev { ev = ev, x = ev["mev"].B ? -99 : ev["x"].I, y = ev["mev"].B ? -99 : ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
             foreach (var e in evs) if (e.ev["ship"].B || e.ev["ship"].I == 1) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; }
             if (st["riding"].B) SetShip(x, y);
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));

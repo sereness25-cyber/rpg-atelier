@@ -63,7 +63,7 @@ const ENG = (() => {
   // セルフスイッチ A〜D (A は むかしの ゲームと おなじ 名前で しまう)
   const skey = (e, k) => map.id + ':' + e.ev.id + (k && k !== 'A' ? ':' + k : '');
   const cmpOk = (x, y, cmp) => ({ eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y })[cmp || 'eq'];
-  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.sw2 && !st.sw[c.sw2]) continue; if (c.self && !st.self[skey(e, c.selfK)]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !cmpOk(V()[c.v] | 0, c.vv | 0, c.vc || 'ge')) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
+  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.swc && c.swc.some(q => q && q.n && !!st.sw[q.n] !== (q.on !== false))) continue; if (c.sw2 && !st.sw[c.sw2]) continue; if (c.self && !st.self[skey(e, c.selfK)]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !cmpOk(V()[c.v] | 0, c.vv | 0, c.vc || 'ge')) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
   // 自律移動: mt が ないときは むかしの walk / chase を みる
   const mtOf = pg => pg.mt != null ? pg.mt : pg.chase ? 'chase' : pg.walk ? 'rand' : '';
   const SPDS = [1.5, 2.2, 3, 4.2, 5.6], FQ = [2.2, 1.5, 1, 0.6, 0.3];
@@ -86,7 +86,7 @@ const ENG = (() => {
   const loadMap = (id, x, y, dir) => {
     map = P.maps.find(m => m.id === id) || P.maps[0]; st.map = map.id; st.x = x; st.y = y; if (dir != null) st.dir = dir;
     pl = { x, y, dir: st.dir || 0, mv: 0, moving: false };
-    mapTok++; evs = map.events.map(ev => ({ ev, x: ev.x, y: ev.y, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }));
+    mapTok++; evs = [...map.events, ...(map.mevs || [])].map(ev => ({ ev, x: ev.mev ? -99 : ev.x, y: ev.mev ? -99 : ev.y, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }));
     evs.forEach(e => { if (e.ev.ship) { if (!st.ship) st.ship = { map: map.id, x: e.x, y: e.y }; e.gone = true; } });
     if (st.riding) st.ship = { map: map.id, x, y };
     refresh(); ranAuto = new Set(); AU.bgm(map.bgm || 'none');
@@ -105,8 +105,8 @@ const ENG = (() => {
     for (;;) {
       const L = ['スイッチ', '変数', `かべ すりぬけ: ${dbg.thru ? 'ON' : 'OFF'}`, `敵が でない: ${dbg.noenc ? 'ON' : 'OFF'}`, 'お金 +1000', 'アイテムを ぜんぶ +10', 'ぜんいん 全回復', 'ぜんいん レベル +5', 'ほかの マップへ'];
       const k = await choose(L, { title: '🛠 テストの べんり画面', x: 12, y: 30, w: 190, rows: 9, sel }); if (k < 0) return; sel = k;
-      if (k === 0) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: 30 }, (_, j) => ({ t: `${j + 1}: ${(P.swNames || {})[j + 1] || 'スイッチ' + (j + 1)}`, r: st.sw[j + 1] ? 'ON' : 'OFF' })), { title: 'スイッチ (Aで きりかえ)', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; st.sw[i + 1] = !st.sw[i + 1]; AU.se('ok'); refresh(); } }
-      if (k === 1) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: 30 }, (_, j) => ({ t: `${j + 1}: ${(P.varNames || {})[j + 1] || '変数' + (j + 1)}`, r: String(st.v[j + 1] | 0) })), { title: '変数', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; let s1 = 0; for (;;) { const d = await choose(['+1', '-1', '+10', '-10', '0に する'], { title: `変数${i + 1} = ${st.v[i + 1] | 0}`, x: W - 110, y: 60, w: 96, sel: s1 }); if (d < 0) break; s1 = d; st.v[i + 1] = d === 4 ? 0 : (st.v[i + 1] | 0) + [1, -1, 10, -10][d]; AU.se('ok'); refresh(); } } }
+      if (k === 0) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: SWN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.swNames || {})[j + 1] || 'スイッチ' + (j + 1)}`, r: st.sw[j + 1] ? 'ON' : 'OFF' })), { title: 'スイッチ (Aで きりかえ)', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; st.sw[i + 1] = !st.sw[i + 1]; AU.se('ok'); refresh(); } }
+      if (k === 1) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: VARN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.varNames || {})[j + 1] || '変数' + (j + 1)}`, r: String(st.v[j + 1] | 0) })), { title: '変数', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; let s1 = 0; for (;;) { const d = await choose(['+1', '-1', '+10', '-10', '0に する'], { title: `変数${i + 1} = ${st.v[i + 1] | 0}`, x: W - 110, y: 60, w: 96, sel: s1 }); if (d < 0) break; s1 = d; st.v[i + 1] = d === 4 ? 0 : (st.v[i + 1] | 0) + [1, -1, 10, -10][d]; AU.se('ok'); refresh(); } } }
       if (k === 2) dbg.thru = !dbg.thru;
       if (k === 3) dbg.noenc = !dbg.noenc;
       if (k === 4) { st.gold += 1000; AU.se('item'); }

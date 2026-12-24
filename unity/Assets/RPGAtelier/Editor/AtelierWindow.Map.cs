@@ -181,7 +181,7 @@ namespace RPGAtelier.Tools
                 if (v["c"].S == "move" && idx.TryGetValue(v["map"].S, out var to) && to != from) set.Add((from, to));
                 foreach (var kv in v.Pairs) if (kv.Value.IsArr) Walk(kv.Value, from);
             }
-            for (int i = 0; i < P["maps"].Count; i++) foreach (var e in P["maps"][i]["events"].Items) foreach (var pg in e["pages"].Items) Walk(pg["cmds"], i);
+            for (int i = 0; i < P["maps"].Count; i++) foreach (var e in P["maps"][i]["events"].Items.Concat(P["maps"][i]["mevs"].Items)) foreach (var pg in e["pages"].Items) Walk(pg["cmds"], i);
             return set.ToList();
         }
         void WorldView()
@@ -341,6 +341,23 @@ namespace RPGAtelier.Tools
                 if (GUILayout.Button("ひらく", EditorStyles.miniButtonRight, GUILayout.Width(48))) Do(() => OpenEvent(map, e2, false));
                 EditorGUILayout.EndHorizontal();
             }
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField($"🎬 マップのイベント ({map["mevs"].Count}こ)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("人や 物では ない、マップ そのものの イベント (マップに 入ったら じどうで / 並列処理)", EditorStyles.wordWrappedMiniLabel);
+            foreach (var ev in map["mevs"].Items)
+            {
+                var e3 = ev; EditorGUILayout.BeginHorizontal();
+                GUILayout.Label("🎬 " + ev["name"].Or("マップのイベント"), EditorStyles.miniButtonLeft);
+                if (GUILayout.Button("ひらく", EditorStyles.miniButtonRight, GUILayout.Width(48))) Do(() => OpenEvent(map, e3, false));
+                EditorGUILayout.EndHorizontal();
+            }
+            if (GUILayout.Button("＋ マップの イベントを つくる")) Do(() =>
+            {
+                Pushundo(); if (!map["mevs"].IsArr) map["mevs"] = JV.Arr();
+                var ne = JV.Obj(); ne["id"] = Uid(); ne["name"] = "マップのイベント"; ne["mev"] = 1; ne["x"] = -1; ne["y"] = -1;
+                var pg = NewPage(); pg["spr"] = "none"; pg["trig"] = "auto"; pg["through"] = true; ne["pages"] = JV.Arr(); ne["pages"].Add(pg);
+                map["mevs"].Add(ne); OpenEvent(map, ne, true);
+            });
             EditorGUILayout.HelpBox("マップの マスを\n・ダブルクリック: イベントを 作る / ひらく\n・クリック: えらぶ  ・ドラッグ: うごかす\n・右クリック: メニュー (コピー・はりつけ・けす…)\n\nキー: Enter ひらく / Delete けす\nCtrl+C コピー / Ctrl+V はりつけ", MessageType.None);
         }
         void EventKeys(JV map)
@@ -416,7 +433,7 @@ namespace RPGAtelier.Tools
         void DeleteEvent(JV map, JV ev)
         {
             if (!EditorUtility.DisplayDialog("RPGアトリエ", $"「{ev["name"].Or("?")}」を けしますか？", "けす", "やめる")) return;
-            Pushundo(); map["events"].Items.Remove(ev); if (ReferenceEquals(selEv, ev)) selEv = null;
+            Pushundo(); map["events"].Items.Remove(ev); map["mevs"].Items.Remove(ev); if (ReferenceEquals(selEv, ev)) selEv = null;
             if (editWin != null && ReferenceEquals(editWin.ev, ev)) { editWin.ev = null; editWin.Close(); }
         }
 
@@ -436,7 +453,7 @@ namespace RPGAtelier.Tools
         internal void EditClosed(EventEditWindow w) { if (ReferenceEquals(editWin, w)) { editWin = null; Repaint(); } }
         void CancelEdit(EventEditWindow w)
         {
-            var list = w.map["events"].Items; int i = list.FindIndex(x => ReferenceEquals(x, w.ev));
+            var list = (w.ev["mev"].B ? w.map["mevs"] : w.map["events"]).Items; int i = list.FindIndex(x => ReferenceEquals(x, w.ev));
             if (i >= 0)
             {
                 if (w.isNew) { list.RemoveAt(i); selEv = null; }
@@ -448,7 +465,8 @@ namespace RPGAtelier.Tools
         internal void EventEditorGUI(EventEditWindow w)
         {
             var map = w.map; var e = w.ev;
-            if (P == null || !map["events"].Items.Any(x => ReferenceEquals(x, e))) { w.ev = null; w.Close(); return; }
+            if (P == null || !map["events"].Items.Concat(map["mevs"].Items).Any(x => ReferenceEquals(x, e))) { w.ev = null; w.Close(); return; }
+            bool mev = e["mev"].B;
             if (!e["pages"].IsArr || e["pages"].Count == 0) { e["pages"] = JV.Arr(); e["pages"].Add(NewPage()); }
             if (!ReferenceEquals(selEv, e)) { selEv = e; selPage = 0; selCmd = null; }
             selPage = Mathf.Clamp(selPage, 0, e["pages"].Count - 1);
@@ -458,7 +476,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("名前", GUILayout.Width(32));
             var nn = EditorGUILayout.TextField(e["name"].S, GUILayout.Width(220)); if (nn != e["name"].S) { e["name"] = nn; dirty = true; }
             GUILayout.Space(12);
-            EditorGUILayout.LabelField($"場所 ({e["x"].I}, {e["y"].I})", GUILayout.Width(110));
+            EditorGUILayout.LabelField(mev ? "🎬 マップのイベント (場所なし)" : $"場所 ({e["x"].I}, {e["y"].I})", GUILayout.Width(mev ? 200 : 110));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("新しいページ", EditorStyles.miniButtonLeft)) Do(() => { var pg = NewPage(); pg["spr"] = e["pages"][selPage]["spr"]; e["pages"].Add(pg); selPage = e["pages"].Count - 1; selCmd = null; });
             if (GUILayout.Button("ページを コピー", EditorStyles.miniButtonMid)) { pageClip = e["pages"][selPage].Clone(); ShowNotification(new GUIContent("ページを コピーしました")); }
@@ -484,8 +502,22 @@ namespace RPGAtelier.Tools
             if (p["spd"].IsNull) p["spd"] = 3; if (p["freq"].IsNull) p["freq"] = 3; if (p["pri"].IsNull) p["pri"] = "same";
             Group("出現条件", () =>
             {
-                PopupJV("スイッチが ON", c0, "sw", SwList());
-                PopupJV("もう1つの スイッチも ON", c0, "sw2", SwList());
+                // スイッチは いくつでも (ON / OFF)。ふるい sw / sw2 は swc に うつす
+                if (!c0["swc"].IsArr) c0["swc"] = JV.Arr();
+                foreach (var k0 in new[] { "sw", "sw2" }) if (c0[k0].I > 0) { var q0 = JV.Obj(); q0["n"] = c0[k0].I; q0["on"] = true; c0["swc"].Add(q0); c0.Remove(k0); }
+                EditorGUILayout.LabelField("スイッチ (ぜんぶ あうと でる)", EditorStyles.miniBoldLabel);
+                for (int qi = 0; qi < c0["swc"].Count; qi++)
+                {
+                    var q = c0["swc"][qi]; int qq = qi;
+                    EditorGUILayout.BeginHorizontal();
+                    if (q["n"].I == -1) q["n"] = NewSwitch();
+                    var sl = SwList("(えらぶ)"); int cur = Mathf.Max(0, sl.FindIndex(x => x.v.I == q["n"].I));
+                    int ni = EditorGUILayout.Popup(cur, sl.Select(x => x.n).ToArray()); if (ni != cur) { var nv = sl[ni].v.I; Do(() => q["n"] = nv); }
+                    int on = (!q["on"].IsNull && !q["on"].B) ? 1 : 0, non = EditorGUILayout.Popup(on, new[] { "が ON", "が OFF" }, GUILayout.Width(70)); if (non != on) Do(() => q["on"] = non == 0);
+                    if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => c0["swc"].RemoveAt(qq));
+                    EditorGUILayout.EndHorizontal();
+                }
+                if (GUILayout.Button("＋ スイッチの 条件を ふやす", EditorStyles.miniButton)) Do(() => { var nq = JV.Obj(); nq["n"] = 0; nq["on"] = true; c0["swc"].Add(nq); });
                 PopupJV("変数", c0, "v", VarList());
                 if (c0["v"].I > 0)
                 {
@@ -500,6 +532,13 @@ namespace RPGAtelier.Tools
                 PopupJV("アイテムを もっている", c0, "item", IdList("items", "(なし)"));
                 PopupJV("仲間に いる", c0, "actor", IdList("actors", "(なし)"));
             });
+            if (mev)
+            {
+                p["spr"] = "none"; p["through"] = true; if (p["trig"].S != "auto" && p["trig"].S != "para") p["trig"] = "auto";
+                Group("トリガー (はじまり方)", () => PopupJV("はじまり方", p, "trig", new List<(JV, string)> { ("auto", "マップに 入ったら じどうで (1回)"), ("para", "並列処理 (マップに いる あいだ ずっと)") }));
+                EditorGUILayout.HelpBox("「じどうで」は マップに 入ったとき (と、条件が かわって この ページに なったとき) に 1回 うごきます。", MessageType.None);
+            }
+            else {
             Group("画像", () =>
             {
                 SpriteField("見た目", p, "spr");
@@ -527,6 +566,7 @@ namespace RPGAtelier.Tools
                 BoolF("すりぬけられる", p, "through");
             });
             Group("トリガー (はじまり方)", () => PopupJV("はじまり方", p, "trig", Pairs(L("trig"))));
+            }
             EditorGUILayout.HelpBox("ページは うしろ (右) ほど 強い。条件に あう いちばん うしろの ページが つかわれます。", MessageType.None);
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();

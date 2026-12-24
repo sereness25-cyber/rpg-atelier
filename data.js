@@ -184,6 +184,8 @@ const MONB = new Set(MONS.map(a => a[0]));
 const PCN = Object.fromEntries([...PCHARS, ...PFONLY, ...MONS.map(a => [a[0], a[1]])]);
 // パーティの 人数 (1〜6) と 酒場に あずけられる 人数 (0〜99)
 const PMAX = P => Math.max(1, Math.min(6, (P && P.pmax) || 4));
+const SWN = P => Math.max(30, Math.min(500, (P && P.swN) | 0), ...Object.keys((P && P.swNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
+const VARN = P => Math.max(30, Math.min(500, (P && P.varN) | 0), ...Object.keys((P && P.varNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
 const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 99;
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7

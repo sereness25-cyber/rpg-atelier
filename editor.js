@@ -57,7 +57,12 @@ const Form = (o, spec, P, onCh) => {
           inp.querySelector('[data-o=back]').onclick = e => { e.preventDefault(); a.pop(); show(); };
           inp.querySelector('[data-o=clr]').onclick = e => { e.preventDefault(); a.length = 0; show(); };
           show(); break; }
-        case 'sw': inp = sel(swOpts(P, f.none), v || ''); inp.onchange = () => set(inp.value ? +inp.value : 0); break;
+        case 'sw': inp = sel(swOpts(P, f.none), v || ''); inp.onchange = async () => { if (inp.value === 'new') { const n = await newSwitch(P); set(n || v || 0, 1); return; } set(inp.value ? +inp.value : 0); }; break;
+        case 'swconds': { row.classList.add('wide'); const L = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="swc"></div>');
+          L.forEach((q, i) => { const r = h(`<div class="swcr"></div>`), s1 = sel(swOpts(P, '(えらぶ)'), q.n || ''), s2 = sel([['1', 'が ON'], ['0', 'が OFF']], q.on === false ? '0' : '1'), x = h('<button class="btn sm danger">✕</button>');
+            s1.onchange = async () => { if (s1.value === 'new') { const n = await newSwitch(P); if (n) q.n = n; set(L, 1); return; } q.n = s1.value ? +s1.value : 0; set(L); }; s2.onchange = () => { q.on = s2.value === '1'; set(L); }; x.onclick = e => { e.preventDefault(); L.splice(i, 1); set(L, 1); };
+            r.append(s1, s2, x); inp.append(r); });
+          const ad = h('<button class="btn sm">＋ スイッチの 条件を ふやす</button>'); ad.onclick = e => { e.preventDefault(); L.push({ n: 0, on: true }); set(L, 1); }; inp.append(ad); break; }
         case 'enemies': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="chips"></div>`); a.forEach((id, i) => { const e = P.enemies.find(e => e.id === id); const ch = h(`<span class="chip">${esc(e ? e.name : '?')} <b>✕</b></span>`); $('b', ch).onclick = ev => { ev.preventDefault(); a.splice(i, 1); set(a, 1); }; inp.append(ch); }); if (a.length < (f.max || 6)) { const s = sel([['', '＋ 追加'], ...P.enemies.map(e => [e.id, e.name])], ''); s.classList.add('add'); s.onchange = () => { if (s.value) { a.push(s.value); set(a, 1); } }; inp.append(s); } break; }
         case 'itemsM': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="checks"></div>`); P.items.filter(i => i.kind !== 'key').forEach(it => { const c = h(`<label class="ck"><input type="checkbox" ${a.includes(it.id) ? 'checked' : ''}> ${esc(it.name)} <small>${it.price}G</small></label>`); $('input', c).onchange = e => { const i = a.indexOf(it.id); if (e.target.checked && i < 0) a.push(it.id); if (!e.target.checked && i >= 0) a.splice(i, 1); onCh && onCh(f.k); }; inp.append(c); }); break; }
         case 'skillsM': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="checks"></div>`); P.skills.forEach(sk => { const c = h(`<label class="ck"><input type="checkbox" ${a.includes(sk.id) ? 'checked' : ''}> ${esc(sk.name)}</label>`); $('input', c).onchange = e => { const i = a.indexOf(sk.id); if (e.target.checked && i < 0) a.push(sk.id); if (!e.target.checked && i >= 0) a.splice(i, 1); onCh && onCh(f.k); }; inp.append(c); }); break; }
@@ -140,7 +145,9 @@ const Form = (o, spec, P, onCh) => {
   };
   draw(); el.redraw = draw; return el;
 };
-const swOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}: ${P.swNames[i + 1] || 'スイッチ' + (i + 1)}`])];
+const swOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: SWN(P) }, (_, i) => [i + 1, `${i + 1}: ${P.swNames[i + 1] || 'スイッチ' + (i + 1)}`]), ['new', '＋ あたらしい スイッチを つくる…']];
+// あたらしい スイッチ: 名前の ない いちばん 小さい ばんごう (なければ 1つ ふやす)
+const newSwitch = async P => { const name = await prompt2('あたらしい スイッチの 名前', ''); if (name == null) return 0; let n = 1; while (n <= SWN(P) && P.swNames[n]) n++; if (n > SWN(P)) P.swN = n; P.swNames[n] = name || 'スイッチ' + n; Editor.save(); toast(`スイッチ ${n}「${P.swNames[n]}」を つくりました`); return n; };
 const drawSpr = (cv, id, P2) => { const PP = P2 || Editor.P; if (id && id.startsWith('pc:') && cv.width < 96) { cv.width = cv.height = 96; cv.style.imageRendering = 'auto'; } const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
   if (id && id.startsWith('pc:') && !pcImg(id.slice(3), PP)) { PCI.get(id.slice(3)).addEventListener('load', () => drawSpr(cv, id, P2), { once: true }); return; }
   if (!drawSpriteFit(c, id, cv.width, cv.height, 0, PP)) { c.strokeStyle = '#99a'; c.setLineDash([3, 3]); c.strokeRect(2, 2, cv.width - 4, cv.height - 4); } };
@@ -218,7 +225,7 @@ const eachField = (P, fn) => {
     if (d) d.f.forEach(f => { if (f.when && !f.when(c)) return; fn({ ...at, o: c, k: f.k, t: f.t, c }); });
     for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'opts') v.forEach(x => Array.isArray(x) ? walk(x, at) : x && typeof x === 'object' && x.c ? walk([x], at) : 0);
   });
-  P.maps.forEach(m => (m.events || []).forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); walk(pg.cmds, at); })));
+  P.maps.forEach(m => [...(m.events || []), ...(m.mevs || [])].forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) { COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); (pg.cond.swc || []).forEach(q => q && fn({ ...at, o: q, k: 'n', t: 'sw', cond: 1 })); } walk(pg.cmds, at); })));
   (P.commons || []).forEach(ce => walk(ce.cmds, { ce }));
 };
 const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム']];
@@ -240,7 +247,7 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
   const sel = (cls, k, v) => `<select class="inp ${cls}">${opts(k).map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   if (st.kind !== 'text') { const o = opts(st.kind); if (!o.some(([a]) => String(a) === String(st.q))) st.q = o.length ? o[0][0] : ''; if (!o.some(([a]) => String(a) === String(st.to))) st.to = st.q; }
   const hits = findHits(P, st.kind, st.q);
-  const where = x => x.ce ? `⚙️ コモン「${esc(x.ce.name || '')}」` : `${esc(x.m.name)} (${x.ev.x}, ${x.ev.y}) ${esc(x.ev.name || 'イベント')}・ページ${x.pi + 1}`;
+  const where = x => x.ce ? `⚙️ コモン「${esc(x.ce.name || '')}」` : `${esc(x.m.name)} ${x.ev.mev ? '🎬' : `(${x.ev.x}, ${x.ev.y})`} ${esc(x.ev.name || 'イベント')}・ページ${x.pi + 1}`;
   const what = x => x.cond ? 'ページの 条件' : `${(CMDS[x.c.c] || {}).i || ''} ${esc((CMDS[x.c.c] || {}).n || x.c.c)}${x.s != null ? '：' + esc(String(x.s).replace(/\n/g, ' ').slice(0, 40)) : ''}`;
   body.innerHTML = `
     <div class="seg">${FIND_K.map(([k, n]) => `<button class="${k === st.kind ? 'on' : ''}" data-fk="${k}">${n}</button>`).join('')}</div>
@@ -251,7 +258,7 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
   body.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { st.kind = b.dataset.fk; st.q = ''; st.to = ''; again(); });
   const fq = $('.fq', body); if (st.kind === 'text') { fq.onchange = () => { st.q = fq.value; again(); }; fq.onkeydown = e => { if (e.key === 'Enter') { st.q = fq.value; again(); } }; } else fq.onchange = () => { st.q = fq.value; st.to = fq.value; again(); };
   const fto = $('.fto', body); if (fto) fto.oninput = fto.onchange = () => { st.to = fto.value; };
-  body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { const x = hits[+b.dataset.fi]; if (x.ce) return toast('コモンイベントは データの タブで ひらいてね'); s.close(); Editor.m = x.m; Editor.maps(); Editor.fit(true); Editor.eventAt({ x: x.ev.x, y: x.ev.y }); });
+  body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { const x = hits[+b.dataset.fi]; if (x.ce) return toast('コモンイベントは データの タブで ひらいてね'); s.close(); Editor.m = x.m; Editor.maps(); Editor.fit(true); if (x.ev.mev) mapEvSheet(P, x.m); else Editor.eventAt({ x: x.ev.x, y: x.ev.y }); });
   const go = $('#fGo', body); if (go) go.onclick = () => {
     if (String(st.to) === String(st.q)) return toast('おなじ ものには 置きかえられません');
     const lab = v => st.kind === 'text' ? `「${v}」` : esc(opts(st.kind).find(([a]) => String(a) === String(v))?.[1] || v);
@@ -264,7 +271,7 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
 const mapLinks = P => {
   const L = new Map(), idx = new Map(P.maps.map((m, i) => [m.id, i]));
   const walk = (cmds, from) => (cmds || []).forEach(c => { if (!c || typeof c !== 'object') return; if (c.c === 'move' && idx.has(c.map) && idx.get(c.map) !== from) { const k = from + '>' + idx.get(c.map); L.set(k, (L.get(k) || 0) + 1); } for (const v of Object.values(c)) if (Array.isArray(v)) v.forEach(x => Array.isArray(x) ? walk(x, from) : x && typeof x === 'object' && x.c ? walk([x], from) : 0); });
-  P.maps.forEach((m, i) => (m.events || []).forEach(e => (e.pages || []).forEach(pg => walk(pg.cmds, i))));
+  P.maps.forEach((m, i) => [...(m.events || []), ...(m.mevs || [])].forEach(e => (e.pages || []).forEach(pg => walk(pg.cmds, i))));
   return [...L.keys()].map(k => k.split('>').map(Number));
 };
 const worldLayout = P => {
@@ -293,6 +300,18 @@ const worldMap = P => {
   const s = sheet({ title: '🗺 ワールドの地図', body, full: true });
   cv.onclick = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; const i = P.maps.findIndex((m, j) => { const b = box(j); return mx >= b.x && mx <= b.x + BW && my >= b.y && my <= b.y + BH; }); if (i < 0) return; Editor.m = P.maps[i]; Editor.maps(); Editor.fit(true); s.close(); };
 };
+// マップのイベント (人や物では ない・場所なし): マップに 入ったら じどうで / 並列処理
+const mapEvSheet = (P, m) => {
+  m.mevs = m.mevs || [];
+  const body = h('<div><p class="note">人や 物では ない、マップ そのものの イベントです。マップに 入ったら じどうで 始まる 会話や 演出、ずっと うごく しかけ などに つかいます。</p><div class="list mevl"></div><button class="btn pri" id="mevAdd">＋ マップの イベントを つくる</button></div>');
+  const s = sheet({ title: `🎬 ${m.name} の マップのイベント`, body, full: true });
+  const trigN = t => (MTRIGS.find(x => x[0] === t) || ['', ''])[1];
+  const list = () => { const L = $('.mevl', body); L.innerHTML = m.mevs.length ? '' : '<p class="note">まだ ありません</p>';
+    m.mevs.forEach(ev => { const r = h(`<button class="li"><b>🎬 ${esc(ev.name || 'マップのイベント')}</b><small>${ev.pages.length}ページ・${esc(trigN(ev.pages[0].trig))}・${(ev.pages[0].cmds || []).length}この コマンド</small></button>`);
+      r.onclick = () => editEvent(P, m, ev, res => { if (!res) return; Editor.snap(); if (res === 'delete') m.mevs.splice(m.mevs.indexOf(ev), 1); else Object.assign(ev, res); Editor.save(); list(); }); L.append(r); }); };
+  $('#mevAdd', body).onclick = () => { const ev = { id: uid(), name: 'マップのイベント', mev: 1, x: -1, y: -1, pages: [pg({ spr: 'none', trig: 'auto', through: true, cmds: [] })] }; Editor.snap(); m.mevs.push(ev); Editor.save(); list(); editEvent(P, m, ev, res => { if (!res) return; if (res === 'delete') m.mevs.splice(m.mevs.indexOf(ev), 1); else Object.assign(ev, res); Editor.save(); list(); }); };
+  list();
+};
 const drawMapTo = (c, m, P, o = {}) => {
   c.imageSmoothingEnabled = false; c.fillStyle = '#111'; c.fillRect(0, 0, m.w * 16, m.h * 16);
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16); const b = m.L1[y * m.w + x]; if (b) c.drawImage(tileCv(b), x * 16, y * 16); }
@@ -300,7 +319,7 @@ const drawMapTo = (c, m, P, o = {}) => {
 };
 
 /* ---------- イベントのコマンド ---------- */
-const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`])];
+const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: VARN(P) }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`])];
 const varName = (P, n) => (n ? `[${n}] ${(P.varNames || {})[n] || '変数' + n}` : '(変数未設定)');
 const VAR_OPS = [['set', '= にする'], ['add', '+ たす'], ['sub', '- ひく'], ['mul', '× かける'], ['div', '÷ わる'], ['mod', '% わった あまり']];
 const VAR_SRC = [['num', '数字'], ['rand', 'ランダムな数'], ['var', 'ほかの変数'], ['gold', 'お金'], ['item', 'アイテムの数'], ['steps', '歩いた歩数'], ['lv', '先頭の仲間の レベル'], ['party', '仲間の人数'], ['px', '主人公の よこ (X)'], ['py', '主人公の たて (Y)'], ['timer', 'タイマーの のこり秒']];
@@ -310,6 +329,7 @@ const TINTK = [['normal', 'ふつう'], ['night', '夜'], ['evening', '夕方'],
 const QOPS = [['add', 'うける'], ['done', 'たっせい'], ['del', 'けす']];
 const QSTATE = [['done', 'たっせいした'], ['doing', 'うけていて まだ'], ['none', 'まだ うけていない']];
 const WEATHERK = [['none', 'なし'], ['rain', '雨'], ['storm', 'あらし'], ['snow', '雪']];
+const MTRIGS = [['auto', 'マップに 入ったら じどうで (1回)'], ['para', '並列処理 (マップに いる あいだ ずっと くりかえす)']];
 const TRIGS = [['talk', 'Aボタンで しらべる'], ['touch', '主人公から ふれたら'], ['evtouch', 'イベントから ふれたら'], ['auto', 'マップに 入ったら じどうで'], ['para', '並列処理 (ずっと くりかえす)']];
 const MTYPES = [['', 'うごかない'], ['rand', 'うろうろ'], ['chase', '主人公に ちかづく'], ['flee', '主人公から にげる'], ['route', 'きめた ルートを くりかえす']];
 const LV5 = [[1, '1 とても おそい'], [2, '2 おそい'], [3, '3 ふつう'], [4, '4 はやい'], [5, '5 とても はやい']];
@@ -438,8 +458,9 @@ const TEMPLATES = {
 /* ---------- イベントエディター ---------- */
 const editEvent = (P, m, ev, onDone) => {
   const w = clone(ev); let pi = 0, done = false;
-  const body = h(`<div class="evE"><div class="evTop"><input class="inp" id="evName" placeholder="イベントの名前"><span class="note">場所 (${w.x}, ${w.y})</span></div><div class="ptabs" id="ptabs"></div><div id="pbody"></div></div>`);
+  const body = h(`<div class="evE"><div class="evTop"><input class="inp" id="evName" placeholder="イベントの名前"><span class="note">${w.mev ? '🎬 マップのイベント (場所なし)' : `場所 (${w.x}, ${w.y})`}</span></div><div class="ptabs" id="ptabs"></div><div id="pbody"></div></div>`);
   const s = sheet({ title: 'イベント', body, full: true, foot: `<button class="btn danger sm" id="evDel">🗑 けす</button><button class="btn sm" id="evCopy">⧉ コピー</button><button class="btn sm" id="evPart">📦 部品に</button><button class="btn pri" id="evOk">OK</button>`, onClose: () => { if (!done) onDone(null); } });
+  if (w.mev) ['#evCopy', '#evPart'].forEach(q => { const x = $(q, s); if (x) x.style.display = 'none'; });
   $('#evName', body).value = w.name || ''; $('#evName', body).oninput = e => (w.name = e.target.value);
   const tabs = () => {
     const t = $('#ptabs', body); t.innerHTML = '';
@@ -448,12 +469,11 @@ const editEvent = (P, m, ev, onDone) => {
   };
   const page = () => {
     const p = w.pages[pi], b = $('#pbody', body); b.innerHTML = '';
-    p.cond = p.cond || {}; if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
+    p.cond = p.cond || {}; { const c = p.cond; if (!Array.isArray(c.swc)) c.swc = []; ['sw', 'sw2'].forEach(k => { if (c[k]) c.swc.push({ n: c[k], on: true }); delete c[k]; }); } if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
     b.append(h(`<p class="note">ページは うしろほど 強い。条件に あう いちばん うしろの ページが つかわれます。</p>`));
     b.append(h(`<div class="sgrp">このページが でる 条件</div>`));
     b.append(Form(p.cond, [
-      { k: 'sw', t: 'sw', l: 'スイッチが ON' },
-      { k: 'sw2', t: 'sw', l: 'もう1つの スイッチも ON' },
+      { k: 'swc', t: 'swconds', l: 'スイッチ (ぜんぶ あうと でる)' },
       { k: 'v', t: 'var', l: '変数が', none: '(なし)' },
       { k: 'vc', t: 'sel', l: 'くらべ方', opts: VCMP, when: c => c.v },
       { k: 'vv', t: 'num', l: 'くらべる数', when: c => c.v },
@@ -462,6 +482,8 @@ const editEvent = (P, m, ev, onDone) => {
       { k: 'item', t: 'item', l: 'アイテムを もっている' },
       { k: 'actor', t: 'actor', l: '仲間に いる' },
     ], P));
+    if (w.mev) { p.spr = 'none'; p.through = true; if (!MTRIGS.some(t => t[0] === p.trig)) p.trig = 'auto'; b.append(h(`<div class="sgrp">はじまり方 (トリガー)</div>`)); b.append(Form(p, [{ k: 'trig', t: 'sel', l: 'はじまり方', opts: MTRIGS, wide: true }], P)); b.append(h(`<p class="note">「じどうで」は マップに 入ったとき (と、条件が かわって この ページに なったとき) に 1回 うごきます。おわりに スイッチを ON に すると つぎの ページへ すすめます。</p>`)); }
+    if (!w.mev) {
     b.append(h(`<div class="sgrp">見た目</div>`));
     b.append(Form(p, [
       { k: 'spr', t: 'spr', l: '見た目' },
@@ -486,6 +508,7 @@ const editEvent = (P, m, ev, onDone) => {
     b.append(Form(p, [
       { k: 'trig', t: 'sel', l: 'はじまり方', opts: TRIGS, wide: true },
     ], P));
+    }
     b.append(h(`<div class="sgrp">すること</div>`));
     p.cmds = p.cmds || []; b.append(CmdList(P, p.cmds));
     const pr = h(`<div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"></div>`); b.append(pr);
@@ -524,6 +547,7 @@ const Editor = {
     $('#mapSet').onclick = () => Editor.mapSettings();
     $('#mapWorld').onclick = () => worldMap(Editor.P);
     $('#mapFind').onclick = () => findSheet(Editor.P);
+    $('#mapEv').onclick = () => mapEvSheet(Editor.P, Editor.m);
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
@@ -757,7 +781,8 @@ const Editor = {
     box.append(h('<div class="sgrp">スイッチの名前 <small>(わかりやすく メモ)</small></div>'));
     const used = new Set(); const scan = L => (L || []).forEach(c => { if ((c.c === 'sw' || (c.c === 'if' && c.k === 'sw')) && c.n) used.add(c.n); (c.br || []).forEach(scan); }); P.maps.forEach(m => m.events.forEach(e => e.pages.forEach(p => { scan(p.cmds); if (p.cond && p.cond.sw) used.add(p.cond.sw); })));
     const n = Math.max(5, ...used, ...Object.keys(P.swNames).map(Number)) + 1;
-    const sw = h('<div class="swl"></div>'); for (let i = 1; i <= Math.min(30, n); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}${used.has(i) ? ' (つかっています)' : ''}"></label>`); $('input', r).value = P.swNames[i] || ''; $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } box.append(sw);
+    const sw = h('<div class="swl"></div>'); for (let i = 1; i <= Math.max(Math.min(SWN(P), n), P.swN || 0); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}${used.has(i) ? ' (つかっています)' : ''}"></label>`); $('input', r).value = P.swNames[i] || ''; $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } box.append(sw);
+    { const ad = h(`<button class="btn sm">＋ スイッチを 10こ ふやす (いま ${SWN(P)}こ)</button>`); ad.onclick = () => { P.swN = Math.min(500, Math.max(SWN(P), P.swN || 0) + 10); Editor.save(); toast(`スイッチが ${P.swN}こに なりました`); ad.textContent = `＋ スイッチを 10こ ふやす (いま ${SWN(P)}こ)`; for (let i = sw.children.length + 1; i <= P.swN; i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}"></label>`); $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } }; box.append(ad); }
     box.append(h('<div class="sgrp">変数の名前 <small>(わかりやすく メモ)</small></div>'));
     P.varNames = P.varNames || {}; const vl = h('<div class="swl"></div>'); for (let i = 1; i <= Math.min(30, Math.max(5, ...Object.keys(P.varNames).map(Number)) + 1); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="変数${i}"></label>`); r.querySelector('input').value = P.varNames[i] || ''; r.querySelector('input').oninput = e => { if (e.target.value) P.varNames[i] = e.target.value; else delete P.varNames[i]; Editor.save(); }; vl.append(r); } box.append(vl);
     box.append(h('<div class="sgrp">書き出し</div>'));

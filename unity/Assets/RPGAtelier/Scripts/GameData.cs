@@ -301,6 +301,10 @@ namespace RPGAtelier
         }
         public static string IconOf(char ch) { int i = ch - ICON_PUA; return i >= 0 && i < ICONS.Length ? ICONS[i].k : null; }
 
+        // スイッチ・変数の 数 (30〜500。Web 版 SWN / VARN)
+        public static int SwN(JV P) { int n = Math.Max(30, Math.Min(500, P["swN"].I)); foreach (var kv in P["swNames"].Pairs) if (int.TryParse(kv.Key, out var k) && k <= 500) n = Math.Max(n, k); return n; }
+        public static int VarN(JV P) { int n = Math.Max(30, Math.Min(500, P["varN"].I)); foreach (var kv in P["varNames"].Pairs) if (int.TryParse(kv.Key, out var k) && k <= 500) n = Math.Max(n, k); return n; }
+
         public static JV EnemyAt(JV e, int lv, string diff)
         {
             double r = e["gr"].S == "low" ? 0.05 : e["gr"].S == "high" ? 0.18 : 0.1;
