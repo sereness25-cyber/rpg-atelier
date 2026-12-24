@@ -15,13 +15,15 @@ const BUFF_ST = [['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'す�
 /* ---------- 入力フォームの部品 ---------- */
 const Form = (o, spec, P, onCh) => {
   const el = h('<div class="form"></div>');
-  const vis = () => spec.map(f => (!f.when || f.when(o) ? 1 : 0)).join('');
-  let shown = '';
-  const live = k => { if (vis() === shown) return; const a = document.activeElement, pos = a && a.selectionStart; draw(); const n = el.querySelector(`[data-fk="${k}"]`); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch {} } };
+  // 入力中に 見える 欄が かわったら、入力中の 欄は そのままで、ほかの 欄だけ 出し入れする (iPhone で キーボードが とじないように)
+  let slots = [];
+  const ph = () => { const d = document.createElement('div'); d.style.display = 'none'; return d; };
+  const live = () => slots.forEach(sl => { const on = !sl.f.when || sl.f.when(o); if (on === sl.on) return; const n = on ? buildRow(sl.f) : ph(); sl.node.replaceWith(n); sl.node = n; sl.on = on; });
   const draw = () => {
-    el.innerHTML = ''; shown = vis();
-    for (const f of spec) {
-      if (f.when && !f.when(o)) continue;
+    el.innerHTML = ''; slots = spec.map(f => { const on = !f.when || f.when(o), node = on ? buildRow(f) : ph(); el.append(node); return { f, on, node }; });
+  };
+  const buildRow = f => {
+    {
       const row = h(`<label class="frow ${f.wide ? 'wide' : ''}"><span class="fl">${esc(typeof f.l === 'function' ? f.l(o) : f.l)}</span></label>`), v = o[f.k];
       let inp;
       const sel = (opts, cur) => h(`<select class="inp">${opts.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(cur == null ? '' : cur) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`);
@@ -133,7 +135,7 @@ const Form = (o, spec, P, onCh) => {
       }
       if (inp) { if (inp.matches && inp.matches('input,textarea,select')) inp.dataset.fk = f.k; row.append(inp); }
       if (f.note) row.append(h(`<small class="note">${esc(f.note)}</small>`));
-      el.append(row);
+      return row;
     }
   };
   draw(); el.redraw = draw; return el;
