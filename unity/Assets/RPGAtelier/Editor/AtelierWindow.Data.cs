@@ -169,7 +169,14 @@ namespace RPGAtelier.Tools
         {
             TextF("名前", o, "name");
             PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
-            IntF("つかう MP", o, "mp", 0, 999); IntF("いりょく", o, "power", 0, 99999);
+            IntF("つかう MP", o, "mp", 0, 999);
+            if (o["kind"].S.Contains("buff"))
+            {
+                PopupJV("かわる つよさ", o, "bst", new List<(JV, string)> { ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ") });
+                PopupJV("かわる 大きさ", o, "bn", new List<(JV, string)> { (1, "1だんかい (25%)"), (2, "2だんかい (50%)") });
+                IntF("つづく ターン", o, "bt", 1, 9);
+            }
+            else IntF("いりょく", o, "power", 0, 99999);
             if (o["kind"].S == "atk" || o["kind"].S == "all") BoolF("こうげき力で ダメージが かわる (剣わざ)", o, "phys");
             if (o["kind"].S == "atk" || o["kind"].S == "all") { PopupJV("状態異常を つける", o, "ail", Pairs(L("ails"))); if (o["ail"].S != "") IntF("かかる 確率(%)", o, "ailP", 1, 100); }
             PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList()); FxPreview(o["fx"].S);
