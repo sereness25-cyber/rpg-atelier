@@ -35,6 +35,7 @@ namespace RPGAtelier
                 B.en.Add(new BEn { e = e, hp = e["hp"].I, mp = e["mp"].I, name = e["name"].S + (cnt.TryGetValue(id, out var cc) && cc > 1 ? "ABCDEF"[Math.Min(5, seen[id] - 1)].ToString() : "") });
             }
             if (B.en.Count == 0) { B = null; return "win"; }
+            if (!st["seen"].IsObj) st["seen"] = JV.Obj(); foreach (var b in B.en) st["seen"][b.e["id"].S] = 1;
             int n = B.en.Count; float Sz(BEn b) => b.e["big"].B ? 80 : n > 3 ? 48 : 64;
             float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2;
             foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = 118 - w / 2; xx += w + 4; }
@@ -343,6 +344,7 @@ namespace RPGAtelier
         async Task Victory()
         {
             AU.BGM("victory"); B.text = "";
+            if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             int exp = B.en.Sum(b => b.e["exp"].I), gold = B.en.Sum(b => b.e["gold"].I);
             await Message($"まものたちを やっつけた！\n{exp}ポイントの けいけんちを かくとく。\n{gold}ゴールドを てにいれた！");
             st["gold"] = st["gold"].I + gold;

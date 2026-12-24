@@ -243,6 +243,30 @@ namespace RPGAtelier
             }
             finally { RmUI(pw); }
         }
+        // モンスター図鑑 (engine.js の bookMenu と おなじ)
+        async Task BookMenu()
+        {
+            var L = P["enemies"].Items; int sel = 0;
+            bool Seen(JV e) => st["seen"][e["id"].S].B;
+            string ElN(string k) => k == "fire" ? "ほのお" : k == "ice" ? "こおり" : k == "thunder" ? "いなずま" : "なし";
+            for (;;)
+            {
+                int n = L.Count(Seen);
+                int i = await Choose(L.Select((e, j) => new CI { t = (j + 1).ToString("00") + " " + (Seen(e) ? e["name"].S : "？？？"), r = Seen(e) ? $"{st["book"][e["id"].S].I}たい" : "", dis = !Seen(e) }).ToList(), new CO { x = 12, y = 30, w = 216, title = $"モンスターずかん  {n} / {L.Count}", rows = 6, sel = sel });
+                if (i < 0) return; sel = i; var e0 = L[i]; if (!Seen(e0)) { AU.SE("buzz"); continue; }
+                var dr = IT(e0["drop"].S); string ail = AILN.TryGetValue(e0["ail"].S, out var an) ? an.n : "";
+                var rows = new[] { ("HP", e0["hp"].I.ToString()), ("こうげき", e0["atk"].I.ToString()), ("ぼうぎょ", e0["def"].I.ToString()), ("すばやさ", e0["spd"].I.ToString()), ("けいけんち", e0["exp"].I.ToString()), ("お金", e0["gold"].I + "G"), ("弱点", ElN(e0["weak"].S)), ("つよい 属性", ElN(e0["res"].S)), ("おとす もの", e0["drop"].S != "" && dr != null ? dr["name"].S : "なし"), ("たおした 数", $"{st["book"][e0["id"].S].I}たい") };
+                var u = new UIEl();
+                u.draw = () =>
+                {
+                    Gfx.Box(12, 10, W - 24, H - 20); var img = G.Enemy(e0); if (img != null) Gfx.Img(img, 20, 30, 84, 84, 1, false);
+                    Tx(e0["name"].S, 20, 16, "#ffe680", 11);
+                    for (int j = 0; j < rows.Length; j++) { Tx(rows[j].Item1, 112, 32 + j * 12, "#a8b0d8", 9); Tx(rows[j].Item2, W - 22, 32 + j * 12, "#ffffff", 9, 2); }
+                    if (ail != "") Tx($"こうげきで {ail}に する", 20, 120, "#c8b0ff", 9);
+                };
+                UI.Add(u); AU.SE("ok"); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("cancel");
+            }
+        }
         // クエスト (engine.js の questMenu と おなじ): すすめている ものを 上に。えらぶと せつめい
         async Task QuestMenu()
         {
@@ -262,11 +286,12 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "ならびかえ", "クエスト", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
+                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "ならびかえ", "クエスト", "ずかん", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82, rows = 9 });
                     if (k0 < 0) break;
                     if (k0 == 4) { await OrderMenu(); continue; }
                     if (k0 == 5) { await QuestMenu(); continue; }
-                    int k = k0 > 5 ? k0 - 2 : k0;
+                    if (k0 == 6) { await BookMenu(); continue; }
+                    int k = k0 > 6 ? k0 - 3 : k0;
                     if (k == 0)
                     {
                         for (;;)

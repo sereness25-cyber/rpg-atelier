@@ -300,6 +300,20 @@ const ENG = (() => {
       }
     } finally { rmUI(pw); }
   };
+  // モンスター図鑑: 出会った 敵は 名前、たおした 数。えらぶと 絵と つよさ
+  const bookMenu = async () => {
+    const L = P.enemies, SEEN = st.seen || {}, BK = st.book || {}; let sel = 0;
+    for (;;) {
+      const n = L.filter(e => SEEN[e.id]).length;
+      const i = await choose(L.map((e, j) => ({ t: `${String(j + 1).padStart(2, '0')} ` + (SEEN[e.id] ? e.name : '？？？'), r: SEEN[e.id] ? `${BK[e.id] || 0}たい` : '', dis: !SEEN[e.id] })), { x: 12, y: 30, w: 216, title: `モンスターずかん  ${n} / ${L.length}`, rows: 6, sel }); if (i < 0) return; sel = i;
+      const e = L[i]; if (!SEEN[e.id]) { AU.se('buzz'); continue; }
+      const elN = k => (ELS.find(x => x[0] === k) || [0, 'なし'])[1], ailN = (AILS.find(x => x[0] === e.ail) || [0, ''])[1];
+      const u = { draw: c => { winBox(c, 12, 10, W - 24, H - 20); const img = enemyCv(e, P); if (img) { c.save(); c.imageSmoothingEnabled = img.width > 64; c.drawImage(img, 20, 30, 84, 84); c.restore(); } tx(c, e.name, 20, 16, '#ffe680', 11);
+        [['HP', e.hp], ['こうげき', e.atk], ['ぼうぎょ', e.def], ['すばやさ', e.spd], ['けいけんち', e.exp], ['お金', (e.gold || 0) + 'G'], ['弱点', elN(e.weak)], ['つよい 属性', elN(e.res)], ['おとす もの', e.drop && IT(e.drop) ? IT(e.drop).name : 'なし'], ['たおした 数', `${BK[e.id] || 0}たい`]].forEach(([a, b], j) => { tx(c, a, 112, 32 + j * 12, '#a8b0d8', 9); tx(c, String(b), W - 22, 32 + j * 12, '#ffffff', 9, 'right'); });
+        if (ailN) tx(c, `こうげきで ${ailN}に する`, 20, 120, '#c8b0ff', 9); } };
+      UI.push(u); AU.se('ok'); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel');
+    }
+  };
   // クエスト: すすめている ものを 上に。えらぶと せつめい
   const questMenu = async () => {
     for (;;) {
@@ -321,13 +335,14 @@ const ENG = (() => {
   };
   const itemList = filt => Object.entries(st.items).filter(([id, n]) => n > 0 && IT(id) && (!filt || filt(IT(id)))).map(([id, n]) => ({ id, t: IT(id).name, r: '×' + n, h: IT(id).desc }));
   const menu = async () => {
-    busy = true; AU.se('ok'); let pw = partyWin(); const gw = goldWin(); UI.push(pw, gw);
+    busy = true; AU.se('ok'); const pw = partyWin(), gw = goldWin(); UI.push(pw, gw);
     try {
       for (;;) {
-        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'ならびかえ', 'クエスト', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82 });
-        if (k0 === 4) { await orderMenu(); rmUI(pw); UI.push(pw = partyWin()); continue; }
+        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'ならびかえ', 'クエスト', 'ずかん', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82, rows: 9 });
+        if (k0 === 4) { await orderMenu(); continue; }
         if (k0 === 5) { await questMenu(); continue; }
-        const k = k0 > 5 ? k0 - 2 : k0;
+        if (k0 === 6) { await bookMenu(); continue; }
+        const k = k0 > 6 ? k0 - 3 : k0;
         if (k < 0) break;
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
@@ -370,6 +385,7 @@ const ENG = (() => {
     const cnt = {}; ids.forEach(id => (cnt[id] = (cnt[id] || 0) + 1)); const seen = {};
     B = { en: ids.map(id => EN(id)).filter(Boolean).map(e0 => { const e = enemyAt(e0, lvOf(e0), P.diff); seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], fx: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1, it0: performance.now(), itD: o.boss ? 900 : 350, boss: !!o.boss };
     if (!B.en.length) { B = null; return 'win'; }
+    const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; });
     const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = 118 - w / 2; xx += w + 4; });
     mode = 'battle'; AU.bgm(o.boss ? 'boss' : 'battle');
     const pw = partyWin(true); UI.push(pw);
@@ -524,7 +540,7 @@ const ENG = (() => {
     await hitMember(m, Math.max(1, Math.round((e.atk - stat(m).def * 0.5) * rnd(0.85, 1.15))), say); if (e.ail) await addAil(m, e.ail, e.ailP, say);
   };
   const victory = async () => {
-    AU.bgm('victory'); B.text = '';
+    AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const exp = B.en.reduce((a, b) => a + (b.e.exp || 0), 0), gold = B.en.reduce((a, b) => a + (b.e.gold || 0), 0);
     await message(`まものたちを やっつけた！\n${exp}ポイントの けいけんちを かくとく。\n${gold}ゴールドを てにいれた！`);
     st.gold += gold;
