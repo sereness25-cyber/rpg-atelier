@@ -15,8 +15,11 @@ const BUFF_ST = [['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'す�
 /* ---------- 入力フォームの部品 ---------- */
 const Form = (o, spec, P, onCh) => {
   const el = h('<div class="form"></div>');
+  const vis = () => spec.map(f => (!f.when || f.when(o) ? 1 : 0)).join('');
+  let shown = '';
+  const live = k => { if (vis() === shown) return; const a = document.activeElement, pos = a && a.selectionStart; draw(); const n = el.querySelector(`[data-fk="${k}"]`); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch {} } };
   const draw = () => {
-    el.innerHTML = '';
+    el.innerHTML = ''; shown = vis();
     for (const f of spec) {
       if (f.when && !f.when(o)) continue;
       const row = h(`<label class="frow ${f.wide ? 'wide' : ''}"><span class="fl">${esc(typeof f.l === 'function' ? f.l(o) : f.l)}</span></label>`), v = o[f.k];
@@ -24,13 +27,13 @@ const Form = (o, spec, P, onCh) => {
       const sel = (opts, cur) => h(`<select class="inp">${opts.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(cur == null ? '' : cur) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`);
       const set = (val, redraw) => { o[f.k] = val; onCh && onCh(f.k); if (redraw || spec.some(s => s.when)) draw(); };
       switch (f.t) {
-        case 'text': inp = h(`<input class="inp" placeholder="${esc(f.ph || '')}">`); inp.value = v || ''; inp.oninput = () => { o[f.k] = inp.value; onCh && onCh(f.k); }; break;
+        case 'text': inp = h(`<input class="inp" placeholder="${esc(f.ph || '')}">`); inp.value = v || ''; inp.oninput = () => { o[f.k] = inp.value; onCh && onCh(f.k); live(f.k); }; break;
         case 'area': { const ta = h(`<textarea class="inp" rows="${f.rows || 3}" placeholder="${esc(f.ph || '')}"></textarea>`); ta.value = v || ''; ta.oninput = () => { o[f.k] = ta.value; onCh && onCh(f.k); }; row.classList.add('wide');
           if (!f.ic) { inp = ta; break; }
           inp = h('<div class="areaw"></div>'); inp.append(ta); const ib = h('<button class="btn sm icins">🖼 アイコンを 入れる</button>'); inp.append(ib);
           ib.onclick = async e => { e.preventDefault(); const pos = ta.selectionStart ?? ta.value.length, end = ta.selectionEnd ?? pos; const k = await pickIcon(P, null); if (!k) return; const tok = `{アイコン:${k}}`; ta.value = ta.value.slice(0, pos) + tok + ta.value.slice(end); o[f.k] = ta.value; onCh && onCh(f.k); ta.focus(); ta.selectionStart = ta.selectionEnd = pos + tok.length; };
           break; }
-        case 'num': inp = h(`<input class="inp num" type="number" inputmode="numeric" min="${f.min != null ? f.min : ''}" max="${f.max != null ? f.max : ''}">`); inp.value = v == null ? '' : v; inp.oninput = () => { let n = parseInt(inp.value, 10); if (isNaN(n)) n = 0; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); o[f.k] = n; onCh && onCh(f.k); }; break;
+        case 'num': inp = h(`<input class="inp num" type="number" inputmode="numeric" min="${f.min != null ? f.min : ''}" max="${f.max != null ? f.max : ''}">`); inp.value = v == null ? '' : v; inp.oninput = () => { let n = parseInt(inp.value, 10); if (isNaN(n)) n = 0; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); o[f.k] = n; onCh && onCh(f.k); live(f.k); }; break;
         case 'sel': inp = sel(typeof f.opts === 'function' ? f.opts() : f.opts, v); inp.onchange = () => { const r = inp.value; set(f.numv && r !== '' ? +r : r); }; break;
         case 'fxsel': { // エフェクト: えらぶと 見本が うごく
           row.classList.add('wide'); const sl = sel(typeof f.opts === 'function' ? f.opts() : f.opts, v), cv = h('<canvas width="96" height="96" class="fxprev"></canvas>'); inp = h('<div class="fxrow"></div>'); inp.append(sl, cv);
@@ -127,7 +130,7 @@ const Form = (o, spec, P, onCh) => {
         case 'spr': { inp = h(`<button class="btn sprb"><canvas width="32" height="32"></canvas><span>${esc(spriteName(v || 'none'))}</span></button>`); drawSpr($('canvas', inp), v); inp.onclick = async e => { e.preventDefault(); const r = await pickSprite(P, v, f.chars); if (r != null) set(r, 1); }; break; }
         case 'art': { row.classList.add('wide'); inp = h(`<button class="btn sprb big"><canvas width="192" height="192"></canvas><span>えらぶ</span></button>`); const c = $('canvas', inp).getContext('2d'); const dA = () => { c.clearRect(0, 0, 192, 192); const im = enemyCv(o, P), big = im.width > 64; c.canvas.style.imageRendering = big ? 'auto' : ''; c.imageSmoothingEnabled = big; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, 192, 192); }; dA(); if (o.art && o.art.startsWith('pc:')) pcLoad(o.art.slice(3) + '_b', P).then(dA); inp.onclick = async e => { e.preventDefault(); const r = await pickArt(P, o); if (r) { Object.assign(o, r); EC.clear(); onCh && onCh('art'); draw(); dA(); if (o.art && o.art.startsWith('pc:')) pcLoad(o.art.slice(3) + '_b', P).then(dA); } }; break; }
       }
-      if (inp) row.append(inp);
+      if (inp) { if (inp.matches && inp.matches('input,textarea,select')) inp.dataset.fk = f.k; row.append(inp); }
       if (f.note) row.append(h(`<small class="note">${esc(f.note)}</small>`));
       el.append(row);
     }
