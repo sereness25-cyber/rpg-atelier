@@ -485,7 +485,7 @@ namespace RPGAtelier
                 case "stat":
                     {
                         var L = c["a"].B ? Party.Where(m => m["a"].S == c["a"].S).ToList() : Party.ToList(); string k = c["k"].Or("atk"); int n = c["n"].I;
-                        var NM = new Dictionary<string, string> { ["hp"] = "さいだいHP", ["mp"] = "さいだいMP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ" };
+                        var NM = new Dictionary<string, string> { ["hp"] = "さいだい" + TM("hp"), ["mp"] = "さいだい" + TM("mp"), ["atk"] = TM("atk"), ["def"] = TM("def"), ["spd"] = TM("spd") };
                         foreach (var m in L)
                         {
                             if (!m["bn"].IsObj) m["bn"] = JV.Obj();
@@ -572,7 +572,7 @@ namespace RPGAtelier
                             var a = StatOf(m);
                             for (int i = 0; i < c["n"].Or(1) && m["lv"].I < 99; i++) { m["lv"] = m["lv"].I + 1; m["exp"] = Math.Max(m["exp"].I, ExpFor(m["lv"].I, m)); }
                             var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp;
-                            AU.SE("lvup"); await Message($"{b.name}は レベル{m["lv"].I}に あがった！");
+                            AU.SE("lvup"); await Message($"{b.name}は {TM("lv")}{m["lv"].I}に あがった！");
                         }
                         return null;
                     }
@@ -600,7 +600,7 @@ namespace RPGAtelier
                 case "gold":
                     {
                         int n = c["n"].I; st["gold"] = Math.Max(0, st["gold"].I + n);
-                        if (n > 0 && c["show"].NotFalse) { AU.SE("item"); await Message($"{n}ゴールドを てにいれた！"); }
+                        if (n > 0 && c["show"].NotFalse) { AU.SE("item"); await Message($"{n}{GN()}を てにいれた！"); }
                         return null;
                     }
                 case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;

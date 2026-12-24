@@ -21,7 +21,7 @@ namespace RPGAtelier
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
         readonly Dictionary<object, Dictionary<string, Bf>> bfs = new Dictionary<object, Dictionary<string, Bf>>();
-        static readonly Dictionary<string, string> BSN = new Dictionary<string, string> { { "atk", "こうげき" }, { "def", "ぼうぎょ" }, { "spd", "すばやさ" } };
+        Dictionary<string, string> BSN => new Dictionary<string, string> { { "atk", TM("atk") }, { "def", TM("def") }, { "spd", TM("spd") } };
         static readonly Dictionary<string, int> BSI = new Dictionary<string, int> { { "atk", 1 }, { "def", 2 }, { "spd", 3 } };
         double Bm(object x, string k)
         {
@@ -607,7 +607,7 @@ namespace RPGAtelier
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
             int exp = (int)Round(B.en.Sum(b => b.e["exp"].I) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I) * up("goldUp"));
-            await Message($"まものたちを やっつけた！\n{exp}ポイントの けいけんちを かくとく。\n{gold}ゴールドを てにいれた！");
+            await Message($"まものたちを やっつけた！\n{exp}ポイントの {TM("exp")}を かくとく。\n{gold}{GN()}を てにいれた！");
             st["gold"] = st["gold"].I + gold;
             foreach (var m in Party.ToList())
             {
@@ -615,7 +615,7 @@ namespace RPGAtelier
                 while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99)
                 {
                     var a = StatOf(m); m["lv"] = m["lv"].I + 1; var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; AU.SE("lvup");
-                    await Message($"{b.name}は レベル{m["lv"].I}に あがった！\nHP+{b.hp - a.hp} こうげき+{b.atk - a.atk} ぼうぎょ+{b.def - a.def}");
+                    await Message($"{b.name}は {TM("lv")}{m["lv"].I}に あがった！\n{TM("hp")}+{b.hp - a.hp} {TM("atk")}+{b.atk - a.atk} {TM("def")}+{b.def - a.def}");
                     foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); await Message($"{b.name}は {s["name"].S}を おぼえた！"); }
                 }
             }

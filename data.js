@@ -226,6 +226,8 @@ const calcF = (src, a, b, v) => {
 const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 99;
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
+// ステータスの 名前 (「設定」で かえられる)
+const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ'], ['lv', 'レベル'], ['exp', 'けいけんち'], ['gold', 'G']];
 // まどの デザイン: [なかの 色 (r,g,b), ふちの 色]
 const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wood', '木'], ['pink', 'ピンク'], ['green', 'みどり'], ['sky', 'そら色'], ['gold', '金の ふち']];
 const WTC = { blue: ['8,12,40', '#ffffff'], black: ['12,12,14', '#d8d8d8'], wood: ['72,44,22', '#f0c890'], pink: ['96,32,74', '#ffc8e4'], green: ['14,52,32', '#b8f0c0'], sky: ['22,72,132', '#e6f6ff'], gold: ['22,16,42', '#ffd860'] };

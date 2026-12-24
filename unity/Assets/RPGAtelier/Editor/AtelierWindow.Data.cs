@@ -551,6 +551,9 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
             IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu"); BoolF("🧭 ミニマップを 右上に 出す", P, "mini");
+            EditorGUILayout.LabelField("ステータスの 名前 (からで いつもの 名前)", EditorStyles.miniBoldLabel);
+            if (!P["terms"].IsObj) P["terms"] = JV.Obj();
+            foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ"), ("lv", "レベル"), ("exp", "けいけんち"), ("gold", "お金の 単位 (G)") }) TextF(tn, P["terms"], tk);
             EditorGUILayout.LabelField("まどの デザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
             PopupJV("まどの 色", P, "winTheme", new List<(JV, string)> { ("", "こい青 (いつもの)"), ("black", "くろ"), ("wood", "木"), ("pink", "ピンク"), ("green", "みどり"), ("sky", "そら色"), ("gold", "金の ふち") });
             IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast");
