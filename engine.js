@@ -709,7 +709,15 @@ const ENG = (() => {
       go(d);
     });
   };
-  const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; update(dt); render(); raf = requestAnimationFrame(loop); };
+  // コントローラー (Gamepad API の きまった ならび): A=けってい / B・X・Y・スタート=キャンセル・メニュー / 十字キー・左スティック=いどう
+  const padOld = new Set();
+  const padPoll = () => {
+    const gs = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gs.length && !padOld.size) return;
+    const now = new Set(), P2 = (g, i) => g.buttons[i] && g.buttons[i].pressed;
+    for (const g of gs) { const ax = g.axes || []; if (P2(g, 12) || ax[1] < -0.5) now.add('up'); if (P2(g, 13) || ax[1] > 0.5) now.add('down'); if (P2(g, 14) || ax[0] < -0.5) now.add('left'); if (P2(g, 15) || ax[0] > 0.5) now.add('right'); if (P2(g, 0)) now.add('a'); if (P2(g, 1) || P2(g, 2) || P2(g, 3) || P2(g, 8) || P2(g, 9)) now.add('b'); }
+    for (const k of now) if (!padOld.has(k)) down(k); for (const k of padOld) if (!now.has(k)) up(k); padOld.clear(); now.forEach(k => padOld.add(k));
+  };
+  const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; padPoll(); update(dt); render(); raf = requestAnimationFrame(loop); };
   const fit = () => { const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1); let w = box.width, h = w * H / W; if (h > box.height) { h = box.height; w = h * W / H; } cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W; };
 
   return {

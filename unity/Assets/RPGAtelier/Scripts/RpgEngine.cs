@@ -81,9 +81,19 @@ namespace RPGAtelier
         }
 
         /* ---------- 毎フレーム ---------- */
+        // コントローラー: おされた・はなされた ボタンを キーボードと おなじに
+        readonly HashSet<string> padNow = new HashSet<string>(), padOld = new HashSet<string>();
+        void PollPad()
+        {
+            Pad.Read(padNow);
+            foreach (var k in padNow) if (!padOld.Contains(k)) Down(k);
+            foreach (var k in padOld) if (!padNow.Contains(k)) Up(k);
+            padOld.Clear(); padOld.UnionWith(padNow);
+        }
         void Update()
         {
             if (!alive) return;
+            PollPad();
             float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
             TickTimers();
             if (repKey != null && Now >= repAt) { if (held.Contains(repKey) && waiters.Count > 0) Emit(repKey); repAt = Now + 110; }

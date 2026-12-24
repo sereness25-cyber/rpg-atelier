@@ -68,6 +68,18 @@ namespace RPGAtelier
             catch (System.Exception e) { Debug.LogException(e); error = "読みこめませんでした: " + Path.GetFileName(dir) + "\n" + e.Message; }
         }
 
+        // コントローラーでも えらべるように
+        readonly System.Collections.Generic.HashSet<string> padNow = new System.Collections.Generic.HashSet<string>(), padOld = new System.Collections.Generic.HashSet<string>();
+        void Update()
+        {
+            if (eng == null || eng.Running || games == null || games.Count == 0) { padOld.Clear(); return; }
+            Pad.Read(padNow);
+            if (padNow.Contains("up") && !padOld.Contains("up")) sel = (sel + games.Count - 1) % games.Count;
+            if (padNow.Contains("down") && !padOld.Contains("down")) sel = (sel + 1) % games.Count;
+            bool go = padNow.Contains("a") && !padOld.Contains("a");
+            padOld.Clear(); padOld.UnionWith(padNow);
+            if (go) Play(games[sel]);
+        }
         // ゲームが いくつかあるときの えらぶ画面
         void OnGUI()
         {
