@@ -275,6 +275,9 @@ namespace RPGAtelier
         Ail GetAil(object x) => x is BEn b ? b.ail : (B.mAil.TryGetValue((JV)x, out var a) ? a : null);
         void SetAil(object x, Ail a) { if (x is BEn b) b.ail = a; else if (a == null) B.mAil.Remove((JV)x); else B.mAil[(JV)x] = a; }
         static int HpOf(object x) => x is BEn b ? b.hp : ((JV)x)["hp"].I;
+        // 追加効果 (adds: [{ k, p, to: foe / me }])
+        async Task AddsHit(JV L, object x, Func<string, double, Task> say) { foreach (var q in L.Items.ToList()) if (q["k"].S != "" && q["to"].S != "me" && x != null && HpOf(x) > 0) await AddAil(x, q["k"].S, q["p"].D > 0 ? q["p"].D : 100, say); }
+        async Task AddsMe(JV L, object x, Func<string, double, Task> say) { foreach (var q in L.Items.ToList()) if (q["k"].S != "" && q["to"].S == "me" && x != null && HpOf(x) > 0) await AddAil(x, q["k"].S, q["p"].D > 0 ? q["p"].D : 100, say); }
         async Task AddAil(object x, string k, double pc, Func<string, double, Task> say)
         {
             var D = AilDef(k);
@@ -391,7 +394,7 @@ namespace RPGAtelier
             if (a.t == "guard") { { var q = MemXY(m); AddFx("x:guard1", q.x, q.y); } AU.SE("shield"); await say($"{s.name}は みをまもっている。", 500); return; }
             if (a.t == "atk")
             {
-                await say($"{s.name}の こうげき！", 380); var TR = TraitsOf(m); int n = TR.Any(t => t["dbl"].B) ? 2 : 1; string elw = TR.Select(t => t["elw"].S).FirstOrDefault(x => x != "") ?? ""; var ailT = TR.FirstOrDefault(t => t["ailA"].S != "");
+                await say($"{s.name}の こうげき！", 380); var TR = TraitsOf(m); int n = TR.Any(t => t["dbl"].B) ? 2 : 1; string elw = TR.Select(t => t["elw"].S).FirstOrDefault(x => x != "") ?? ""; var ailT = TR.FirstOrDefault(t => t["ailA"].S != ""); var gA = JV.Arr(); foreach (var t in TR) foreach (var q in t["adds"].Items) gA.Add(q);
                 for (int h = 0; h < n; h++)
                 {
                     var b = Alive1(B.en, a.tg, x => x.hp > 0); if (b == null) return; if (h > 0) await say($"{s.name}の 2かいめの こうげき！", 300);
@@ -402,8 +405,9 @@ namespace RPGAtelier
                     int d = Math.Max(1, (int)Round(dd * em * sm)); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }
                     AddFx("slash", b.x, b.cy); await Sleep(200);
                     if (em > 1) await say("こうかは ばつぐんだ！", 400); else if (em < 1) await say($"{b.name}には あまり きかない…", 400);
-                    await HitEnemy(b, d, say, crit); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say);
+                    await HitEnemy(b, d, say, crit); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say); await AddsHit(gA, b, say);
                 }
+                await AddsMe(gA, m, say);
                 return;
             }
             if (a.t == "item")
@@ -455,8 +459,9 @@ namespace RPGAtelier
                         if (double.IsNaN(dd)) dd = phys ? (sa + pw - bd * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + sa * 0.15 - bd * 0.25) * Rnd(0.9, 1.1);
                         if (em == 0) { await say($"{b.name}には きかない！", 450); continue; } int d = Math.Max(1, (int)Round(dd * em * SlayMul(m, b, sk)));
                         if (pw > 0 || f != "") { if (em > 1) await say("こうかは ばつぐんだ！", 450); else if (em < 1) await say($"{b.name}には あまり きかない…", 450); await HitEnemy(b, d, say, em > 1); got += d; }
-                        await AddAil(b, sk["ail"].S, sk["ailP"].D, say);
+                        await AddAil(b, sk["ail"].S, sk["ailP"].D, say); await AddsHit(sk["adds"], b, say);
                     }
+                    await AddsMe(sk["adds"], m, say);
                     if (sk["drain"].D > 0 && got > 0 && m["hp"].I > 0) { int hv = (int)Round(got * sk["drain"].D / 100); m["hp"] = Math.Min(s.hp, m["hp"].I + hv); AU.SE("heal"); await say($"{s.name}は HPを {hv} すいとった！", 550); }
                     return;
                 }
@@ -484,8 +489,9 @@ namespace RPGAtelier
                 foreach (var tm in T)
                 {
                     if (tm["hp"].I <= 0) continue; int v = SkVal(sk, m, tm);
-                    tm["hp"] = Math.Min(StatOf(tm).hp, tm["hp"].I + v); if (sk["cure"].B) SetAil(tm, null); AU.SE("heal"); await say($"{StatOf(tm).name}の HPが {v} かいふくした！", 600);
+                    tm["hp"] = Math.Min(StatOf(tm).hp, tm["hp"].I + v); if (sk["cure"].B) CureX(tm); AU.SE("heal"); await say($"{StatOf(tm).name}の HPが {v} かいふくした！", 600); await AddsHit(sk["adds"], tm, say);
                 }
+                await AddsMe(sk["adds"], m, say);
             }
         }
         async Task EnemyAct(BEn b, Func<string, double, Task> say)
@@ -527,8 +533,9 @@ namespace RPGAtelier
                         double dd = f != "" ? Fdmg(f, sk["fv"], FcE(b), fm) : double.NaN; if (double.IsNaN(dd)) dd = (sk["power"].D + e["atk"].D * Bm(b, "atk") * 0.3 - (pierce ? 0 : StatOf(m).def * Bm(m, "def")) * 0.25) * Rnd(0.9, 1.1);
                         int d = Math.Max(1, (int)Round(dd * em)); if (em < 1) await say($"{StatOf(m).name}には あまり きかない…", 450); await HitMember(m, d, say); got += d;
                     }
-                    await AddAil(m, sk["ail"].S, sk["ailP"].D, say);
+                    await AddAil(m, sk["ail"].S, sk["ailP"].D, say); await AddsHit(sk["adds"], m, say);
                 }
+                await AddsMe(sk["adds"], b, say);
                 if (sk["drain"].D > 0 && got > 0) { b.hp = Math.Min(e["hp"].I, b.hp + (int)Round(got * sk["drain"].D / 100)); await say($"{b.name}は HPを すいとった！", 500); }
                 return;
             }
@@ -537,7 +544,7 @@ namespace RPGAtelier
             if (Rand() < 0.06) { AU.SE("miss"); await say($"{StatOf(mm).name}は ひらりと かわした！", 550); return; }
             { var q = MemXY(mm); AddFx("claw", q.x, q.y); } await Sleep(180);
             double ed = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcE(b), FcM(mm)) : double.NaN; if (double.IsNaN(ed)) ed = (e["atk"].D * Bm(b, "atk") - StatOf(mm).def * Bm(mm, "def") * 0.5) * Rnd(0.85, 1.15);
-            await HitMember(mm, Math.Max(1, (int)Round(ed)), say); await AddAil(mm, e["ail"].S, e["ailP"].D, say);
+            await HitMember(mm, Math.Max(1, (int)Round(ed)), say); await AddAil(mm, e["ail"].S, e["ailP"].D, say); await AddsHit(e["adds"], mm, say); await AddsMe(e["adds"], b, say);
         }
         // 敵が 仲間に なりたがる (敵の jr = 確率%。1回の 戦闘で 1体まで、おなじ しゅるいは 1体まで)
         async Task Recruit()

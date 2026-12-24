@@ -202,7 +202,7 @@ const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
 // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
 // guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%
 const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd'];
-const TRK = ['slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
+const TRK = ['adds', 'slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
 // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
 const calcF = (src, a, b, v) => {
   const s = String(src || ''); let i = 0; const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; }; const fail = () => { throw 0; };

@@ -131,6 +131,7 @@ namespace RPGAtelier.Tools
             IntF("こうげき +", o, "p_atk", -999, 999); IntF("ぼうぎょ +", o, "p_def", -999, 999); IntF("すばやさ +", o, "p_spd", -999, 999);
             IntF("かいしんの 確率 + (%)", o, "crit", 0, 100); BoolF("ふつうの こうげきが 2かいに なる", o, "dbl");
             PopupJV("ふつうの こうげきの 属性", o, "elw", PL("els"));
+            AddsField("ふつうの こうげきの 追加効果 (状態・バフ・デバフ)", o);
             PopupJV("とっこう (この 種族に つよい)", o, "slay", RaceOpts()); if (o["slay"].S != "") IntF("とっこうの ダメージ (%) からで 200", o, "slayM", 0, 1000);
             PopupJV("ふつうの こうげきで つける 状態異常", o, "ailA", PL("ails")); if (o["ailA"].S != "") IntF("かかる 確率(%)", o, "ailAP", 1, 100);
             PopupJV("ふせぐ 状態異常", o, "guard", PL("accGuard")); PopupJV("つよくなる 属性 (ダメージ はんぶん)", o, "elr", PL("els"));
@@ -236,6 +237,7 @@ namespace RPGAtelier.Tools
             MultiF("つかう わざ", e, "skills", "skills");
             PopupJV("弱点 (ダメージ 2ばい)", e, "weak", PL("els")); PopupJV("つよい 属性 (ダメージ はんぶん)", e, "res", PL("els"));
             PopupJV("きかない 属性 (ダメージ 0)", e, "nul", PL("els")); PopupJV("種族 (とっこうに つかう。「設定」で つくる)", e, "race", RaceOpts());
+            AddsField("こうげきの 追加効果 (状態・バフ・デバフ)", e);
             PopupJV("こうげきに つく 状態異常", e, "ail", PL("ails")); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("仲間に なる", EditorStyles.boldLabel);
@@ -287,7 +289,7 @@ namespace RPGAtelier.Tools
             if (!eq && kd != "key") BoolF("♻️ つかっても なくならない (なんどでも つかえる)", o, "keep");
             if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("ぶきの しゅるい (わざの じょうけんに つかう)", o, "wtype", wo); }
             if (eq) BoolF("💀 のろわれている (そうびすると はずせない。イベントの「のろいを とく」で とける)", o, "curse");
-            if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].B)) TraitFields(o); }
+            if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].IsArr ? o[t].Count > 0 : o[t].B)) TraitFields(o); }
             IntF("ねだん", o, "price", 0, 999999);
             TextF("せつめい", o, "desc");
         }
@@ -325,6 +327,7 @@ namespace RPGAtelier.Tools
             if (atk) { IntF("こうげきする 回数 (0か1で 1)", o, "hits", 0, 9); IntF("あたえた ダメージの %を HPに すいとる", o, "drain", 0, 100); BoolF("あいての ぼうぎょを むしする", o, "pierce"); }
             if (kd == "heal" || kd == "healall") BoolF("状態異常も なおす", o, "cure");
             if (atk) { PopupJV("とっこう (この 種族に つよい)", o, "slay", RaceOpts()); if (o["slay"].S != "") IntF("とっこうの ダメージ (%) からで 200", o, "slayM", 0, 1000); }
+            if (atk || kd == "heal" || kd == "healall") AddsField("わざの 追加効果 (状態・バフ・デバフ)", o);
             if (atk) { PopupJV("状態異常を つける", o, "ail", PL("ails")); if (o["ail"].S != "") IntF("かかる 確率(%)", o, "ailP", 1, 100); }
             PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList()); FxPreview(o["fx"].S);
             if (atk) PopupJV("属性", o, "el", PL("skillEl"));
@@ -363,6 +366,25 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("つよさの 変化 (%)  100 = そのまま。120 で 1.2倍、70 で 0.7倍", EditorStyles.boldLabel);
             IntF("こうげき (%)", o, "sm_atk", 0, 500); IntF("ぼうぎょ (%)", o, "sm_def", 0, 500); IntF("すばやさ (%)", o, "sm_spd", 0, 500);
             TextF("かかったときの ことば ({名前} が キャラの 名前に なる)", o, "msg");
+        }
+        // 追加効果 (状態・バフ・デバフを いくつでも。Web 版 adds)
+        void AddsField(string label, JV o)
+        {
+            EditorGUILayout.LabelField(label, EditorStyles.miniBoldLabel);
+            var AO = PL("ails").Where(x => x.v.S != "").ToList();
+            if (!o["adds"].IsArr) o["adds"] = JV.Arr(); var L = o["adds"];
+            for (int i = 0; i < L.Count; i++)
+            {
+                var q = L[i]; int ii = i; EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+                int si = System.Math.Max(0, AO.FindIndex(x => x.v.S == q["k"].S)); int ns = EditorGUILayout.Popup(si, AO.Select(x => x.n).ToArray(), GUILayout.MaxWidth(180)); if (ns != si || q["k"].S == "") Set(q, "k", AO[ns].v.S);
+                int pc = q["p"].I > 0 ? q["p"].I : 100, np = EditorGUILayout.IntField(pc, GUILayout.Width(50)); if (np != pc) Set(q, "p", System.Math.Max(1, System.Math.Min(100, np))); GUILayout.Label("%", GUILayout.Width(16));
+                int ti = q["to"].S == "me" ? 1 : 0, nt = EditorGUILayout.Popup(ti, new[] { "あいてに", "じぶんに" }, GUILayout.Width(80)); if (nt != ti) Set(q, "to", nt == 1 ? "me" : "foe");
+                if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { L.RemoveAt(ii); dirty = true; });
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+            if (L.Count < 8 && GUILayout.Button("＋ 効果を ふやす", GUILayout.Width(140))) Do(() => { var q = JV.Obj(); q["k"] = AO[0].v.S; q["p"] = 100; q["to"] = "foe"; L.Add(q); dirty = true; });
+            EditorGUILayout.EndHorizontal();
         }
         // 名前だけの リスト (種族・属性)
         void NameListF(string label, string key, string pre, string addL, string[] refs)

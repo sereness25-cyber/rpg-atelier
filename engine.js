@@ -642,6 +642,9 @@ const ENG = (() => {
       if (D.type === 'dot' || D.type === 'regen') { const d = Math.max(1, Math.floor((x.e ? x.e.hp : stat(x).hp) * (D.p || 10) / 100)); await hpTick(x, D.type === 'regen' ? -d : d, D.name, say); if (x.hp <= 0) return; }
       if (s.t > 0 && --s.t <= 0) { stDel(x, s); await say(`${nmOf(x)}の ${D.name}が ${D.good ? 'きれた' : 'なおった'}。`, 450); } }
   };
+  // 追加効果 (adds: [{ k: 状態, p: 確率%, to: 'foe' あいて / 'me' じぶん }])。いくつでも つけられる
+  const addsHit = async (L, x, say) => { for (const q of L || []) if (q && q.k && q.to !== 'me' && x && x.hp > 0) await addAil(x, q.k, q.p || 100, say); };
+  const addsMe = async (L, x, say) => { for (const q of L || []) if (q && q.k && q.to === 'me' && x && x.hp > 0) await addAil(x, q.k, q.p || 100, say); };
   const alive1 = (L, i) => (L[i] && L[i].hp > 0 ? L[i] : L.filter(x => x.hp > 0)[Math.floor(Math.random() * L.filter(x => x.hp > 0).length)]);
   // さくせんで うごく 仲間の こうどうを きめる
   const aiAct = m => {
@@ -668,7 +671,7 @@ const ENG = (() => {
     const s = stat(m);
     if (a.t === 'guard') { fx('x:guard1', ...memXY(m)); AU.se('shield'); await say(`${s.name}は みをまもっている。`, 500); return; }
     if (a.t === 'atk') {
-      await say(`${s.name}の こうげき！`, 380); const n = traitsOf(m).some(t => t.dbl) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA);
+      await say(`${s.name}の こうげき！`, 380); const n = traitsOf(m).some(t => t.dbl) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA), gA = traitsOf(m).flatMap(t => t.adds || []);
       for (let h = 0; h < n; h++) {
         const b = alive1(B.en, a.tg); if (!b) return; if (h) await say(`${s.name}の 2かいめの こうげき！`, 300);
         if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 600); continue; }
@@ -678,8 +681,9 @@ const ENG = (() => {
         d = Math.max(1, Math.round(d * em * sm)); if (crit) { d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em * sm)); await say('かいしんの いちげき！', 400); }
         fx('slash', b.x, b.cy); await sleep(200);
         if (em > 1) await say('こうかは ばつぐんだ！', 400); else if (em < 1) await say(`${b.name}には あまり きかない…`, 400);
-        await hitEnemy(b, d, say, crit); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say);
+        await hitEnemy(b, d, say, crit); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say); await addsHit(gA, b, say);
       }
+      await addsMe(gA, m, say);
       return;
     }
     if (a.t === 'item') { const it = IT(a.id), tm = st.party[a.tg]; if (!it || !(st.items[a.id] > 0)) return; if (!it.keep) st.items[a.id]--; await say(`${s.name}は ${it.name}を つかった！`, 450); const ts = stat(tm); if (it.kind === 'revive') { if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(ts.hp * (it.val || 50) / 100)); AU.se('heal'); fx('x:light2', ...memXY(tm)); return say(`${ts.name}は いきかえった！`, 700); } if (tm.hp <= 0) return say('なにも おこらなかった。', 500); if (it.kind === 'cure') { if (!badOf(tm)) return say('なにも おこらなかった。', 500); cureX(tm); AU.se('heal'); fx('x:loot3', ...memXY(tm)); return say(`${ts.name}の 状態異常が なおった！`, 650); } if (it.kind === 'mp') { tm.mp = Math.min(ts.mp, tm.mp + it.val); AU.se('heal'); fx('x:heal3', ...memXY(tm)); return say(`${ts.name}の MPが かいふくした！`, 650); } tm.hp = Math.min(ts.hp, tm.hp + it.val); AU.se('heal'); fx('x:heal1', ...memXY(tm)); return say(`${ts.name}の HPが ${it.val} かいふくした！`, 650); }
@@ -695,14 +699,15 @@ const ENG = (() => {
           let d = sk.f ? fdmg(sk.f, sk.fv, fcM(m), fcE(b, sk.pierce)) : NaN; if (isNaN(d)) d = sk.phys ? (sa + sk.power - bd * 0.5) * rnd(0.9, 1.1) : (sk.power * (1 + 0.05 * (m.lv - 1)) + sa * 0.15 - bd * 0.25) * rnd(0.9, 1.1);
           if (em === 0) { await say(`${b.name}には きかない！`, 450); continue; } d = Math.max(1, Math.round(d * em * slayMul(m, b, sk)));
           if (sk.power > 0 || sk.f) { if (em > 1) await say('こうかは ばつぐんだ！', 450); else if (em < 1) await say(`${b.name}には あまり きかない…`, 450); await hitEnemy(b, d, say, em > 1); got += d; }
-          if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); }
+          if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); await addsHit(sk.adds, b, say); }
+        await addsMe(sk.adds, m, say);
         if (sk.drain && got > 0 && m.hp > 0) { const hv = Math.round(got * sk.drain / 100); m.hp = Math.min(s.hp, m.hp + hv); AU.se('heal'); await say(`${s.name}は HPを ${hv} すいとった！`, 550); }
         return; }
       if (isBuff(sk)) { const de = sk.kind.startsWith('de'), L = sk.kind === 'buff' ? [st.party[a.tg] || m] : sk.kind === 'buffall' ? st.party.filter(x => x.hp > 0) : sk.kind === 'debuff' ? [alive1(B.en, a.tg)].filter(Boolean) : B.en.filter(b => b.hp > 0); L.forEach(x => x.hp > 0 && fx(fk, ...(x.e ? [x.x, x.cy] : memXY(x)))); if (L.length) await sleep(300); for (const x of L) { if (sk.sta && stDef(sk.sta)) await addAil(x, sk.sta, de ? (sk.ailP || 100) : 100, say); else await addBuff(x, sk.bst || 'atk', (de ? -1 : 1) * (sk.bn || 1), sk.bt, say); } return; }
       if (sk.kind === 'cure') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp <= 0 || !badOf(tm)) return say('なにも おこらなかった。', 500); cureX(tm); AU.se('heal'); return say(`${stat(tm).name}の 状態異常が なおった！`, 600); }
       if (sk.kind === 'revive') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(stat(tm).hp * (sk.power || 50) / 100)); tm.ail = null; B.sts.delete(tm); AU.se('heal'); return say(`${stat(tm).name}は いきかえった！`, 700); }
       if (sk.kind === 'mpheal') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp <= 0) return say('なにも おこらなかった。', 500); const v = skVal(sk, m, tm); tm.mp = Math.min(stat(tm).mp, tm.mp + v); AU.se('heal'); return say(`${stat(tm).name}の MPが ${v} かいふくした！`, 600); }
-      const L = sk.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[a.tg]]; L.forEach(tm => tm.hp > 0 && fx(fk, ...memXY(tm))); for (const tm of L) { if (tm.hp <= 0) continue; const v = skVal(sk, m, tm); tm.hp = Math.min(stat(tm).hp, tm.hp + v); if (sk.cure) tm.ail = null; AU.se('heal'); await say(`${stat(tm).name}の HPが ${v} かいふくした！`, 600); }
+      const L = sk.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[a.tg]]; L.forEach(tm => tm.hp > 0 && fx(fk, ...memXY(tm))); for (const tm of L) { if (tm.hp <= 0) continue; const v = skVal(sk, m, tm); tm.hp = Math.min(stat(tm).hp, tm.hp + v); if (sk.cure) cureX(tm); AU.se('heal'); await say(`${stat(tm).name}の HPが ${v} かいふくした！`, 600); await addsHit(sk.adds, tm, say); } await addsMe(sk.adds, m, say);
     }
   };
   // 計算式の ための つよさ (a. / b.)
@@ -731,7 +736,8 @@ const ENG = (() => {
         const em = el && traitsOf(m).some(t => t.elr === el) ? 0.5 : 1;
         if (sk.power > 0 || sk.f) { let d = sk.f ? fdmg(sk.f, sk.fv, fcE(b), { ...fcM(m), def: sk.pierce ? 0 : fcM(m).def }) : NaN; if (isNaN(d)) d = (sk.power + e.atk * bm(b, 'atk') * 0.3 - (sk.pierce ? 0 : stat(m).def * bm(m, 'def')) * 0.25) * rnd(0.9, 1.1);
           d = Math.max(1, Math.round(d * em)); if (em < 1) await say(`${stat(m).name}には あまり きかない…`, 450); await hitMember(m, d, say); got += d; }
-        if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); }
+        if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); await addsHit(sk.adds, m, say); }
+      await addsMe(sk.adds, b, say);
       if (sk.drain && got > 0) { b.hp = Math.min(e.hp, b.hp + Math.round(got * sk.drain / 100)); await say(`${b.name}は HPを すいとった！`, 500); }
       return;
     }
@@ -740,7 +746,7 @@ const ENG = (() => {
     if (Math.random() < 0.06) { AU.se('miss'); return say(`${stat(m).name}は ひらりと かわした！`, 550); }
     fx('claw', ...memXY(m)); await sleep(180);
     let d = P.atkF ? fdmg(P.atkF, 10, fcE(b), fcM(m)) : NaN; if (isNaN(d)) d = (e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15);
-    await hitMember(m, Math.max(1, Math.round(d)), say); if (e.ail) await addAil(m, e.ail, e.ailP, say);
+    await hitMember(m, Math.max(1, Math.round(d)), say); if (e.ail) await addAil(m, e.ail, e.ailP, say); await addsHit(e.adds, m, say); await addsMe(e.adds, b, say);
   };
   const victory = async () => {
     AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
