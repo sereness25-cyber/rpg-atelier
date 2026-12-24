@@ -63,7 +63,7 @@ const ENG = (() => {
   // セルフスイッチ A〜D (A は むかしの ゲームと おなじ 名前で しまう)
   const skey = (e, k) => map.id + ':' + e.ev.id + (k && k !== 'A' ? ':' + k : '');
   const cmpOk = (x, y, cmp) => ({ eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y })[cmp || 'eq'];
-  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.swc && c.swc.some(q => q && q.n && !!st.sw[q.n] !== (q.on !== false))) continue; if (c.sw2 && !st.sw[c.sw2]) continue; if (c.self && !st.self[skey(e, c.selfK)]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !cmpOk(V()[c.v] | 0, c.vv | 0, c.vc || 'ge')) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
+  const pageOf = e => { for (let i = e.ev.pages.length - 1; i >= 0; i--) { const c = e.ev.pages[i].cond || {}; if (c.sw && !st.sw[c.sw]) continue; if (c.swc && c.swc.some(q => q && q.n && !!st.sw[q.n] !== (q.on !== false))) continue; if (c.vrc && c.vrc.some(q => q && q.n && !cmpOk(V()[q.n] | 0, q.ref ? V()[q.ref] | 0 : q.val | 0, q.cmp || 'ge'))) continue; if (c.sw2 && !st.sw[c.sw2]) continue; if (c.self && !st.self[skey(e, c.selfK)]) continue; if (c.item && !(st.items[c.item] > 0)) continue; if (c.v && !cmpOk(V()[c.v] | 0, c.vv | 0, c.vc || 'ge')) continue; if (c.actor && !st.party.some(m => m.a === c.actor)) continue; return i; } return -1; };
   // 自律移動: mt が ないときは むかしの walk / chase を みる
   const mtOf = pg => pg.mt != null ? pg.mt : pg.chase ? 'chase' : pg.walk ? 'rand' : '';
   const SPDS = [1.5, 2.2, 3, 4.2, 5.6], FQ = [2.2, 1.5, 1, 0.6, 0.3];
@@ -767,6 +767,7 @@ const ENG = (() => {
     // 画面の色・タイマー・並列処理
     const tg = TINTS[st.tint] || TINTS.normal; for (let i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Math.min(1, dt * 4);
     if (tintC[3] < 0.01 && tg[3] > 0) for (let i = 0; i < 3; i++) tintC[i] = tg[i];
+    if (!busy && mode === 'map' && evs.some(e => e.pg && e.pg.trig === 'auto' && !e.gone && !ranAuto.has(e.ev.id + ':' + e.pi))) autoCheck();
     if (st.timer && !busy) { st.timer.t -= dt; if (st.timer.t <= 0) { const sw = st.timer.sw; st.timer = null; if (sw) { st.sw[sw] = true; refresh(); autoCheck(); } } }
     paraCheck();
     evs.forEach(e => {

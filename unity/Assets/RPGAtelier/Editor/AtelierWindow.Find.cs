@@ -38,6 +38,7 @@ namespace RPGAtelier.Tools
                     var pg = ev["pages"][pi]; var at = new Hit { map = m, ev = ev, pi = pi };
                     if (pg["cond"].IsObj) foreach (var (k, t) in COND_F) fn(new Hit { map = m, ev = ev, pi = pi, o = pg["cond"], k = k, t = t, cond = true });
                     foreach (var q in pg["cond"]["swc"].Items) fn(new Hit { map = m, ev = ev, pi = pi, o = q, k = "n", t = "sw", cond = true });
+                    foreach (var q in pg["cond"]["vrc"].Items) { fn(new Hit { map = m, ev = ev, pi = pi, o = q, k = "n", t = "var", cond = true }); fn(new Hit { map = m, ev = ev, pi = pi, o = q, k = "ref", t = "var", cond = true }); }
                     Walk(pg["cmds"], at);
                 }
             foreach (var ce in P["commons"].Items) Walk(ce["cmds"], new Hit { ce = ce });

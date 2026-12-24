@@ -49,7 +49,17 @@ const Form = (o, spec, P, onCh) => {
         case 'actor': inp = sel([['', '(えらぶ)'], ...P.actors.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
         case 'member': inp = h(`<select class="inp"><optgroup label="なかま (キャラ)">${P.actors.map(i => `<option value="${esc(i.id)}" ${i.id === v ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</optgroup><optgroup label="モンスター (敵)">${P.enemies.map(e => `<option value="@${esc(e.id)}" ${'@' + e.id === v ? 'selected' : ''}>${esc(e.jn || e.name)}</option>`).join('')}</optgroup></select>`); inp.onchange = () => set(inp.value); break;
         case 'skill': inp = sel([['', '(えらぶ)'], ...P.skills.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
-        case 'var': inp = sel(varOpts(P, f.none || '(えらぶ)'), v || ''); inp.onchange = () => set(inp.value ? +inp.value : 0); break;
+        case 'var': { const s0 = sel(varOpts(P, f.none || '(えらぶ)'), v || ''); s0.dataset.fk = f.k; s0.onchange = async () => { if (s0.value === 'new') { const n = await newVar(P); set(n || v || 0, 1); return; } set(s0.value ? +s0.value : 0); }; inp = h('<div class="swcr"></div>'); inp.append(s0, svBtn(P, 'var', () => o[f.k], () => set(o[f.k], 1))); break; }
+        case 'varconds': { row.classList.add('wide'); const L = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="swc"></div>');
+          L.forEach((q, i) => { const r = h('<div class="vrcr"></div>'), s1 = sel(varOpts(P, '(えらぶ)'), q.n || ''), s2 = sel(VCMP, q.cmp || 'ge'), s3 = sel([['', '数'], ...varOpts(P).slice(1, -1).map(([a, b]) => [a, '変数 ' + b])], q.ref || ''), x = h('<button class="btn sm danger">✕</button>');
+            const num = h(`<input class="inp num" type="number" inputmode="numeric" value="${q.val | 0}">`); num.style.display = q.ref ? 'none' : '';
+            s1.onchange = async () => { if (s1.value === 'new') { const n = await newVar(P); if (n) q.n = n; set(L, 1); return; } q.n = s1.value ? +s1.value : 0; set(L); };
+            s2.onchange = () => { q.cmp = s2.value; set(L); }; s3.onchange = () => { q.ref = s3.value ? +s3.value : 0; set(L, 1); }; num.oninput = () => { q.val = parseInt(num.value, 10) || 0; onCh && onCh(f.k); };
+            x.onclick = e => { e.preventDefault(); L.splice(i, 1); set(L, 1); };
+            const top = h('<div class="swcr"></div>'); top.append(s1, svBtn(P, 'var', () => q.n, () => set(L, 1)), x); const bot = h('<div class="swcr"></div>'); bot.append(s2, s3, num); r.append(top, bot); inp.append(r); });
+          const ad = h('<button class="btn sm">＋ 変数の 条件を ふやす</button>'); ad.onclick = e => { e.preventDefault(); L.push({ n: 0, cmp: 'ge', val: 0 }); set(L, 1); };
+          const nw = h('<button class="btn sm">＋ あたらしい 変数を つくって 条件に する</button>'); nw.onclick = async e => { e.preventDefault(); const n = await newVar(P); if (n) { L.push({ n, cmp: 'ge', val: 0 }); set(L, 1); } };
+          const bb = h('<div class="swcb"></div>'); bb.append(ad, nw); inp.append(bb); break; }
         case 'pic': { inp = h(`<button class="btn picb">${v && P.images[v] ? `<img src="${P.images[v]}" alt="">` : '🖼'} <span>${v ? '画像を かえる' : '画像を えらぶ'}</span></button>`); inp.onclick = async e => { e.preventDefault(); const fl = await pickFile('image/*'); if (!fl) return; try { const im = await readImg(fl), w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height, k = Math.min(1, 480 / Math.max(w0, h0)), c = mkc(Math.round(w0 * k), Math.round(h0 * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const id = 'p' + uid(); P.images[id] = c.toDataURL('image/jpeg', 0.85); await loadImgs(P); set(id, 1); } catch { toast('画像を よめませんでした'); } }; break; }
         case 'route': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="rte"><div class="rlist"></div><div class="rbtns">${Object.entries(RSTEP).map(([k, [ic, n]]) => `<button data-s="${k}"><b>${ic}</b><small>${n}</small></button>`).join('')}</div><div class="row2"><button class="btn sm" data-o="back">↩ 1つ もどす</button><button class="btn sm" data-o="clr">ぜんぶ けす</button></div></div>`);
           const show = () => { const L = inp.querySelector('.rlist'); L.innerHTML = a.length ? a.map(s => `<span>${(RSTEP[s] || ['?'])[0]}</span>`).join('') : '<small class="note">下の ボタンで うごきを 追加</small>'; };
@@ -57,12 +67,14 @@ const Form = (o, spec, P, onCh) => {
           inp.querySelector('[data-o=back]').onclick = e => { e.preventDefault(); a.pop(); show(); };
           inp.querySelector('[data-o=clr]').onclick = e => { e.preventDefault(); a.length = 0; show(); };
           show(); break; }
-        case 'sw': inp = sel(swOpts(P, f.none), v || ''); inp.onchange = async () => { if (inp.value === 'new') { const n = await newSwitch(P); set(n || v || 0, 1); return; } set(inp.value ? +inp.value : 0); }; break;
+        case 'sw': { const s0 = sel(swOpts(P, f.none), v || ''); s0.dataset.fk = f.k; s0.onchange = async () => { if (s0.value === 'new') { const n = await newSwitch(P); set(n || v || 0, 1); return; } set(s0.value ? +s0.value : 0); }; inp = h('<div class="swcr"></div>'); inp.append(s0, svBtn(P, 'sw', () => o[f.k], () => set(o[f.k], 1))); break; }
         case 'swconds': { row.classList.add('wide'); const L = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="swc"></div>');
           L.forEach((q, i) => { const r = h(`<div class="swcr"></div>`), s1 = sel(swOpts(P, '(えらぶ)'), q.n || ''), s2 = sel([['1', 'が ON'], ['0', 'が OFF']], q.on === false ? '0' : '1'), x = h('<button class="btn sm danger">✕</button>');
             s1.onchange = async () => { if (s1.value === 'new') { const n = await newSwitch(P); if (n) q.n = n; set(L, 1); return; } q.n = s1.value ? +s1.value : 0; set(L); }; s2.onchange = () => { q.on = s2.value === '1'; set(L); }; x.onclick = e => { e.preventDefault(); L.splice(i, 1); set(L, 1); };
-            r.append(s1, s2, x); inp.append(r); });
-          const ad = h('<button class="btn sm">＋ スイッチの 条件を ふやす</button>'); ad.onclick = e => { e.preventDefault(); L.push({ n: 0, on: true }); set(L, 1); }; inp.append(ad); break; }
+            r.append(s1, s2, svBtn(P, 'sw', () => q.n, () => set(L, 1)), x); inp.append(r); });
+          const ad = h('<button class="btn sm">＋ スイッチの 条件を ふやす</button>'); ad.onclick = e => { e.preventDefault(); L.push({ n: 0, on: true }); set(L, 1); };
+          const nw = h('<button class="btn sm">＋ あたらしい スイッチを つくって 条件に する</button>'); nw.onclick = async e => { e.preventDefault(); const n = await newSwitch(P); if (n) { L.push({ n, on: true }); set(L, 1); } };
+          const bb = h('<div class="swcb"></div>'); bb.append(ad, nw); inp.append(bb, h('<p class="note">✏️ で スイッチの 名前を その場で かえられます</p>')); break; }
         case 'enemies': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="chips"></div>`); a.forEach((id, i) => { const e = P.enemies.find(e => e.id === id); const ch = h(`<span class="chip">${esc(e ? e.name : '?')} <b>✕</b></span>`); $('b', ch).onclick = ev => { ev.preventDefault(); a.splice(i, 1); set(a, 1); }; inp.append(ch); }); if (a.length < (f.max || 6)) { const s = sel([['', '＋ 追加'], ...P.enemies.map(e => [e.id, e.name])], ''); s.classList.add('add'); s.onchange = () => { if (s.value) { a.push(s.value); set(a, 1); } }; inp.append(s); } break; }
         case 'itemsM': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="checks"></div>`); P.items.filter(i => i.kind !== 'key').forEach(it => { const c = h(`<label class="ck"><input type="checkbox" ${a.includes(it.id) ? 'checked' : ''}> ${esc(it.name)} <small>${it.price}G</small></label>`); $('input', c).onchange = e => { const i = a.indexOf(it.id); if (e.target.checked && i < 0) a.push(it.id); if (!e.target.checked && i >= 0) a.splice(i, 1); onCh && onCh(f.k); }; inp.append(c); }); break; }
         case 'skillsM': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="checks"></div>`); P.skills.forEach(sk => { const c = h(`<label class="ck"><input type="checkbox" ${a.includes(sk.id) ? 'checked' : ''}> ${esc(sk.name)}</label>`); $('input', c).onchange = e => { const i = a.indexOf(sk.id); if (e.target.checked && i < 0) a.push(sk.id); if (!e.target.checked && i >= 0) a.splice(i, 1); onCh && onCh(f.k); }; inp.append(c); }); break; }
@@ -225,7 +237,7 @@ const eachField = (P, fn) => {
     if (d) d.f.forEach(f => { if (f.when && !f.when(c)) return; fn({ ...at, o: c, k: f.k, t: f.t, c }); });
     for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'opts') v.forEach(x => Array.isArray(x) ? walk(x, at) : x && typeof x === 'object' && x.c ? walk([x], at) : 0);
   });
-  P.maps.forEach(m => [...(m.events || []), ...(m.mevs || [])].forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) { COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); (pg.cond.swc || []).forEach(q => q && fn({ ...at, o: q, k: 'n', t: 'sw', cond: 1 })); } walk(pg.cmds, at); })));
+  P.maps.forEach(m => [...(m.events || []), ...(m.mevs || [])].forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) { COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); (pg.cond.swc || []).forEach(q => q && fn({ ...at, o: q, k: 'n', t: 'sw', cond: 1 })); (pg.cond.vrc || []).forEach(q => { if (!q) return; fn({ ...at, o: q, k: 'n', t: 'var', cond: 1 }); fn({ ...at, o: q, k: 'ref', t: 'var', cond: 1 }); }); } walk(pg.cmds, at); })));
   (P.commons || []).forEach(ce => walk(ce.cmds, { ce }));
 };
 const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム']];
@@ -319,7 +331,11 @@ const drawMapTo = (c, m, P, o = {}) => {
 };
 
 /* ---------- イベントのコマンド ---------- */
-const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: VARN(P) }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`])];
+const varOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: VARN(P) }, (_, i) => [i + 1, `${i + 1}: ${(P.varNames || {})[i + 1] || '変数' + (i + 1)}`]), ['new', '＋ あたらしい 変数を つくる…']];
+const renameSV = async (P, kind, n) => { if (!n) { toast(kind === 'sw' ? 'さきに スイッチを えらんでね' : 'さきに 変数を えらんでね'); return false; } const nm = kind === 'sw' ? (P.swNames = P.swNames || {}) : (P.varNames = P.varNames || {}); const def = (kind === 'sw' ? 'スイッチ' : '変数') + n;
+  const v = await prompt2(`${kind === 'sw' ? 'スイッチ' : '変数'} ${n} の 名前`, nm[n] || ''); if (v == null) return false; if (v.trim()) nm[n] = v.trim(); else delete nm[n]; Editor.save(); toast(`${n}: ${nm[n] || def} に しました`); return true; };
+const svBtn = (P, kind, getN, after) => { const b = h('<button class="btn sm" title="名前を かえる">✏️</button>'); b.onclick = async e => { e.preventDefault(); if (await renameSV(P, kind, getN())) after(); }; return b; };
+const newVar = async P => { const name = await prompt2('あたらしい 変数の 名前', ''); if (name == null) return 0; P.varNames = P.varNames || {}; let n = 1; while (n <= VARN(P) && P.varNames[n]) n++; if (n > VARN(P)) P.varN = n; P.varNames[n] = name || '変数' + n; Editor.save(); toast(`変数 ${n}「${P.varNames[n]}」を つくりました`); return n; };
 const varName = (P, n) => (n ? `[${n}] ${(P.varNames || {})[n] || '変数' + n}` : '(変数未設定)');
 const VAR_OPS = [['set', '= にする'], ['add', '+ たす'], ['sub', '- ひく'], ['mul', '× かける'], ['div', '÷ わる'], ['mod', '% わった あまり']];
 const VAR_SRC = [['num', '数字'], ['rand', 'ランダムな数'], ['var', 'ほかの変数'], ['gold', 'お金'], ['item', 'アイテムの数'], ['steps', '歩いた歩数'], ['lv', '先頭の仲間の レベル'], ['party', '仲間の人数'], ['px', '主人公の よこ (X)'], ['py', '主人公の たて (Y)'], ['timer', 'タイマーの のこり秒']];
@@ -469,14 +485,12 @@ const editEvent = (P, m, ev, onDone) => {
   };
   const page = () => {
     const p = w.pages[pi], b = $('#pbody', body); b.innerHTML = '';
-    p.cond = p.cond || {}; { const c = p.cond; if (!Array.isArray(c.swc)) c.swc = []; ['sw', 'sw2'].forEach(k => { if (c[k]) c.swc.push({ n: c[k], on: true }); delete c[k]; }); } if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
+    p.cond = p.cond || {}; { const c = p.cond; if (!Array.isArray(c.swc)) c.swc = []; ['sw', 'sw2'].forEach(k => { if (c[k]) c.swc.push({ n: c[k], on: true }); delete c[k]; }); if (!Array.isArray(c.vrc)) c.vrc = []; if (c.v) c.vrc.push({ n: c.v, cmp: c.vc || 'ge', val: c.vv | 0 }); delete c.v; delete c.vc; delete c.vv; } if (p.mt == null) p.mt = p.chase ? 'chase' : p.walk ? 'rand' : ''; p.spd = p.spd || 3; p.freq = p.freq || 3; p.pri = p.pri || 'same';
     b.append(h(`<p class="note">ページは うしろほど 強い。条件に あう いちばん うしろの ページが つかわれます。</p>`));
     b.append(h(`<div class="sgrp">このページが でる 条件</div>`));
     b.append(Form(p.cond, [
       { k: 'swc', t: 'swconds', l: 'スイッチ (ぜんぶ あうと でる)' },
-      { k: 'v', t: 'var', l: '変数が', none: '(なし)' },
-      { k: 'vc', t: 'sel', l: 'くらべ方', opts: VCMP, when: c => c.v },
-      { k: 'vv', t: 'num', l: 'くらべる数', when: c => c.v },
+      { k: 'vrc', t: 'varconds', l: '変数 (ぜんぶ あうと でる。数か ほかの 変数と くらべる)' },
       { k: 'self', t: 'bool', l: 'このイベントの セルフスイッチが ON' },
       { k: 'selfK', t: 'sel', l: 'どの セルフスイッチ', opts: SELFK, when: c => c.self },
       { k: 'item', t: 'item', l: 'アイテムを もっている' },
@@ -784,7 +798,8 @@ const Editor = {
     const sw = h('<div class="swl"></div>'); for (let i = 1; i <= Math.max(Math.min(SWN(P), n), P.swN || 0); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}${used.has(i) ? ' (つかっています)' : ''}"></label>`); $('input', r).value = P.swNames[i] || ''; $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } box.append(sw);
     { const ad = h(`<button class="btn sm">＋ スイッチを 10こ ふやす (いま ${SWN(P)}こ)</button>`); ad.onclick = () => { P.swN = Math.min(500, Math.max(SWN(P), P.swN || 0) + 10); Editor.save(); toast(`スイッチが ${P.swN}こに なりました`); ad.textContent = `＋ スイッチを 10こ ふやす (いま ${SWN(P)}こ)`; for (let i = sw.children.length + 1; i <= P.swN; i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="スイッチ${i}"></label>`); $('input', r).oninput = e => { if (e.target.value) P.swNames[i] = e.target.value; else delete P.swNames[i]; Editor.save(); }; sw.append(r); } }; box.append(ad); }
     box.append(h('<div class="sgrp">変数の名前 <small>(わかりやすく メモ)</small></div>'));
-    P.varNames = P.varNames || {}; const vl = h('<div class="swl"></div>'); for (let i = 1; i <= Math.min(30, Math.max(5, ...Object.keys(P.varNames).map(Number)) + 1); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="変数${i}"></label>`); r.querySelector('input').value = P.varNames[i] || ''; r.querySelector('input').oninput = e => { if (e.target.value) P.varNames[i] = e.target.value; else delete P.varNames[i]; Editor.save(); }; vl.append(r); } box.append(vl);
+    P.varNames = P.varNames || {}; const vl = h('<div class="swl"></div>'); for (let i = 1; i <= Math.max(Math.min(VARN(P), Math.max(5, ...Object.keys(P.varNames).map(Number)) + 1), P.varN || 0); i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="変数${i}"></label>`); r.querySelector('input').value = P.varNames[i] || ''; r.querySelector('input').oninput = e => { if (e.target.value) P.varNames[i] = e.target.value; else delete P.varNames[i]; Editor.save(); }; vl.append(r); } box.append(vl);
+    { const ad = h(`<button class="btn sm">＋ 変数を 10こ ふやす (いま ${VARN(P)}こ)</button>`); ad.onclick = () => { P.varN = Math.min(500, Math.max(VARN(P), P.varN || 0) + 10); Editor.save(); toast(`変数が ${P.varN}こに なりました`); ad.textContent = `＋ 変数を 10こ ふやす (いま ${VARN(P)}こ)`; for (let i = vl.children.length + 1; i <= P.varN; i++) { const r = h(`<label class="sklr"><span class="swn">${i}</span><input class="inp" placeholder="変数${i}"></label>`); $('input', r).oninput = e => { if (e.target.value) P.varNames[i] = e.target.value; else delete P.varNames[i]; Editor.save(); }; vl.append(r); } }; box.append(ad); }
     box.append(h('<div class="sgrp">書き出し</div>'));
     const ex = h(`<div class="list"><button class="li" data-k="html">📱 遊べるファイルで 書き出す<small>家族のスマホに送ると、ブラウザだけで 遊べます(ネットにつながっていれば もじも きれい)</small></button><button class="li" data-k="json">💾 作りかけを 書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button></div>`); box.append(ex);
     $$('[data-k]', ex).forEach(b => (b.onclick = () => (b.dataset.k === 'html' ? Exporter.html(P) : Exporter.json(P))));

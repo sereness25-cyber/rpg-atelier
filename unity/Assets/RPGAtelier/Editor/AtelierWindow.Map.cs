@@ -516,17 +516,36 @@ namespace RPGAtelier.Tools
                     int on = (!q["on"].IsNull && !q["on"].B) ? 1 : 0, non = EditorGUILayout.Popup(on, new[] { "が ON", "が OFF" }, GUILayout.Width(70)); if (non != on) Do(() => q["on"] = non == 0);
                     if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => c0["swc"].RemoveAt(qq));
                     EditorGUILayout.EndHorizontal();
+                    if (q["n"].I > 0) NameEdit("swNames", q["n"].I);
                 }
-                if (GUILayout.Button("＋ スイッチの 条件を ふやす", EditorStyles.miniButton)) Do(() => { var nq = JV.Obj(); nq["n"] = 0; nq["on"] = true; c0["swc"].Add(nq); });
-                PopupJV("変数", c0, "v", VarList());
-                if (c0["v"].I > 0)
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("＋ スイッチの 条件を ふやす", EditorStyles.miniButtonLeft)) Do(() => { var nq = JV.Obj(); nq["n"] = 0; nq["on"] = true; c0["swc"].Add(nq); });
+                if (GUILayout.Button("＋ あたらしい スイッチで", EditorStyles.miniButtonRight)) Do(() => { var nq = JV.Obj(); nq["n"] = NewSwitch(); nq["on"] = true; c0["swc"].Add(nq); });
+                EditorGUILayout.EndHorizontal();
+                // 変数も いくつでも (数か ほかの 変数と くらべる)。ふるい v / vc / vv は vrc に うつす
+                if (!c0["vrc"].IsArr) c0["vrc"] = JV.Arr();
+                if (c0["v"].I > 0) { var v0 = JV.Obj(); v0["n"] = c0["v"].I; v0["cmp"] = c0["vc"].Or("ge"); v0["val"] = c0["vv"].I; c0["vrc"].Add(v0); }
+                c0.Remove("v"); c0.Remove("vc"); c0.Remove("vv");
+                EditorGUILayout.LabelField("変数 (ぜんぶ あうと でる)", EditorStyles.miniBoldLabel);
+                var vl = VarList("(えらぶ)"); var cmps = Pairs(L("vcmp")); var refs = new List<(JV v, string n)> { (0, "数") }; refs.AddRange(VarList().Skip(1).Select(x => (x.v, "変数 " + x.n)));
+                for (int qi = 0; qi < c0["vrc"].Count; qi++)
                 {
-                    EditorGUI.indentLevel++;
-                    PopupJV("くらべ方", c0, "vc", Pairs(L("vcmp")));
-                    if (c0["vc"].IsNull) c0["vc"] = "ge";
-                    IntF("くらべる数", c0, "vv");
-                    EditorGUI.indentLevel--;
+                    var q = c0["vrc"][qi]; int qq = qi;
+                    EditorGUILayout.BeginHorizontal();
+                    int c1 = Mathf.Max(0, vl.FindIndex(x => x.v.I == q["n"].I)), n1 = EditorGUILayout.Popup(c1, vl.Select(x => x.n).ToArray()); if (n1 != c1) { var nv = vl[n1].v.I; Do(() => q["n"] = nv); }
+                    if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => c0["vrc"].RemoveAt(qq));
+                    EditorGUILayout.EndHorizontal();
+                    if (q["n"].I > 0) NameEdit("varNames", q["n"].I);
+                    EditorGUILayout.BeginHorizontal();
+                    string cm = q["cmp"].Or("ge"); int c2 = Mathf.Max(0, cmps.FindIndex(x => x.v.S == cm)), n2 = EditorGUILayout.Popup(c2, cmps.Select(x => x.n).ToArray(), GUILayout.Width(100)); if (n2 != c2) { var nv = cmps[n2].v.S; Do(() => q["cmp"] = nv); }
+                    int c3 = Mathf.Max(0, refs.FindIndex(x => x.v.I == q["ref"].I)), n3 = EditorGUILayout.Popup(c3, refs.Select(x => x.n).ToArray(), GUILayout.Width(120)); if (n3 != c3) { var nv = refs[n3].v.I; Do(() => q["ref"] = nv); }
+                    if (q["ref"].I <= 0) { int cv = q["val"].I, nv2 = EditorGUILayout.IntField(cv, GUILayout.Width(60)); if (nv2 != cv) Do(() => q["val"] = nv2); }
+                    EditorGUILayout.EndHorizontal();
                 }
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("＋ 変数の 条件を ふやす", EditorStyles.miniButtonLeft)) Do(() => { var nq = JV.Obj(); nq["n"] = 0; nq["cmp"] = "ge"; nq["val"] = 0; c0["vrc"].Add(nq); });
+                if (GUILayout.Button("＋ あたらしい 変数で", EditorStyles.miniButtonRight)) Do(() => { var nq = JV.Obj(); nq["n"] = NewVar(); nq["cmp"] = "ge"; nq["val"] = 0; c0["vrc"].Add(nq); });
+                EditorGUILayout.EndHorizontal();
                 BoolF("セルフスイッチが ON", c0, "self");
                 if (c0["self"].B) { EditorGUI.indentLevel++; PopupJV("どの セルフスイッチ", c0, "selfK", Pairs(L("selfk"))); if (c0["selfK"].IsNull) c0["selfK"] = "A"; EditorGUI.indentLevel--; }
                 PopupJV("アイテムを もっている", c0, "item", IdList("items", "(なし)"));

@@ -149,6 +149,7 @@ namespace RPGAtelier
                 double left = st["timer"]["t"].D - dt; st["timer"]["t"] = left;
                 if (left <= 0) { int sw = st["timer"]["sw"].I; st["timer"] = JV.Null; if (sw > 0) { st["sw"][sw.ToString()] = true; Refresh(); AutoCheck(); } }
             }
+            if (!busy && mode == "map") AutoCheck(); // 並列処理などで 条件が かわったら じどうの イベントも うごく
             ParaCheck();
             foreach (var e in evs.ToList())
             {

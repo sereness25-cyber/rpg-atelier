@@ -213,6 +213,7 @@ namespace RPGAtelier
                 if (c["sw"].B && !st["sw"][c["sw"].S].B) continue;
                 if (c["sw2"].B && !st["sw"][c["sw2"].S].B) continue;
                 if (c["swc"].Items.Any(q => q["n"].I > 0 && st["sw"][q["n"].S].B != !((!q["on"].IsNull && !q["on"].B)))) continue;
+                if (c["vrc"].Items.Any(q => q["n"].I > 0 && !CmpOk(V()[q["n"].S].I, q["ref"].I > 0 ? V()[q["ref"].S].I : q["val"].I, q["cmp"].Or("ge")))) continue;
                 if (c["self"].B && !st["self"][SelfKey(e, c["selfK"].S)].B) continue;
                 if (c["item"].B && !(st["items"][c["item"].S].D > 0)) continue;
                 if (c["v"].B && !CmpOk(V()[c["v"].S].I, c["vv"].I, c["vc"].Or("ge"))) continue;

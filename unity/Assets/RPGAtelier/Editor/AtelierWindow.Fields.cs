@@ -48,7 +48,7 @@ namespace RPGAtelier.Tools
         List<(JV v, string n)> VarList(string none = "(なし)")
         {
             var r = new List<(JV, string)> { (0, none) };
-            for (int i = 1; i <= 50; i++) r.Add((i, $"{i}: {P["varNames"][i.ToString()].Or("変数" + i)}")); return r;
+            int n = System.Math.Max(50, GameData.VarN(P)); for (int i = 1; i <= n; i++) r.Add((i, $"{i}: {P["varNames"][i.ToString()].Or("変数" + i)}")); return r;
         }
         // あたらしい スイッチ: 名前の ない いちばん 小さい ばんごう (なければ 1つ ふやす)。名前は 設定タブで かえられる
         int NewSwitch()
@@ -57,8 +57,22 @@ namespace RPGAtelier.Tools
             if (n > max) P["swN"] = n; if (!P["swNames"].IsObj) P["swNames"] = JV.Obj(); P["swNames"][n.ToString()] = "スイッチ" + n + " (あたらしい)"; dirty = true;
             ShowNotification(new GUIContent($"スイッチ {n} を つくりました (名前は 設定タブで)")); return n;
         }
-        /// <summary>スイッチの えらぶ欄 (「＋ あたらしい スイッチ」を えらぶと つくる)</summary>
-        void SwPopup(string label, JV o, string k, string none = "(なし)") { if (o[k].I == -1) o[k] = NewSwitch(); SwPopup(label, o, k, (none)); }
+        int NewVar()
+        {
+            if (!P["varNames"].IsObj) P["varNames"] = JV.Obj();
+            int n = 1, max = GameData.VarN(P); while (n <= max && P["varNames"][n.ToString()].S != "") n++;
+            if (n > max) P["varN"] = n; P["varNames"][n.ToString()] = "変数" + n + " (あたらしい)"; dirty = true;
+            ShowNotification(new GUIContent($"変数 {n} を つくりました")); return n;
+        }
+        /// <summary>スイッチ・変数の 名前を その場で かえる 欄</summary>
+        void NameEdit(string tbl, int n)
+        {
+            if (!P[tbl].IsObj) P[tbl] = JV.Obj(); var k = n.ToString(); string cur = P[tbl][k].S;
+            EditorGUI.indentLevel++; var nv = EditorGUILayout.DelayedTextField("✏️ 名前", cur); EditorGUI.indentLevel--;
+            if (nv != cur) Do(() => { if (nv.Trim() == "") P[tbl].Remove(k); else P[tbl][k] = nv.Trim(); });
+        }
+        /// <summary>スイッチの えらぶ欄 (「＋ あたらしい スイッチ」を えらぶと つくる。下で 名前も かえられる)</summary>
+        void SwPopup(string label, JV o, string k, string none = "(なし)") { if (o[k].I == -1) o[k] = NewSwitch(); PopupJV(label, o, k, SwList(none)); if (o[k].I > 0) NameEdit("swNames", o[k].I); }
         List<(JV v, string n)> SwList(string none = "(なし)")
         {
             var r = new List<(JV, string)> { (0, none) };

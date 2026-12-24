@@ -274,3 +274,6 @@ body.solo #playDbg { display: none; }
 .areaw { display: flex; flex-direction: column; gap: 6px; } .areaw .icins { align-self: flex-start; }
 .swc { display: flex; flex-direction: column; gap: 6px; } .swcr { display: flex; gap: 6px; align-items: center; } .swcr select:first-child { flex: 1; min-width: 0; } .swcr select:nth-child(2) { width: 96px; } .swc > .btn { align-self: flex-start; }
 .mevl { margin: 8px 0 12px; }
+.vrcr { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: rgba(255,255,255,.03); } .vrcr .swcr select { flex: 1; min-width: 0; } .vrcr .swcr .num { width: 80px; flex: none; }
+.swcb { display: flex; flex-wrap: wrap; gap: 6px; } .swcr > .btn { flex: none; } .swcr > select { flex: 1; min-width: 0; }
+.swc .swcr > select:nth-child(2) { flex: none; width: 92px; } .vrcr .swcr > select:nth-child(1) { flex: 2; }
