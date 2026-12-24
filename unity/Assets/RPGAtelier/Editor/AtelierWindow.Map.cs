@@ -398,7 +398,7 @@ namespace RPGAtelier.Tools
         void EventMenu(JV map, Vector2Int c)
         {
             var m = new GenericMenu(); var ev = EventAt(map, c);
-            if (ev == null) { m.AddItem(new GUIContent("🛠 イベント作成 (からっぽから)…"), false, () => Do(() => NewEventAt(map, c, null))); m.AddItem(new GUIContent("かんたん作成/✨ しゅるいを えらぶ…"), false, () => Do(() => { NewEventAt(map, c, null); if (editWin != null) editWin.ezMode = 1; })); m.AddSeparator("かんたん作成/"); }
+            if (ev == null) { m.AddItem(new GUIContent("🛠 イベント作成 (からっぽから)…"), false, () => Do(() => NewEventAt(map, c, null))); }
             else m.AddItem(new GUIContent("ひらく (編集)…"), false, () => Do(() => OpenEvent(map, ev, false)));
             if (ev == null) foreach (var t in L("templates").Items.Where(x => x[0].S != "blank"))
                 {

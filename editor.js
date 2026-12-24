@@ -893,7 +893,7 @@ const Editor = {
     const partsH = (Editor.P.parts || []).length ? `<p class="note">📦 部品箱 (✕で 部品箱から けす)</p><div class="cgrid">${Editor.P.parts.map(q => `<button class="cbtn part" data-p="${q.id}"><span>${partIcon(q.ev)}</span>${esc(q.name)}<i class="pdel" data-pd="${q.id}">✕</i></button>`).join('')}</div>` : '';
     const body = h(`<div><p class="note">(${c.x}, ${c.y}) に なにを おく？</p>
       <div class="evmode"><button data-m="easy">✨ かんたん作成</button><button data-m="full">🛠 イベント作成</button></div>
-      <div data-pane="easy"><p class="note">しゅるいを えらぶと、項目を うめるだけで できます。</p><div class="cgrid">${Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}<button class="cbtn" data-k="ezpick"><span>✨</span>ほかの しゅるい</button></div></div>
+      <div data-pane="easy"><p class="note">しゅるいを えらぶと、項目を うめるだけで できます。</p><div class="cgrid">${Object.entries(TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => `<button class="cbtn" data-k="${k}"><span>${t.i}</span>${esc(t.n)}</button>`).join('')}</div></div>
       <div data-pane="full"><p class="note">からっぽの イベントから、ページ・条件・コマンドを じぶんで くみたてます。</p><div class="cgrid"><button class="cbtn" data-k="blank"><span>🛠</span>からっぽから つくる</button>${clipB}<button class="cbtn" data-k="start"><span>🚩</span>スタート地点</button></div>${partsH}</div></div>`);
     const setPM = v => { localStorage.setItem('rpgPlaceMode', v); $$('.evmode button', body).forEach(b => b.classList.toggle('on', b.dataset.m === v)); $$('[data-pane]', body).forEach(d => (d.style.display = d.dataset.pane === v ? '' : 'none')); };
     $$('.evmode button', body).forEach(b => (b.onclick = () => setPM(b.dataset.m))); setPM(pm);
