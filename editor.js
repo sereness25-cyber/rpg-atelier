@@ -745,14 +745,14 @@ const Editor = {
     Editor.setTab('Map'); Editor.maps(); Editor.palette(); Editor.tools(); requestAnimationFrame(() => { Editor.fit(true); });
   },
   show() { showScr('edit'); requestAnimationFrame(() => Editor.fit()); },
-  save() { saveSoon(Editor.P); },
+  save() { saveSoon(Editor.P); if (Editor.tool === 'event') { clearTimeout(Editor._evpT); Editor._evpT = setTimeout(() => Editor.evPanel(), 60); } },
   init() {
     Editor.inited = true;
     $('#eBack').onclick = async () => { clearTimeout(saveT); await DB.put(Editor.P); Home.show(); };
     $('#eName').oninput = e => { Editor.P.name = e.target.value; Editor.save(); };
     $('#eTest').onclick = () => Editor.testSheet();
     $$('.etabs [data-tab]').forEach(b => (b.onclick = () => Editor.setTab(b.dataset.tab)));
-    $('#mapSel').onchange = e => { Editor.m = Editor.P.maps.find(m => m.id === e.target.value); Editor.fit(true); };
+    $('#mapSel').onchange = e => { Editor.m = Editor.P.maps.find(m => m.id === e.target.value); Editor.fit(true); if (Editor.tool === 'event') Editor.evPanel(); };
     $('#mapAdd').onclick = () => Editor.addMap();
     $('#mapSet').onclick = () => Editor.mapSettings();
     $('#mapWorld').onclick = () => worldMap(Editor.P);
@@ -761,6 +761,7 @@ const Editor = {
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
+    $$('#mmode [data-mm]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.mm === 'ev' ? 'event' : Editor.lastDraw || 'pen'; Editor.tools(); Editor.draw(); }));
     $$('#layers [data-l]').forEach(b => (b.onclick = () => { Editor.layer = +b.dataset.l; if (['event', 'hand'].includes(Editor.tool)) Editor.tool = 'pen'; Editor.tools(); Editor.palette(); Editor.draw(); }));
     const cv = $('#mapCv'); Editor.cv = cv;
     new ResizeObserver(() => Editor.fit()).observe($('#mapWrap'));
@@ -772,10 +773,23 @@ const Editor = {
   setTab(t) { Editor.tab = t; $$('.etabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); $$('#edit .tab').forEach(s => s.classList.toggle('hide', s.id !== 'tab' + t)); if (t === 'Map') requestAnimationFrame(() => Editor.fit()); if (t === 'Data') Editor.data(); if (t === 'Set') Editor.settings(); },
   maps() { const s = $('#mapSel'); s.innerHTML = Editor.P.maps.map(m => `<option value="${m.id}" ${m === Editor.m ? 'selected' : ''}>${esc(m.name)}</option>`).join(''); },
   tools() {
+    const evm = Editor.tool === 'event'; if (!evm) Editor.lastDraw = Editor.tool;
+    $$('#mmode [data-mm]').forEach(b => b.classList.toggle('on', (b.dataset.mm === 'ev') === evm));
+    ['#tools', '#pcats', '#palette'].forEach(q => $(q).classList.toggle('hide', evm)); $('#evpanel').classList.toggle('hide', !evm); if (evm) Editor.evPanel();
     $$('#tools [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === Editor.tool));
     $$('#layers [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === Editor.layer && Editor.tool !== 'event'));
     $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
     $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
+  },
+  // イベントの とき: パーツの かわりに この マップの イベント一覧
+  evPanel() {
+    const box = $('#evpanel'), m = Editor.m; if (!box || !m) return; const evs = m.events || [];
+    box.innerHTML = `<p class="evhint">👆 マップの マスを タップ → <b>あいている マス</b>なら イベントを おく / <b>イベントの マス</b>なら ひらく。ドラッグで うごかせます。</p>`;
+    const row = h('<div class="evchips"></div>');
+    const mb = h(`<button class="evchip mev"><span>🎬</span>マップのイベント${(m.mevs || []).length ? ` (${m.mevs.length})` : ''}</button>`); mb.onclick = () => mapEvSheet(Editor.P, m); row.append(mb);
+    evs.forEach(e => { const b = h(`<button class="evchip"><span>${partIcon(e)}</span></button>`); b.append(document.createTextNode(e.name || 'イベント')); b.append(h(`<small>${e.x},${e.y}</small>`)); b.onclick = () => Editor.eventAt({ x: e.x, y: e.y }); row.append(b); });
+    if (!evs.length) row.append(h('<span class="note">まだ イベントが ありません</span>'));
+    box.append(h(`<div class="evcnt">この マップの イベント: ${evs.length}こ (タップで ひらく)</div>`), row);
   },
   palette() {
     const box = $('#palette'); box.innerHTML = ''; const L = Editor.layer;
