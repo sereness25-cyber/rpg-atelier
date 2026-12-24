@@ -201,16 +201,16 @@ namespace RPGAtelier
                 for (int i = 0; i < n; i++)
                 {
                     var m = Party[i]; var s = StatOf(m); float xb = x0 + i * w;
-                    var fi = top && w >= 96 ? (s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr != null && s.spr.StartsWith("pc:") ? s.spr : ""), 0)) : null; float fw = fi != null ? hh - 8 : 0, x = xb + (fi != null ? fw + 3 : 0), wf = w - (fi != null ? fw + 3 : 0);
+                    var fi = top ? (s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr != null && s.spr.StartsWith("pc:") ? s.spr : ""), 0)) : null; bool fbg = fi != null && w < 50; float fw = fi == null ? 0 : fbg || w >= 96 ? hh - 8 : w >= 70 ? 24 : 18, sh = fi != null && !fbg ? fw + 3 : 0, x = xb + sh, wf = w - sh;
                     Gfx.Box(xb, y0, w - 2, hh);
                     if (i == o.hi) Gfx.Frame(xb + 1, y0 + 1, w - 4, hh - 2, Gfx.Hex("#ffe680"), 1.5f);
-                    if (fi != null) { Gfx.Img(fi, xb + 4, y0 + 4, fw, fw, m["hp"].I <= 0 ? 0.4f : 1, false); Gfx.Frame(xb + 4, y0 + 4, fw, fw, Gfx.Hex("#ffffff", 0.5f), 1); }
+                    if (fi != null && fbg) Gfx.Img(fi, xb + w - 5 - fw, y0 + 4, fw, fw, m["hp"].I <= 0 ? 0.15f : 0.35f, false); else if (fi != null) { Gfx.Img(fi, xb + 4, y0 + 4, fw, fw, m["hp"].I <= 0 ? 0.4f : 1, false); Gfx.Frame(xb + 4, y0 + 4, fw, fw, Gfx.Hex("#ffffff", 0.5f), 1); }
                     bool dead = m["hp"].I <= 0;
                     bool nar = n > 4; string nm = s.name; int mc = Math.Max(1, (int)((wf - 8) / 8)); if (nar && nm.Length > mc) nm = nm.Substring(0, mc);
                     Tx(nm, x + 5, y0 + 4, dead ? "#ff7a7a" : "#ffffff", nar ? 8 : 9);
                     Tx($"{TM("hp")}{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
                     Tx($"{TM("mp")}{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
-                    if (!nar) Tx($"{TS1("lv")}{m["lv"].I}", x + wf - 7, y0 + 4, "#a8b0d8", 8, 2);
+                    if (!nar && wf >= 48) Tx($"{TS1("lv")}{m["lv"].I}", x + wf - 7, y0 + 4, "#a8b0d8", 8, 2);
                     if (B != null && !dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, x + wf - 6, y0 + 3 + lh * 2, 2); }
                     if (B != null && !dead && bfs.TryGetValue(m, out var bo)) { float bx2 = x + wf - 7; foreach (var bk in new[] { "spd", "def", "atk" }) if (bo.TryGetValue(bk, out var bv)) { bool up = bv.n > 0; Tx(TS1(bk) + (up ? "↑" : "↓"), bx2, y0 + 4 + lh, up ? "#ff9a7a" : "#7ab0ff", 8, 2); bx2 -= 17; } }
                 }
