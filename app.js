@@ -150,7 +150,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="おわる">✕</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
+<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
@@ -180,7 +180,7 @@ const Play = {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
     showScr('play'); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
-    $('#playX').onclick = quit;
+    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug();
     requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit }));
   },
 };

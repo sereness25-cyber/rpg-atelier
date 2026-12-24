@@ -289,7 +289,8 @@ namespace RPGAtelier
                 return;
             }
             if (ShipAt(nx, ny)) { st["riding"] = true; AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
-            if (!Pass(nx, ny, null)) return;
+            if (!dbgThru && !Pass(nx, ny, null)) return;
+            if (dbgThru && (nx < 0 || ny < 0 || nx >= map["w"].I || ny >= map["h"].I)) return;
             pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
         }
         static bool IsTouch(Ev e) { var t = e.pg["trig"].S; return t == "touch" || t == "evtouch"; }
@@ -321,7 +322,7 @@ namespace RPGAtelier
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
             var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
-            if (rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
+            if (!dbgNoEnc && rate > 0 && en["list"].Count > 0 && Rand() < ENC[rate])
             {
                 int n = 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3));
                 var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();

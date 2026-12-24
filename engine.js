@@ -15,7 +15,8 @@ const ENG = (() => {
   const sleep = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); setTimeout(() => (alive ? ok() : ng(QUIT)), ms); });
   const sleepOrKey = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok() : ng(QUIT); }, ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
   const onKey = e => {
-    if (!alive) return; const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', z: 'a', Z: 'a', Enter: 'a', ' ': 'a', x: 'b', X: 'b', Escape: 'b' }[e.key];
+    if (!alive) return; if (e.key === 'F9' && e.type === 'keydown') { e.preventDefault(); debug(); return; }
+    const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', z: 'a', Z: 'a', Enter: 'a', ' ': 'a', x: 'b', X: 'b', Escape: 'b' }[e.key];
     if (!m) return; e.preventDefault(); if (e.type === 'keydown') { if (!e.repeat) down(m); } else up(m);
   };
 
@@ -93,6 +94,25 @@ const ENG = (() => {
     if (k === 'a') { const fx = pl.x + DX[pl.dir], fy = pl.y + DY[pl.dir]; const e = evAt(fx, fy).find(e => e.pg.trig === 'talk') || evAt(pl.x, pl.y).find(e => e.pg.trig === 'talk'); if (e) runEv(e, true); }
     if (k === 'b') guard(menu());
   };
+  // テストの べんり画面 (テストプレイの ときだけ。🛠 ボタン か F9)
+  const dbg = { thru: false, noenc: false };
+  const debug = () => { if (!opts.test || mode !== 'map' || busy || UI.length || waiters.length) return; guard((async () => { busy = true; try { await debugMenu(); } finally { busy = false; } })()); };
+  const debugMenu = async () => {
+    AU.se('ok'); let sel = 0;
+    for (;;) {
+      const L = ['スイッチ', '変数', `かべ すりぬけ: ${dbg.thru ? 'ON' : 'OFF'}`, `敵が でない: ${dbg.noenc ? 'ON' : 'OFF'}`, 'お金 +1000', 'アイテムを ぜんぶ +10', 'ぜんいん 全回復', 'ぜんいん レベル +5', 'ほかの マップへ'];
+      const k = await choose(L, { title: '🛠 テストの べんり画面', x: 12, y: 30, w: 190, rows: 9, sel }); if (k < 0) return; sel = k;
+      if (k === 0) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: 30 }, (_, j) => ({ t: `${j + 1}: ${(P.swNames || {})[j + 1] || 'スイッチ' + (j + 1)}`, r: st.sw[j + 1] ? 'ON' : 'OFF' })), { title: 'スイッチ (Aで きりかえ)', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; st.sw[i + 1] = !st.sw[i + 1]; AU.se('ok'); refresh(); } }
+      if (k === 1) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: 30 }, (_, j) => ({ t: `${j + 1}: ${(P.varNames || {})[j + 1] || '変数' + (j + 1)}`, r: String(st.v[j + 1] | 0) })), { title: '変数', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; let s1 = 0; for (;;) { const d = await choose(['+1', '-1', '+10', '-10', '0に する'], { title: `変数${i + 1} = ${st.v[i + 1] | 0}`, x: W - 110, y: 60, w: 96, sel: s1 }); if (d < 0) break; s1 = d; st.v[i + 1] = d === 4 ? 0 : (st.v[i + 1] | 0) + [1, -1, 10, -10][d]; AU.se('ok'); refresh(); } } }
+      if (k === 2) dbg.thru = !dbg.thru;
+      if (k === 3) dbg.noenc = !dbg.noenc;
+      if (k === 4) { st.gold += 1000; AU.se('item'); }
+      if (k === 5) { P.items.forEach(it => { st.items[it.id] = (st.items[it.id] || 0) + 10; }); AU.se('item'); }
+      if (k === 6) { [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); }
+      if (k === 7) { for (const m of st.party) { const a = stat(m); m.lv = Math.min(99, m.lv + 5); m.exp = Math.max(m.exp, expFor(m.lv, m)); const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; } AU.se('lvup'); }
+      if (k === 8) { const i = await choose(P.maps.map(m => m.name), { title: 'どの マップへ？', x: 12, y: 30, w: 200, rows: 9 }); if (i < 0) continue; const m = P.maps[i]; let x = m.id === P.start.map ? P.start.x : m.w >> 1, y = m.id === P.start.map ? P.start.y : m.h >> 1; UI = []; await fadeTo(1, 200); loadMap(m.id, x, y, st.dir); if (!pass(x, y, null)) { let best = null; for (let r = 1; r < Math.max(m.w, m.h) && !best; r++) for (let yy = y - r; yy <= y + r && !best; yy++) for (let xx = x - r; xx <= x + r; xx++) if (pass(xx, yy, null)) { best = [xx, yy]; break; } if (best) { pl.x = best[0]; pl.y = best[1]; } } st.map = m.id; st.x = pl.x; st.y = pl.y; await fadeTo(0, 200); return; }
+    }
+  };
   const tryMove = d => {
     pl.dir = d; st.dir = d; const nx = pl.x + DX[d], ny = pl.y + DY[d];
     const bump = evAt(nx, ny).find(e => blocks(e) && (e.pg.trig === 'touch' || e.pg.trig === 'evtouch')); if (bump) return runEv(bump);
@@ -102,14 +122,15 @@ const ENG = (() => {
       return;
     }
     if (shipAt(nx, ny)) { st.riding = true; AU.se('door'); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
-    if (!pass(nx, ny, null)) return;
+    if (!dbg.thru && !pass(nx, ny, null)) return;
+    if (dbg.thru && (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h)) return;
     pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0;
   };
   const arrive = () => {
     st.x = pl.x; st.y = pl.y; st.steps = (st.steps || 0) + 1;
     const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
     if (st.riding) return;
-    const en = map.enc || {}; if (en.rate > 0 && en.list && en.list.length && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][en.rate]) {
+    const en = map.enc || {}; if (!dbg.noenc && en.rate > 0 && en.list && en.list.length && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][en.rate]) {
       const n = 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))); const ids = Array.from({ length: n }, () => en.list[Math.floor(Math.random() * en.list.length)]);
       guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
     }
@@ -789,7 +810,7 @@ const ENG = (() => {
       else guard(title());
     },
     stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
-    down, up, fit,
+    down, up, fit, debug,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
 })();

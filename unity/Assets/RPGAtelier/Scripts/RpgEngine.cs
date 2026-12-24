@@ -225,6 +225,7 @@ namespace RPGAtelier
             var ev = Event.current;
             if (alive && (ev.type == EventType.KeyDown || ev.type == EventType.KeyUp) && ev.keyCode != KeyCode.None)
             {
+                if (ev.keyCode == KeyCode.F9 && ev.type == EventType.KeyDown) { ev.Use(); OpenDebug(); return; }
                 var k = KeyName(ev.keyCode);
                 if (k != null) { if (ev.type == EventType.KeyDown) Down(k); else Up(k); ev.Use(); }
                 return;

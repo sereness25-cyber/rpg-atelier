@@ -258,3 +258,7 @@ body.solo #playX { display: none; }
 .rbtns b { font-size: 18px; } .rbtns small { font-size: 9px; color: var(--tx2); }
 .picb { display: flex; align-items: center; gap: 8px; } .picb img { width: 48px; height: 36px; object-fit: cover; border-radius: 6px; }
 .fxrow { display: flex; gap: 10px; align-items: center; } .fxrow select { flex: 1; } .fxprev { width: 72px; height: 72px; border-radius: 8px; flex: none; }
+
+#playDbg { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 60px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 16px; z-index: 5; }
+body.solo #playDbg { display: none; }
+@media (orientation: landscape) { #playDbg { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 60px); } }

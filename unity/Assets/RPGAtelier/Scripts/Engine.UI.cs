@@ -292,6 +292,48 @@ namespace RPGAtelier
                 await Message($"「{Q[i]["n"].S}」\n{(Q[i]["d"].S != "" ? Q[i]["d"].S : Q[i]["done"].B ? "たっせいした！" : "")}");
             }
         }
+        // テストの べんり画面 (Unity の エディタで あそぶ ときだけ。F9 で ひらく / engine.js の debugMenu と おなじ)
+        bool dbgThru, dbgNoEnc;
+        void OpenDebug()
+        {
+            if (!Application.isEditor || mode != "map" || busy || UI.Count > 0 || waiters.Count > 0) return;
+            Guard(DebugJob());
+        }
+        async Task DebugJob() { busy = true; try { await DebugMenu(); } finally { busy = false; } }
+        async Task DebugMenu()
+        {
+            AU.SE("ok"); int sel = 0;
+            for (; ; )
+            {
+                var L = Items("スイッチ", "変数", $"かべ すりぬけ: {(dbgThru ? "ON" : "OFF")}", $"敵が でない: {(dbgNoEnc ? "ON" : "OFF")}", "お金 +1000", "アイテムを ぜんぶ +10", "ぜんいん 全回復", "ぜんいん レベル +5", "ほかの マップへ");
+                int k = await Choose(L, new CO { title = "テストの べんり画面", x = 12, y = 30, w = 190, rows = 9, sel = sel }); if (k < 0) return; sel = k;
+                if (k == 0) { int s0 = 0; for (; ; ) { var SL = Enumerable.Range(1, 30).Select(j => new CI { t = $"{j}: {(P["swNames"][j.ToString()].S != "" ? P["swNames"][j.ToString()].S : "スイッチ" + j)}", r = st["sw"][j.ToString()].B ? "ON" : "OFF" }).ToList(); int i = await Choose(SL, new CO { title = "スイッチ (Aで きりかえ)", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; st["sw"][(i + 1).ToString()] = !st["sw"][(i + 1).ToString()].B; AU.SE("ok"); Refresh(); } }
+                if (k == 1)
+                {
+                    int s0 = 0;
+                    for (; ; )
+                    {
+                        var VL = Enumerable.Range(1, 30).Select(j => new CI { t = $"{j}: {(P["varNames"][j.ToString()].S != "" ? P["varNames"][j.ToString()].S : "変数" + j)}", r = st["v"][j.ToString()].I.ToString() }).ToList();
+                        int i = await Choose(VL, new CO { title = "変数", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; string vk = (i + 1).ToString(); int s1 = 0;
+                        for (; ; ) { int d = await Choose(Items("+1", "-1", "+10", "-10", "0に する"), new CO { title = $"変数{i + 1} = {st["v"][vk].I}", x = W - 110, y = 60, w = 96, sel = s1 }); if (d < 0) break; s1 = d; st["v"][vk] = d == 4 ? 0 : st["v"][vk].I + new[] { 1, -1, 10, -10 }[d]; AU.SE("ok"); Refresh(); }
+                    }
+                }
+                if (k == 2) dbgThru = !dbgThru;
+                if (k == 3) dbgNoEnc = !dbgNoEnc;
+                if (k == 4) { st["gold"] = st["gold"].I + 1000; AU.SE("item"); }
+                if (k == 5) { foreach (var it in P["items"].Items) st["items"][it["id"].S] = st["items"][it["id"].S].I + 10; AU.SE("item"); }
+                if (k == 6) { foreach (var m in Party.Concat(Res)) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; } AU.SE("heal"); }
+                if (k == 7) { foreach (var m in Party) { var a = StatOf(m); m["lv"] = Math.Min(99, m["lv"].I + 5); m["exp"] = Math.Max(m["exp"].I, ExpFor(m["lv"].I, m)); var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; } AU.SE("lvup"); }
+                if (k == 8)
+                {
+                    int i = await Choose(P["maps"].Items.Select(x => new CI { t = x["name"].S }).ToList(), new CO { title = "どの マップへ？", x = 12, y = 30, w = 200, rows = 9 }); if (i < 0) continue;
+                    var mm = P["maps"][i]; bool isStart = mm["id"].S == P["start"]["map"].S; int x = isStart ? P["start"]["x"].I : mm["w"].I / 2, y = isStart ? P["start"]["y"].I : mm["h"].I / 2;
+                    UI.Clear(); await FadeTo(1, 200); LoadMap(mm["id"].S, x, y, st["dir"].I);
+                    if (!Pass(x, y, null)) { bool found = false; for (int r = 1; r < Math.Max(mm["w"].I, mm["h"].I) && !found; r++) for (int yy = y - r; yy <= y + r && !found; yy++) for (int xx = x - r; xx <= x + r; xx++) if (Pass(xx, yy, null)) { pl.x = xx; pl.y = yy; found = true; break; } }
+                    st["map"] = mm["id"].S; st["x"] = pl.x; st["y"] = pl.y; await FadeTo(0, 200); return;
+                }
+            }
+        }
         async Task Menu()
         {
             busy = true; AU.SE("ok"); var pw = PartyWin(false); var gw = GoldWin(); UI.Add(pw); UI.Add(gw);
