@@ -279,7 +279,7 @@ namespace RPGAtelier
             if (k != null && k.StartsWith("x:")) { B.fx.Add(new Fx { k = k, im = G.PC("fx_" + k.Substring(2)), x = x, y = y, sz = sz > 0 ? sz : y < 40 ? 46 : 70, t0 = Now, d = 900 }); return; }
             if (string.IsNullOrEmpty(k) || !FXD.ContainsKey(k)) return; B.fx.Add(new Fx { k = k, x = x, y = y, t0 = Now }); if (k == "thunder") flashA = 0.5f;
         }
-        Vector2 MemXY(JV m) { int n = Party.Count; float w = (W - 8f) / Math.Max(1, n); int i = Party.IndexOf(m); return new Vector2(4 + i * w + w / 2, 23); }
+        Vector2 MemXY(JV m) { int n = Party.Count; var (w, x0) = PwLay(n, true); int i = Party.IndexOf(m); return new Vector2(x0 + i * w + w / 2, 23); }
         static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
         {
             int n = Math.Max(1, (int)Math.Ceiling(Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 1.5f)); var c = Gfx.Hex(col);
