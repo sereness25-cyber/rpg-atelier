@@ -44,7 +44,53 @@ namespace RPGAtelier
         { for (int i = 0; i < notes.Length; i++) Tone(N(notes[i]), t + i * step, len > 0 ? len : step * 1.1, type, v); }
 
         const int SQ = 0, TRI = 1, SAW = 2;
+        // 録音した 効果音 (StreamingAssets/Games/rpg_sample/se/*.wav)。なければ ピコピコ音 (audio.js と おなじ)
+        static readonly Dictionary<string, string> WAVK = new Dictionary<string, string> { { "ok", "ok" }, { "cancel", "back" }, { "heal", "heal" }, { "lvup", "level" }, { "chest", "chest" }, { "hit", "strike" }, { "crit", "slash" }, { "slash", "slash" }, { "fire", "fire" }, { "ice", "ice" }, { "bolt", "bolt" }, { "void", "void" }, { "shield", "shield" } };
+        static readonly Dictionary<string, string> WAVF = new Dictionary<string, string> { { "fire", "magic" }, { "ice", "magic" }, { "bolt", "magic" }, { "void", "magic" }, { "shield", "item" }, { "slash", "crit" } };
+        Dictionary<string, AudioClip> wav; AudioSource oneShot;
+        AudioClip Wav(string f)
+        {
+            if (wav == null) wav = new Dictionary<string, AudioClip>();
+            if (wav.TryGetValue(f, out var c)) return c;
+            c = null;
+            try
+            {
+                var path = System.IO.Path.Combine(Application.streamingAssetsPath, "Games", "rpg_sample", "se", f + ".wav");
+                if (System.IO.File.Exists(path)) c = ParseWav(f, System.IO.File.ReadAllBytes(path));
+            }
+            catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 効果音 " + f + " を よめません: " + ex.Message); }
+            wav[f] = c; return c;
+        }
+        // 16bit PCM の wav を AudioClip に
+        static AudioClip ParseWav(string name, byte[] b)
+        {
+            int ch = 1, rate = 44100, bits = 16, p = 12;
+            while (p + 8 <= b.Length)
+            {
+                string id = System.Text.Encoding.ASCII.GetString(b, p, 4); int sz = BitConverter.ToInt32(b, p + 4);
+                if (id == "fmt ") { ch = BitConverter.ToInt16(b, p + 10); rate = BitConverter.ToInt32(b, p + 12); bits = BitConverter.ToInt16(b, p + 22); }
+                if (id == "data")
+                {
+                    if (bits != 16) return null;
+                    int n = Math.Min(sz, b.Length - p - 8) / 2; var d = new float[n];
+                    for (int i = 0; i < n; i++) d[i] = BitConverter.ToInt16(b, p + 8 + i * 2) / 32768f;
+                    var clip = AudioClip.Create(name, n / ch, ch, rate, false); clip.SetData(d, 0); return clip;
+                }
+                p += 8 + sz + (sz & 1);
+            }
+            return null;
+        }
         public void SE(string n)
+        {
+            if (WAVK.TryGetValue(n, out var wf))
+            {
+                var clip = Wav(wf);
+                if (clip != null) { if (oneShot == null) { oneShot = gameObject.AddComponent<AudioSource>(); oneShot.playOnAwake = false; oneShot.spatialBlend = 0; } oneShot.PlayOneShot(clip, volume * 0.55f); return; }
+                if (WAVF.TryGetValue(n, out var fb)) n = fb;
+            }
+            SE0(n);
+        }
+        void SE0(string n)
         {
             double t = Now + 0.03;
             switch (n)

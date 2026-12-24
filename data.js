@@ -266,6 +266,26 @@ const AILS = [['poison', 'どく', '#c07aff'], ['sleep', 'ねむり', '#6ab0ff']
 // モンスターの こうげきに つく 状態異常: key → [状態異常, %]
 const MON_AIL = { m_mushroom: ['sleep', 25], m_scorpion: ['poison', 30], m_ghostbride: ['para', 20], m_pumpkin: ['sleep', 15], m_beetle: ['para', 15] };
 // モンスターの 敵: [key, hp, mp, こうげき, ぼうぎょ, すばやさ, けいけんち, お金, わざ, 大きい]
+// 絵の エフェクト: chars/fx_<key>.png (192x... → 96pxの コマ 4×4 = 16コマ)  [key, 名前]
+const FXS = [['slash1', 'きりつけ (あお)'], ['slash3', 'きりつけ (むらさき)'], ['slash2', 'じゅうじぎり (あか)'], ['slash4', 'じゅうじぎり (きいろ)'], ['hit1', 'ヒット (オレンジ)'], ['hit2', 'ヒット (こおり)'], ['hit3', 'ヒット (きいろ)'], ['hit4', 'ヒット (あか)'],
+  ['arrow1', 'ながれぼし (あか)'], ['arrow2', 'ながれぼし (みずいろ)'], ['arrow3', 'ながれぼし (きいろ)'], ['arrow4', 'ながれぼし (むらさき)'], ['fire1', 'ほのお (あか)'], ['fire4', 'ほのお (きいろ)'], ['fire2', 'あおい ほのお'], ['fire3', 'しろい ほのお'], ['sigil1', 'ほのおの もんしょう'], ['blast1', 'ばくはつ (オレンジ)'], ['blast4', 'ばくはつ (あか)'],
+  ['ice1', 'こおりの とげ'], ['ice2', 'こおりの やま'], ['ice3', 'ゆきの けっしょう'], ['ice4', 'こおりの あめ'], ['sigil2', 'こおりの もんしょう'], ['blast2', 'ばくはつ (みずいろ)'],
+  ['bolt1', 'いなずま (1本)'], ['bolt2', 'いなずま (2本)'], ['bolt3', 'いなずま (3本)'], ['bolt4', 'いなずま (4本)'], ['sigil3', 'いなずまの もんしょう'],
+  ['water1', 'みずの あわ'], ['water3', 'みずの あわ (あお)'], ['water2', 'あわ (ちらばる)'], ['water4', 'あわ (ひろがる)'], ['wind1', 'たつまき (みずいろ)'], ['wind2', 'たつまき (みどり)'], ['wind4', 'たつまき (オレンジ)'], ['wind3', 'かぜの うず'], ['sigil4', 'かぜの もんしょう'],
+  ['earth1', 'いわの とげ'], ['earth2', 'いわの やま'], ['earth3', 'いわの あめ'], ['blast3', 'ばくはつ (むらさき)'], ['void1', 'やみの うず'], ['void2', 'やみの わ (ピンク)'], ['void3', 'やみの うず (ピンク)'], ['void4', 'やみの うず (あお)'], ['sigil5', 'やみの もんしょう'],
+  ['orbit1', 'まほうの わ (あお)'], ['orbit2', 'まほうの わ (きいろ)'], ['orbit3', 'たいようの わ'], ['orbit4', 'まほうの わ (むらさき)'], ['light1', 'ひかりの はしら (しろ)'], ['light2', 'ひかりの はしら (きいろ)'], ['light3', 'ひかりの はしら (みずいろ)'], ['light4', 'ひかりの はしら (にじ)'],
+  ['gate1', 'まほうじん (みずいろ)'], ['gate2', 'まほうじん (ピンク)'], ['gate3', 'まほうじん (むらさき)'], ['gate4', 'まほうじん (きいろ)'], ['heal1', 'かいふく (みどり)'], ['heal2', 'かいふく (エメラルド)'], ['heal3', 'かいふく (あお)'], ['heal4', 'かいふく (きいろ)'],
+  ['loot1', 'きらきら (きいろ)'], ['loot2', 'きらきら (みずいろ)'], ['loot3', 'きらきら (みどり)'], ['loot4', 'きらきらの はしら'], ['guard1', 'まもり (あお)'], ['guard2', 'まもり (むらさき)'], ['guard3', 'まもり (みずいろ)'], ['guard4', 'まもり (きいろ)'],
+  ['up1', 'アップ (あか)'], ['up2', 'アップ (あお)'], ['up3', 'アップ (みどり)'], ['up4', 'アップ (きいろ)'], ['down1', 'ダウン (あか)'], ['down2', 'ダウン (あお)'], ['down3', 'ダウン (みどり)'], ['down4', 'ダウン (むらさき)'],
+  ['poison', 'どく'], ['para', 'まひ'], ['sleep', 'ねむり'], ['dizzy', 'こんらん']];
+// わざの じどう エフェクト → 絵の エフェクト
+const FX_AUTO = { slash: 'slash1', fire: 'fire1', ice: 'ice1', thunder: 'bolt1', burst: 'blast3', heal: 'heal1' };
+const FXI = new Map();
+const fxImg = k => { let im = FXI.get(k); if (!im) { im = new Image(); im.src = (window.PC_BASE || '') + 'chars/fx_' + k + '.png'; FXI.set(k, im); } return im; };
+// 絵の エフェクトの 属性 (わざの 属性が じどうの とき)
+const fxEl = k => /^(fire|sigil1$|blast1$|blast4$)/.test(k) ? 'fire' : /^(ice|sigil2$|blast2$)/.test(k) ? 'ice' : /^(bolt|sigil3$)/.test(k) ? 'thunder' : '';
+// エフェクトに あう 効果音
+const fxSE = k => { k = (k || '').replace(/^x:/, ''); return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
 const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], ['thunder', 'いなずま', '#ffe040']];
 // モンスターの 弱点 / にがてでない 属性 [weak, res]
 const MON_EL = { m_flowerslime: ['fire', ''], m_mushroom: ['fire', ''], m_firebat: ['ice', 'fire'], m_wolf: ['fire', ''], m_beetle: ['thunder', ''], m_pumpkin: ['fire', ''], m_mimic: ['thunder', ''], m_orc: ['ice', ''], m_scorpion: ['ice', ''], m_ghostbride: ['fire', 'ice'], m_golem: ['thunder', 'ice'], m_rosewitch: ['fire', ''], m_phoenix: ['ice', 'fire'], m_dragon: ['ice', 'fire'], m_demonqueen: ['', 'thunder'] };
@@ -310,9 +330,9 @@ const defaultDB = () => ({
     { id: 's3', name: 'つよぎり', mp: 2, kind: 'atk', power: 12, desc: 'ちからをこめて きりつける', phys: 1 },
     { id: 's4', name: 'サンダー', mp: 7, kind: 'all', power: 18, desc: 'てき全体に いなずま' },
     { id: 's5', name: 'ほのおのいき', mp: 5, kind: 'all', power: 14, desc: '全体に ほのおをはく' },
-    { id: 's6', name: 'ポイズン', mp: 3, kind: 'atk', power: 6, ail: 'poison', ailP: 70, fx: 'burst', desc: 'てき1体を どくに する' },
-    { id: 's7', name: 'スリープ', mp: 4, kind: 'atk', power: 0, ail: 'sleep', ailP: 60, fx: 'burst', desc: 'てき1体を ねむらせる' },
-    { id: 's8', name: 'リカバー', mp: 2, kind: 'cure', power: 0, fx: 'heal', desc: '仲間1人の 状態異常を なおす' },
+    { id: 's6', name: 'ポイズン', mp: 3, kind: 'atk', power: 6, ail: 'poison', ailP: 70, fx: 'x:void2', desc: 'てき1体を どくに する' },
+    { id: 's7', name: 'スリープ', mp: 4, kind: 'atk', power: 0, ail: 'sleep', ailP: 60, fx: 'x:orbit4', desc: 'てき1体を ねむらせる' },
+    { id: 's8', name: 'リカバー', mp: 2, kind: 'cure', power: 0, fx: 'x:loot3', desc: '仲間1人の 状態異常を なおす' },
     { id: 's9', name: 'ブリザド', mp: 4, kind: 'atk', power: 20, desc: 'てき1体に こおりの こうげき' },
   ],
 });

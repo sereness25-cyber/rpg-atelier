@@ -14,6 +14,22 @@ namespace RPGAtelier.Tools
         static string NameOf(JV list, string id) { foreach (var x in list.Items) if (x["id"].S == id) return x["name"].S; return "(なし)"; }
 
         /// <summary>[値, 名前] の リストから えらぶ</summary>
+        // エフェクトの 見本 (chars/fx_<key>.png の 7コマめ)
+        static readonly Dictionary<string, Texture2D> fxPrev = new Dictionary<string, Texture2D>();
+        void FxPreview(string key)
+        {
+            key = (key ?? "").Replace("x:", ""); if (key == "") return;
+            if (!fxPrev.TryGetValue(key, out var t))
+            {
+                var f = System.IO.Path.Combine(GameData.CharsRoot, "fx_" + key + ".png"); t = null;
+                if (System.IO.File.Exists(f)) { t = new Texture2D(2, 2); t.LoadImage(System.IO.File.ReadAllBytes(f)); }
+                fxPrev[key] = t;
+            }
+            if (t == null) return;
+            var r = GUILayoutUtility.GetRect(72, 72, GUILayout.Width(72)); r.x += EditorGUIUtility.labelWidth;
+            EditorGUI.DrawRect(r, new Color(0.11f, 0.14f, 0.25f));
+            GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 4f, 1 - 2 / 4f, 1 / 4f, 1 / 4f));
+        }
         void PopupJV(string label, JV o, string k, IList<(JV v, string n)> opts)
         {
             string cur = o[k].S; int idx = -1;
@@ -265,7 +281,7 @@ namespace RPGAtelier.Tools
                     case "var": s = "変数" + v.I + (P["varNames"][v.S].B ? ":" + P["varNames"][v.S].S : ""); break;
                     case "sw": s = "スイッチ" + v.I + (P["swNames"][v.S].B ? ":" + P["swNames"][v.S].S : ""); break;
                     case "bool": s = v.B ? "✓" + Short(f["l"].S, 8) : null; break;
-                    case "sel":
+                    case "sel": case "fxsel":
                         s = v.S; if (f["opts"].IsArr) foreach (var o in f["opts"].Items) if (o[0].S == v.S) s = o[1].S;
                         if (k == "common") s = NameOf(P["commons"], v.S); break;
                     case "area": case "text": s = Short(v.S, 20); break;
@@ -415,6 +431,7 @@ namespace RPGAtelier.Tools
                         }
                         else PopupJV(l, c, k, Pairs(f["opts"]));
                         break;
+                    case "fxsel": PopupJV(l, c, k, Pairs(f["opts"])); FxPreview(c[k].S); break;
                     case "opts":
                         {
                             EditorGUILayout.LabelField(l); var arr = c[k];

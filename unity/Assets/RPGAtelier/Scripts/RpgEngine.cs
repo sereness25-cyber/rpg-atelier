@@ -35,6 +35,9 @@ namespace RPGAtelier
             catch (Exception e) { Debug.LogWarning("セーブできませんでした: " + e.Message); }
         }
         bool HasSave() { try { return File.Exists(SavePath); } catch { return false; } }
+        class MapFx { public Mover tg; public Texture2D im; public double t0; public float sz; }
+        readonly List<MapFx> mapFx = new List<MapFx>();
+        readonly List<Action> fxDraw = new List<Action>();
         JV NewGame()
         {
             var s = JV.Obj();
@@ -245,10 +248,14 @@ namespace RPGAtelier
             if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
             else ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
             foreach (var o in ch.OrderBy(c => c.y)) o.f();
+            // マップの エフェクト (コマンド「エフェクト」)
+            double nw = Now; mapFx.RemoveAll(f => nw - f.t0 >= 900);
+            foreach (var f in mapFx) { var g = f.tg; float gx = (g.x - DX[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS, gy = (g.y - DY[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS; fxDraw.Add(() => DrawFxImg(f.im, (float)((nw - f.t0) / 900), gx - camX + 8, gy - camY + 2, f.sz)); }
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
                 {
                     int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && ti.over) G.DrawTile(u, fr, Mathf.Round(x * TS - camX), Mathf.Round(y * TS - camY));
                 }
+            foreach (var d in fxDraw) d(); fxDraw.Clear();
         }
         // 天気・画面の色・タイマー
         void DrawFx()

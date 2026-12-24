@@ -72,9 +72,13 @@ const AU = (() => {
     loopLen = Math.max(...parts.map(p => p.notes.reduce((a, n) => a + n[1], 0) * step));
     t0 = ac.currentTime + 0.08; sched = t0; parts.forEach(p => (p.t = t0)); timer = setInterval(tick, 50); tick();
   };
+  // 録音した 効果音 (se/<ファイル>.wav)。読みこめるまでは ピコピコ音で
+  const WAVK = { ok: 'ok', cancel: 'back', heal: 'heal', lvup: 'level', chest: 'chest', hit: 'strike', crit: 'slash', slash: 'slash', fire: 'fire', ice: 'ice', bolt: 'bolt', void: 'void', shield: 'shield' };
+  const WAVB = {}, WAVF = { fire: 'magic', ice: 'magic', bolt: 'magic', void: 'magic', shield: 'item', slash: 'crit' }; let wavLoad = false;
+  const loadWav = () => { if (wavLoad || !ac) return; wavLoad = true; [...new Set(Object.values(WAVK))].forEach(f => fetch((window.PC_BASE || '') + 'se/' + f + '.wav').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).then(buf => { WAVB[f] = buf; }).catch(() => {})); };
   return {
-    se: n => { if (!ctx() || !SE[n]) return; SE[n](ac.currentTime + 0.01); },
-    bgm, stop: () => bgm('none'), cur: () => cur, unlock: () => ctx(),
+    se: n => { if (!ctx()) return; loadWav(); const b = WAVB[WAVK[n]]; if (b) { const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.55; src.buffer = b; src.connect(g); g.connect(master); src.start(); return; } const m = SE[n] ? n : WAVF[n]; if (m && SE[m]) SE[m](ac.currentTime + 0.01); },
+    bgm, stop: () => bgm('none'), cur: () => cur, unlock: () => { ctx(); loadWav(); },
     setVol: v => { vol = v; if (master) master.gain.value = v; },
   };
 })();
