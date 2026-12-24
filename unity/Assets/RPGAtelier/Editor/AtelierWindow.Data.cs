@@ -71,6 +71,14 @@ namespace RPGAtelier.Tools
             for (int i = 0; i < GK.Length; i++) IntF(GN[i] + " (レベル1)", a, GK[i], 0, 99999);
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("成長曲線", EditorStyles.boldLabel);
+            GrowSkills(a, "skills");
+            EditorGUILayout.Space(6);
+            SpriteField("マップで 歩く すがた", a, "spr");
+        }
+
+        // 成長曲線と おぼえる わざ (仲間と、仲間に なる 敵で つかう)
+        void GrowSkills(JV a, string skKey)
+        {
             if (!a["g"].IsObj) { Do(() => a["g"] = JV.Obj()); return; }
             var g = a["g"];
             PopupJV("のび方", g, "type", Pairs(L("gtypes")));
@@ -94,8 +102,8 @@ namespace RPGAtelier.Tools
             EditorGUILayout.EndVertical();
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("おぼえる わざ", EditorStyles.boldLabel);
-            if (!a["skills"].IsArr) { Do(() => a["skills"] = JV.Arr()); return; }
-            var sk = a["skills"];
+            if (!a[skKey].IsArr) { Do(() => a[skKey] = JV.Arr()); return; }
+            var sk = a[skKey];
             for (int i = 0; i < sk.Count; i++)
             {
                 int ii = i; EditorGUILayout.BeginHorizontal();
@@ -104,8 +112,6 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.EndHorizontal();
             }
             if (GUILayout.Button("＋ わざを 追加", GUILayout.Width(120)) && P["skills"].Count > 0) Do(() => { var s = JV.Obj(); s["lv"] = 1; s["s"] = P["skills"][0]["id"]; sk.Add(s); });
-            EditorGUILayout.Space(6);
-            SpriteField("マップで 歩く すがた", a, "spr");
         }
 
         void EnemyForm(JV e)
@@ -140,7 +146,21 @@ namespace RPGAtelier.Tools
             MultiF("つかう わざ", e, "skills", "skills");
             PopupJV("弱点 (ダメージ 2ばい)", e, "weak", Pairs(L("els"))); PopupJV("つよい 属性 (ダメージ はんぶん)", e, "res", Pairs(L("els")));
             PopupJV("こうげきに つく 状態異常", e, "ail", Pairs(L("ails"))); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("仲間に なる", EditorStyles.boldLabel);
             IntF("たおしたあと 仲間に なりたがる 確率 (%)", e, "jr", 0, 100);
+            if (e["jr"].I > 0)
+            {
+                IntF("おなじ 敵が 仲間に なれる 数", e, "jmax", 1, 9);
+                PopupJV("この スイッチが ON のときだけ", e, "jsw", SwList("(いつでも)"));
+                TextF("おきあがったときの ことば (からで いつもの)", e, "jmsg");
+                TextF("仲間に なったときの 名前 (からで 敵の 名前)", e, "jn");
+                IntF("仲間に なったときの レベル", e, "jlv", 1, 99);
+                EditorGUILayout.LabelField("仲間に なったあとの 成長 (レベル1 = この敵の つよさ)", EditorStyles.miniBoldLabel);
+                GrowSkills(e, "jsk");
+                EditorGUILayout.LabelField("(おぼえる わざが からなら「つかう わざ」を レベル1から)", EditorStyles.miniLabel);
+                SpriteField("マップで 歩く すがた (先頭に したとき)", e, "jspr");
+            }
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("レベルと バランス", EditorStyles.boldLabel);
             IntF("この敵の レベル", e, "lv", 1, 99);

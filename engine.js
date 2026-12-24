@@ -21,7 +21,7 @@ const ENG = (() => {
 
   /* ---------- データの計算 ---------- */
   // 仲間に なった モンスター: actor id '@<敵の id>' → 敵の つよさから つくる 仲間 (レベル1 = 敵の つよさ)
-  const monActor = id => { const e = EN(id.slice(1)); if (!e) return null; const k = (e.art || '').startsWith('pc:') ? e.art.slice(3) : ''; return { id, name: e.name, mon: e, spr: MONW.some(a => a[0] === k) ? e.art : '', face: '', lv: 1, hp: e.hp, mp: e.mp || 0, atk: e.atk, def: e.def, spd: e.spd, g: {}, skills: (e.skills || []).map(s => ({ s, lv: 1 })) }; };
+  const monActor = id => { const e = EN(id.slice(1)); if (!e) return null; const k = (e.art || '').startsWith('pc:') ? e.art.slice(3) : ''; return { id, name: e.jn || e.name, mon: e, spr: e.jspr && e.jspr !== 'none' ? e.jspr : MONW.some(a => a[0] === k) ? e.art : '', face: '', lv: e.jlv || 1, hp: e.hp, mp: e.mp || 0, atk: e.atk, def: e.def, spd: e.spd, g: e.g || {}, skills: e.jsk && e.jsk.length ? e.jsk : (e.skills || []).map(s => ({ s, lv: 1 })) }; };
   const A = id => id && id[0] === '@' ? monActor(id) : P.actors.find(a => a.id === id), EN = id => P.enemies.find(e => e.id === id), IT = id => P.items.find(i => i.id === id), SK = id => P.skills.find(s => s.id === id);
   const expFor = (lv, m) => expNeed(m && A(m.a), lv);
   const RES = () => st.reserve || (st.reserve = []);
@@ -580,14 +580,14 @@ const ENG = (() => {
     for (const b of B.en) if (b.e.drop && Math.random() * 100 < (b.e.rate || 0)) { const it = IT(b.e.drop); if (it) { st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message(`${b.name}は ${it.name}を おとしていった！`); } }
     await recruit();
   };
-  // 敵が 仲間に なりたがる (敵の「仲間に なる 確率」。1回の 戦闘で 1体まで、おなじ しゅるいは 1体まで)
+  // 敵が 仲間に なりたがる (敵の「仲間に なる 確率」。1回の 戦闘で 1体まで、おなじ しゅるいは jmax 体まで、jsw の スイッチが ON のときだけ)
   const recruit = async () => {
-    if (!B.join) return; const has = id => st.party.some(m => m.a === '@' + id) || RES().some(m => m.a === '@' + id), done = new Set();
+    if (!B.join) return; const cnt = id => [...st.party, ...RES()].filter(m => m.a === '@' + id).length, done = new Set();
     for (const b of B.en) {
-      const e = b.e; if (done.has(e.id) || !(e.jr > 0) || has(e.id)) continue; done.add(e.id); if (Math.random() * 100 >= e.jr) continue;
-      b.rise = performance.now(); AU.se('heal'); await sleep(700); await message(`${e.name}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…`);
+      const e = b.e; if (done.has(e.id) || !(e.jr > 0) || cnt(e.id) >= Math.max(1, e.jmax | 0) || (e.jsw && !st.sw[e.jsw])) continue; done.add(e.id); if (Math.random() * 100 >= e.jr) continue;
+      b.rise = performance.now(); AU.se('heal'); await sleep(700); await message(`${e.name}は ゆっくり おきあがると、\n${e.jmsg ? fill(e.jmsg) : 'なにか いいたそうに こちらを みている…'}`);
       const w = showMsg(`${e.name}を なかまに しますか？`, '', true), i = await choose(['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); rmUI(w);
-      if (i === 0) await addMember('@' + e.id, 1, e.name); else { b.rise = 0; b.dead = performance.now(); await message(`${e.name}は すこし さみしそうに さっていった。`); }
+      if (i === 0) await addMember('@' + e.id, e.jlv || 1, e.jn || e.name); else { b.rise = 0; b.dead = performance.now(); await message(`${e.name}は すこし さみしそうに さっていった。`); }
       return;
     }
   };

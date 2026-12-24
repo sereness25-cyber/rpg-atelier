@@ -414,12 +414,12 @@ namespace RPGAtelier
             foreach (var b in B.en)
             {
                 var e = b.e; string id = e["id"].S, aid = "@" + id;
-                if (done.Contains(id) || e["jr"].D <= 0 || Party.Any(m => m["a"].S == aid) || Res.Any(m => m["a"].S == aid)) continue; done.Add(id);
+                if (done.Contains(id) || e["jr"].D <= 0 || Party.Count(m => m["a"].S == aid) + Res.Count(m => m["a"].S == aid) >= Math.Max(1, e["jmax"].I) || (e["jsw"].I > 0 && !st["sw"][e["jsw"].S].B)) continue; done.Add(id);
                 if (Rand() * 100 >= e["jr"].D) continue;
-                b.rise = Now; AU.SE("heal"); await Sleep(700); await Message($"{e["name"].S}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…");
+                b.rise = Now; AU.SE("heal"); await Sleep(700); await Message($"{e["name"].S}は ゆっくり おきあがると、\n" + (e["jmsg"].S != "" ? Fill(e["jmsg"].S) : "なにか いいたそうに こちらを みている…"));
                 var w = ShowMsg($"{e["name"].S}を なかまに しますか？", "", true, null);
                 int i = await Choose(new List<CI> { new CI { t = "はい" }, new CI { t = "いいえ" } }, new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true }); RmUI(w);
-                if (i == 0) await AddMember(aid, 1, e["name"].S); else { b.rise = 0; b.dead = Now; } if (i != 0) await Message($"{e["name"].S}は すこし さみしそうに さっていった。");
+                if (i == 0) await AddMember(aid, Math.Max(1, e["jlv"].I), e["jn"].S != "" ? e["jn"].S : e["name"].S); else { b.rise = 0; b.dead = Now; } if (i != 0) await Message($"{e["name"].S}は すこし さみしそうに さっていった。");
                 return;
             }
         }

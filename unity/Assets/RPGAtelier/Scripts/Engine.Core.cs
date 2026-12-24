@@ -109,9 +109,10 @@ namespace RPGAtelier
         JV MonActor(string id)
         {
             var e = EN(id.Substring(1)); if (e == null) return null; string art = e["art"].S;
-            var a = JV.Obj(); a["id"] = id; a["name"] = e["name"].S; a["mon"] = e;
-            a["spr"] = art.StartsWith("pc:") && G != null && G.PC(art.Substring(3)) != null ? art : ""; a["face"] = ""; a["lv"] = 1;
-            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = JV.Obj();
+            var a = JV.Obj(); a["id"] = id; a["name"] = e["jn"].S != "" ? e["jn"].S : e["name"].S; a["mon"] = e;
+            a["spr"] = e["jspr"].S != "" && e["jspr"].S != "none" ? e["jspr"].S : art.StartsWith("pc:") && G != null && G.PC(art.Substring(3)) != null ? art : ""; a["face"] = ""; a["lv"] = Math.Max(1, e["jlv"].I);
+            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = e["g"].IsObj ? e["g"] : JV.Obj();
+            if (e["jsk"].IsArr && e["jsk"].Count > 0) { a["skills"] = e["jsk"]; return a; }
             var sk = JV.Arr(); foreach (var s in e["skills"].Items) { var o = JV.Obj(); o["s"] = s.S; o["lv"] = 1; sk.Add(o); } a["skills"] = sk; return a;
         }
         // 仲間を くわえる (いっぱいなら 酒場へ)
