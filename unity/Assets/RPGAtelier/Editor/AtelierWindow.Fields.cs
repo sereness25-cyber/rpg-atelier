@@ -470,6 +470,9 @@ namespace RPGAtelier.Tools
                         }
                     case "enemies": MultiF(l, c, k, "enemies", 6); break;
                     case "itemsM": MultiF(l, c, k, "items"); break;
+                    case "checks":
+                        if (k == "ids") ChecksF(l, c, k, P["recipes"].Items.Select(r => (r["id"].S, r["name"].S != "" ? r["name"].S : NameOf(P["items"], r["out"].S))).ToList(), "「データ」→「合成」で レシピを つくると えらべます");
+                        break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;
                     case "msgEx":
                         if (c["face"].S.StartsWith("pc:") || c["face"].S == "") ExField(l, c, k);

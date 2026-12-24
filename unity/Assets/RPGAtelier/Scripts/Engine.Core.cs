@@ -165,7 +165,7 @@ namespace RPGAtelier
         JV NewMember(string aid, int lv)
         {
             var a = A(aid); if (a == null) return null;
-            var m = JV.Obj(); m["a"] = aid; m["cls"] = a["cls"].S; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
+            var m = JV.Obj(); m["a"] = aid; m["cls"] = a["cls"].S; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["lv0"] = m["lv"].I; m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
             m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
         }
         // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔
@@ -245,13 +245,17 @@ namespace RPGAtelier
             int b = L1[y * w + x]; if (b != 0 && G.tileInfo.TryGetValue(b, out var bt) && !bt.pass) return false;
             if (evs.Any(e => e != me && Blocks(e) && e.x == x && e.y == y)) return false;
             if (me != null && pl.x == x && pl.y == y) return false;
-            if (ShipAt(x, y)) return false;
+            if (ShipAt(x, y) || AirAt(x, y)) return false;
             return true;
         }
         // 船 (engine.js と おなじ): st.ship = { map, x, y }、st.riding。水 (5, 6) の上だけ すすめる
         bool ShipOn => st["ship"].IsObj && st["ship"]["map"].S == map["id"].S;
         bool ShipAt(int x, int y) => !st["riding"].B && ShipOn && st["ship"]["x"].I == x && st["ship"]["y"].I == y;
         void SetShip(int x, int y) { var o = JV.Obj(); o["map"] = map["id"].S; o["x"] = x; o["y"] = y; st["ship"] = o; }
+        // ひこうせん: st.air = { map, x, y }、st.flying。どこでも とべて、Aで おりる
+        bool AirOn => st["air"].IsObj && st["air"]["map"].S == map["id"].S;
+        bool AirAt(int x, int y) => !st["flying"].B && AirOn && st["air"]["x"].I == x && st["air"]["y"].I == y;
+        void SetAir(int x, int y) { var o = JV.Obj(); o["map"] = map["id"].S; o["x"] = x; o["y"] = y; st["air"] = o; }
         bool IsWater(int x, int y)
         {
             int w = map["w"].I, h = map["h"].I; if (x < 0 || y < 0 || x >= w || y >= h) return false;
@@ -265,8 +269,9 @@ namespace RPGAtelier
             pl = new Pl { x = x, y = y, dir = st["dir"].I };
             L0 = map["L0"].Items.Select(v => v.I).ToArray(); L1 = map["L1"].Items.Select(v => v.I).ToArray();
             mapTok++; evs = map["events"].Items.Concat(map["mevs"].Items).Select(ev => new Ev { ev = ev, x = ev["mev"].B ? -99 : ev["x"].I, y = ev["mev"].B ? -99 : ev["y"].I, wt = (float)Rnd(1, 3) }).ToList();
-            foreach (var e in evs) if (e.ev["ship"].B || e.ev["ship"].I == 1) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; }
+            foreach (var e in evs) { if (e.ev["ship"].B) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; } if (e.ev["air"].B) { if (!st["air"].IsObj) SetAir(e.x, e.y); e.gone = true; } }
             if (st["riding"].B) SetShip(x, y);
+            if (st["flying"].B) SetAir(x, y);
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
         }
         async Task FadeTo(float v, double ms = 260)
@@ -277,6 +282,11 @@ namespace RPGAtelier
         async Task Transfer(string id, int x, int y, int dir) { AU.SE("door"); await FadeTo(1); LoadMap(id, x, y, dir); await Sleep(80); await FadeTo(0); }
         void MapKey(string k)
         {
+            if (k == "a" && st["flying"].B)
+            {
+                int w = map["w"].I, i = pl.y * w + pl.x; bool ok = G.tileInfo.TryGetValue(L0[i], out var ta) && ta.pass && !(L1[i] != 0 && G.tileInfo.TryGetValue(L1[i], out var tb) && !tb.pass) && !evs.Any(e => Blocks(e) && e.x == pl.x && e.y == pl.y);
+                if (ok) { st["flying"] = false; SetAir(pl.x, pl.y); AU.SE("door"); } else AU.SE("buzz"); return;
+            }
             if (k == "a")
             {
                 int fx = pl.x + DX[pl.dir], fy = pl.y + DY[pl.dir];
@@ -289,12 +299,14 @@ namespace RPGAtelier
         {
             pl.dir = d; st["dir"] = d; int nx = pl.x + DX[d], ny = pl.y + DY[d];
             var bump = EvAt(nx, ny).FirstOrDefault(e => Blocks(e) && IsTouch(e)); if (bump != null) { RunEv(bump); return; }
+            if (st["flying"].B) { if (nx >= 0 && ny >= 0 && nx < map["w"].I && ny < map["h"].I) { pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; SetAir(nx, ny); } return; }
             if (st["riding"].B)
             {
                 if (IsWater(nx, ny)) { pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; SetShip(nx, ny); }
                 else if (Pass(nx, ny, null)) { st["riding"] = false; SetShip(pl.x, pl.y); AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; }
                 return;
             }
+            if (AirAt(nx, ny)) { st["flying"] = true; AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
             if (ShipAt(nx, ny)) { st["riding"] = true; AU.SE("door"); pl.x = nx; pl.y = ny; pl.moving = true; pl.mv = 0; return; }
             if (!dbgThru && !Pass(nx, ny, null)) return;
             if (dbgThru && (nx < 0 || ny < 0 || nx >= map["w"].I || ny >= map["h"].I)) return;
@@ -326,6 +338,7 @@ namespace RPGAtelier
         void Arrive()
         {
             st["x"] = pl.x; st["y"] = pl.y; st["steps"] = st["steps"].I + 1;
+            if (st["flying"].B) return;
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
             var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
@@ -567,6 +580,13 @@ namespace RPGAtelier
                         if (mon ? n >= Math.Max(1, a["mon"]["jmax"].I) : n > 0) return null;
                         await AddMember(aid, c["lv"].I > 0 ? c["lv"].I : mon ? a["lv"].I : 0, a["name"].S); return null;
                     }
+                case "craft": await Craft(c["ids"]); return null;
+                case "warpreg":
+                    {
+                        if (!st["warps"].IsArr) st["warps"] = JV.Arr(); string n = c["n"].S != "" ? c["n"].S : map["name"].S; var o = JV.Obj(); o["n"] = n; o["map"] = map["id"].S; o["x"] = st["x"].I; o["y"] = st["y"].I;
+                        int wi = st["warps"].Items.FindIndex(w => w["n"].S == n); if (wi >= 0) st["warps"][wi] = o; else st["warps"].Add(o); return null;
+                    }
+                case "warp": await WarpMenu(); warpFlag = false; return null;
                 case "job":
                     foreach (var m in Party.Concat(Res).Where(m => c["a"].S == "" || m["a"].S == c["a"].S).ToList())
                     {

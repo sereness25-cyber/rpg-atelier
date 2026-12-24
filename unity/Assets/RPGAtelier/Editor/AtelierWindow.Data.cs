@@ -9,8 +9,8 @@ namespace RPGAtelier.Tools
     public partial class AtelierWindow
     {
         int dseg; int dsel; int csel;
-        static readonly string[] DSEG = { "🧑 仲間", "👾 敵", "🎁 アイテム", "✨ わざ", "🎓 職業", "🧩 セット", "💫 状態" };
-        static readonly string[] DKEY = { "actors", "enemies", "items", "skills", "classes", "sets", "ails" };
+        static readonly string[] DSEG = { "🧑 仲間", "👾 敵", "🎁 アイテム", "✨ わざ", "🎓 職業", "🧩 セット", "💫 状態", "⚒️ 合成", "🏆 じっせき" };
+        static readonly string[] DKEY = { "actors", "enemies", "items", "skills", "classes", "sets", "ails", "recipes", "achs" };
         // 属性・状態異常の えらび (自分で つくった ものも)
         List<(JV v, string n)> PL(string key)
         {
@@ -35,6 +35,8 @@ namespace RPGAtelier.Tools
                 case "items": o["id"] = "i" + Uid(); o["name"] = "あたらしい アイテム"; o["kind"] = "heal"; o["val"] = 30; o["price"] = 10; o["desc"] = ""; break;
                 case "classes": o["id"] = "j" + Uid(); o["name"] = "あたらしい 職業"; o["skills"] = JV.Arr(); break;
                 case "sets": o["id"] = "q" + Uid(); o["name"] = "あたらしい セット"; o["items"] = JV.Arr(); break;
+                case "recipes": o["id"] = "r" + Uid(); o["out"] = P["items"].Count > 0 ? P["items"][0]["id"].S : ""; o["outN"] = 1; o["mats"] = JV.Arr(); o["gold"] = 0; break;
+                case "achs": o["id"] = "h" + Uid(); o["name"] = "あたらしい じっせき"; o["desc"] = ""; o["c"] = "wins"; o["v"] = 10; break;
                 case "ails": o["id"] = "al" + Uid(); o["name"] = "あたらしい 状態"; o["col"] = "#ff8a4a"; o["type"] = "none"; o["t"] = 3; o["sm_atk"] = 120; break;
                 default: o["id"] = "s" + Uid(); o["name"] = "あたらしい わざ"; o["kind"] = "atk"; o["mp"] = 3; o["power"] = 15; o["desc"] = ""; break;
             }
@@ -72,6 +74,8 @@ namespace RPGAtelier.Tools
                     case "classes": ClassForm(o); break;
                     case "sets": SetForm(o); break;
                     case "ails": AilForm(o); break;
+                    case "recipes": RecipeForm(o); break;
+                    case "achs": AchForm(o); break;
                     default: SkillForm(o); break;
                 }
             }
@@ -129,7 +133,7 @@ namespace RPGAtelier.Tools
             EditorGUI.indentLevel++;
             IntF("さいだいHP + (マイナスも)", o, "p_hp", -9999, 9999); IntF("さいだいMP +", o, "p_mp", -999, 999);
             IntF("こうげき +", o, "p_atk", -999, 999); IntF("ぼうぎょ +", o, "p_def", -999, 999); IntF("すばやさ +", o, "p_spd", -999, 999);
-            IntF("かいしんの 確率 + (%)", o, "crit", 0, 100); BoolF("ふつうの こうげきが 2かいに なる", o, "dbl");
+            IntF("かいしんの 確率 + (%)", o, "crit", 0, 100); IntF("こうげきされたら はんげき (%)", o, "cnt", 0, 100); IntF("なかまを かばう (%)", o, "cover", 0, 100); BoolF("ふつうの こうげきが 2かいに なる", o, "dbl");
             PopupJV("ふつうの こうげきの 属性", o, "elw", PL("els"));
             AddsField("ふつうの こうげきの 追加効果 (状態・バフ・デバフ)", o);
             PopupJV("とっこう (この 種族に つよい)", o, "slay", RaceOpts()); if (o["slay"].S != "") IntF("とっこうの ダメージ (%) からで 200", o, "slayM", 0, 1000);
@@ -234,7 +238,11 @@ namespace RPGAtelier.Tools
             foreach (var (k, n, max) in new[] { ("hp", "HP", 99999), ("mp", "MP", 999), ("atk", "こうげき", 9999), ("def", "ぼうぎょ", 9999), ("spd", "すばやさ", 999), ("exp", "けいけんち", 99999), ("gold", "お金", 99999) }) IntF(n, e, k, 0, max);
             PopupJV("おとす アイテム", e, "drop", IdList("items", "(なし)"));
             if (e["drop"].B) IntF("おとす 確率 (%)", e, "rate", 0, 100);
+            ItemNField("ほかに おとす アイテム", e, "drops", "%", 50, 100);
+            PopupJV("ぬすめる アイテム", e, "steal", IdList("items", "(なし)")); if (e["steal"].B) IntF("ぬすめる 確率 (%) からで 50", e, "stealP", 0, 100);
+            IntF("こうげきされたら はんげき (%)", e, "cnt", 0, 100);
             MultiF("つかう わざ", e, "skills", "skills");
+            EActsField(e);
             PopupJV("弱点 (ダメージ 2ばい)", e, "weak", PL("els")); PopupJV("つよい 属性 (ダメージ はんぶん)", e, "res", PL("els"));
             PopupJV("きかない 属性 (ダメージ 0)", e, "nul", PL("els")); PopupJV("種族 (とっこうに つかう。「設定」で つくる)", e, "race", RaceOpts());
             AddsField("こうげきの 追加効果 (状態・バフ・デバフ)", e);
@@ -301,6 +309,9 @@ namespace RPGAtelier.Tools
             string kd = o["kind"].S; bool atk = kd == "atk" || kd == "all";
             if (kd == "passive") { ChecksF("この ぶきを そうびしているときだけ 効く", o, "needW", P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList(), ""); EditorGUILayout.HelpBox("パッシブ: おぼえているだけで ずっと 効きます (戦闘で えらぶ ことは ありません)", MessageType.None); TraitFields(o); TextF("せつめい", o, "desc"); return; }
             IntF("つかう MP", o, "mp", 0, 999); IntF("つかう HP (0で なし)", o, "hpc", 0, 9999);
+            PopupJV("連携わざ: この なかまと いっしょの ときだけ", o, "with", IdList("actors", "(つかわない)")); if (o["with"].S != "") BoolF("あいても おなじ MPを つかう", o, "wmp");
+            IntF("スキルポイントで おぼえる (つかう SP・0で ふつうに おぼえる)", o, "sp", 0, 99);
+            if (o["sp"].I > 0) PopupJV("さきに おぼえる わざ (スキルツリー)", o, "req", IdList("skills", "(なし)").Where(x => x.Item1.S != o["id"].S).ToList());
             ChecksF("この ぶきを そうびしているときだけ つかえる (えらばないと いつでも)", o, "needW", P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList(), "「設定」で ぶきの しゅるい (剣・弓 など) を つくると えらべます");
             if (kd == "trans")
             {
@@ -368,6 +379,65 @@ namespace RPGAtelier.Tools
             TextF("かかったときの ことば ({名前} が キャラの 名前に なる)", o, "msg");
         }
         // 追加効果 (状態・バフ・デバフを いくつでも。Web 版 adds)
+        // アイテム と 数 の ならび (ドロップ・ざいりょう)
+        void ItemNField(string label, JV o, string key, string unit, int def, int max)
+        {
+            EditorGUILayout.LabelField(label, EditorStyles.miniBoldLabel);
+            if (!o[key].IsArr) o[key] = JV.Arr(); var L = o[key]; var IL = P["items"].Items.Select(x => (x["id"].S, x["name"].S)).ToList();
+            for (int i = 0; i < L.Count; i++)
+            {
+                var q = L[i]; int ii = i; EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+                int si = System.Math.Max(0, IL.FindIndex(x => x.Item1 == q["id"].S)); if (IL.Count > 0) { int ns = EditorGUILayout.Popup(si, IL.Select(x => x.Item2).ToArray(), GUILayout.MaxWidth(180)); if (ns != si || q["id"].S == "") Set(q, "id", IL[ns].Item1); }
+                int nv0 = q["n"].I > 0 ? q["n"].I : def, nv = EditorGUILayout.IntField(nv0, GUILayout.Width(50)); if (nv != nv0) Set(q, "n", System.Math.Max(1, System.Math.Min(max, nv))); GUILayout.Label(unit, GUILayout.Width(24));
+                if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { L.RemoveAt(ii); dirty = true; });
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+            if (IL.Count > 0 && L.Count < 8 && GUILayout.Button("＋ ふやす", GUILayout.Width(100))) Do(() => { var q = JV.Obj(); q["id"] = IL[0].Item1; q["n"] = def; L.Add(q); dirty = true; });
+            EditorGUILayout.EndHorizontal();
+        }
+        static readonly (string, string)[] EACT_C = { ("always", "いつでも"), ("hp", "HPが ○% いか"), ("every", "○ターン ごと"), ("turn", "○ターンめ"), ("first", "さいしょの ターン") };
+        static readonly (string, string)[] ACH_C = { ("sw", "スイッチが ON"), ("var", "変数が ○ いじょう"), ("kills", "敵を たおした 数"), ("wins", "戦闘に かった 回数"), ("gold", "お金が ○ いじょう"), ("item", "アイテムを てにいれた"), ("lv", "だれかの レベルが ○ いじょう"), ("steps", "あるいた 歩数"), ("book", "モンスターずかんの 数") };
+        // 敵の 行動パターン: 上から しらべて、あてはまったら その こうどう
+        void EActsField(JV e)
+        {
+            EditorGUILayout.LabelField("行動パターン (上から じゅんに しらべます。なければ ランダム)", EditorStyles.miniBoldLabel);
+            if (!e["acts"].IsArr) e["acts"] = JV.Arr(); var L = e["acts"];
+            var SO = new List<(string, string)> { ("atk", "ふつうの こうげき") }; foreach (var s in P["skills"].Items) SO.Add((s["id"].S, s["name"].S));
+            for (int i = 0; i < L.Count; i++)
+            {
+                var q = L[i]; int ii = i; EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+                int ci = System.Math.Max(0, System.Array.FindIndex(EACT_C, x => x.Item1 == q["c"].S)); int nc = EditorGUILayout.Popup(ci, EACT_C.Select(x => x.Item2).ToArray(), GUILayout.Width(120)); if (nc != ci || q["c"].S == "") Set(q, "c", EACT_C[nc].Item1);
+                string c = q["c"].S; if (c == "hp" || c == "every" || c == "turn") { int v0 = q["v"].I, v = EditorGUILayout.IntField(v0, GUILayout.Width(40)); if (v != v0) Set(q, "v", System.Math.Max(0, v)); }
+                int si = System.Math.Max(0, SO.FindIndex(x => x.Item1 == (q["s"].S == "" ? "atk" : q["s"].S))); int ns = EditorGUILayout.Popup(si, SO.Select(x => x.Item2).ToArray(), GUILayout.MaxWidth(160)); if (ns != si) Set(q, "s", SO[ns].Item1);
+                int p0 = q["p"].I > 0 ? q["p"].I : 100, np = EditorGUILayout.IntField(p0, GUILayout.Width(40)); if (np != p0) Set(q, "p", System.Math.Max(1, System.Math.Min(100, np))); GUILayout.Label("%", GUILayout.Width(16));
+                if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { L.RemoveAt(ii); dirty = true; });
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.BeginHorizontal(); GUILayout.Space(16);
+            if (L.Count < 10 && GUILayout.Button("＋ パターンを ふやす", GUILayout.Width(160))) Do(() => { var q = JV.Obj(); q["c"] = "hp"; q["v"] = 50; q["s"] = "atk"; q["p"] = 100; L.Add(q); dirty = true; });
+            EditorGUILayout.EndHorizontal();
+        }
+        void RecipeForm(JV o)
+        {
+            TextF("名前 (からで できる アイテムの 名前)", o, "name");
+            PopupJV("できる アイテム", o, "out", IdList("items")); IntF("できる 数", o, "outN", 1, 99);
+            ItemNField("ざいりょう", o, "mats", "こ", 1, 99);
+            IntF("かかる お金", o, "gold", 0, 999999);
+            EditorGUILayout.HelpBox("イベントの コマンド「合成」で 合成の 画面を ひらきます。", MessageType.None);
+        }
+        void AchForm(JV o)
+        {
+            TextF("名前", o, "name"); TextF("せつめい", o, "desc");
+            PopupJV("たっせいの 条件", o, "c", ACH_C.Select(x => ((JV)x.Item1, x.Item2)).ToList());
+            string c = o["c"].S;
+            if (c == "sw") SwPopup("スイッチ", o, "n", "(えらぶ)");
+            else if (c == "var") { PopupJV("変数", o, "n", VarList()); IntF("この 数 いじょう", o, "v", -999999, 999999); }
+            else if (c == "item") PopupJV("アイテム", o, "it", IdList("items"));
+            else IntF("この 数 いじょう", o, "v", 0, 9999999);
+            BoolF("かくし じっせき (たっせいするまで 名前を かくす)", o, "hide");
+            SwPopup("たっせいしたら ONに する スイッチ", o, "rsw", "(なし)");
+        }
         void AddsField(string label, JV o)
         {
             EditorGUILayout.LabelField(label, EditorStyles.miniBoldLabel);
@@ -480,6 +550,7 @@ namespace RPGAtelier.Tools
             NameListF("じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)", "els", "el", "＋ 属性を つくる", new[] { "el", "weak", "res", "nul", "elw", "elr" });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
+            IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu");
             if (GUILayout.Button("＋ 盾・頭・体・足の 欄を まとめて たす", GUILayout.Width(300))) Do(() =>
             {
                 if (!P["slots"].IsArr || P["slots"].Count == 0) { var arr = JV.Arr(); foreach (var s0 in GameData.Slots(P, null)) { var q = JV.Obj(); q["n"] = s0.n; q["t"] = s0.t; arr.Add(q); } P["slots"] = arr; }

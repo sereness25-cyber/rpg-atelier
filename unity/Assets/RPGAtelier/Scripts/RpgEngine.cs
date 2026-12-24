@@ -130,6 +130,7 @@ namespace RPGAtelier
             t += dt; if (shakeT > 0) shakeT -= dt;
             if (st != null && mode != "title" && mode != "gameover" && st["party"].IsArr) st["pt"] = st["pt"].D + dt;
             if (flashA > 0) flashA = Mathf.Max(0, flashA - dt * (mode == "battle" ? 2.5f : 2f));
+            if (st != null && st["items"].IsObj && (gotT += dt) > 0.5f) { gotT = 0; MarkGot(); if (mode == "map" && !busy) AchCheck(); }
             if (mode != "map" || map == null) return;
             if (pl.moving)
             {
@@ -252,6 +253,7 @@ namespace RPGAtelier
                 if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
                 foreach (var u in UI.ToList()) u.draw?.Invoke();
                 if (mode == "battle" && B != null) DrawFxB();
+                if (achPopN != null && Now - achPopT < 2600) { Gfx.Box(30, 4, W - 60, 22); Tx("★ じっせき たっせい！ " + achPopN, W / 2, 11, "#ffe680", 9, 1); }
                 if (flashA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(1, 1, 1, flashA));
                 if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));
             }
@@ -284,7 +286,9 @@ namespace RPGAtelier
             int pf = pl.moving ? (pl.mv < 0.5f ? 1 + (pl.x + pl.y) % 2 : 0) : 0;
             int sf = Mathf.FloorToInt(t * 1.5f);
             if (!st["riding"].B && ShipOn) { float sx = st["ship"]["x"].I * TS, sy = st["ship"]["y"].I * TS; ch.Add((sy, () => G.DrawSprite("o:ship", sx - camX, sy - camY, 0, sf))); }
-            if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
+            if (!st["flying"].B && AirOn) { float ax = st["air"]["x"].I * TS, ay = st["air"]["y"].I * TS; ch.Add((ay, () => G.DrawSprite("o:air", ax - camX, ay - camY, 0, sf))); }
+            if (st["flying"].B) { }
+            else if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
             else ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
             foreach (var o in ch.OrderBy(c => c.y)) o.f();
             // マップの エフェクト (コマンド「エフェクト」)
@@ -294,6 +298,7 @@ namespace RPGAtelier
                 {
                     int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && ti.over) G.DrawTile(u, fr, Mathf.Round(x * TS - camX), Mathf.Round(y * TS - camY));
                 }
+            if (st["flying"].B) { Gfx.Rect(Mathf.Round(rpx - camX + 3), Mathf.Round(rpy - camY + 12), 10, 3, new Color(0, 0, 0, 0.3f)); G.DrawSprite("o:air", rpx - camX, rpy - camY - 10 - Mathf.Round(Mathf.Sin(t * 3)), pl.dir, Mathf.FloorToInt(t * 3)); }
             foreach (var d in fxDraw) d(); fxDraw.Clear();
         }
         // 天気・画面の色・タイマー

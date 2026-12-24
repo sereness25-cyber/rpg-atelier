@@ -66,7 +66,7 @@ namespace RPGAtelier
         List<JV> SkillsAll(JV m)
         {
             var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r; var cl = ClsOf(m);
-            foreach (var s in a["skills"].Items.Concat(cl != null ? cl["skills"].Items : new List<JV>())) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null && !r.Contains(k)) r.Add(k); }
+            foreach (var s in a["skills"].Items.Concat(cl != null ? cl["skills"].Items : new List<JV>())) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null && !r.Contains(k) && (k["sp"].I <= 0 || m["learned"].Items.Any(x => x.S == k["id"].S))) r.Add(k); }
             return r;
         }
         List<JV> SkillsOf(JV m) => SkillsAll(m).Where(s => s["kind"].S != "passive").ToList();
@@ -86,9 +86,22 @@ namespace RPGAtelier
         }
         double TSum(JV m, string k) => TraitsOf(m).Sum(t => t[k].D);
         int MpCost(JV m, JV sk) => Math.Max(0, (int)Math.Ceiling(sk["mp"].I * (1 - Math.Min(90, TSum(m, "mpc")) / 100)));
+        // 連携わざ (with): その キャラが パーティに いて たおれて いない ときだけ。wmp で あいても MPを つかう
+        JV Partner(JV m, JV sk) => sk["with"].S == "" ? null : Party.FirstOrDefault(x => x != m && x["a"].S == sk["with"].S && x["hp"].I > 0 && (!sk["wmp"].B || x["mp"].I >= sk["mp"].I));
+        string WhyNot(JV m, JV s) => !WOk(m, s) ? WNeed(s) + "を そうびすると つかえる" : s["with"].S != "" && Partner(m, s) == null ? (A(s["with"].S)?["name"].S ?? "?") + "と いっしょの ときだけ" : s["desc"].S;
+        // スキルポイント: sp の ある わざは SPを つかって おぼえる (req = さきに おぼえる わざ)
+        int SpLv() => P["spLv"].IsNull ? 1 : P["spLv"].I;
+        bool SpAny() => P["skills"].Items.Any(s => s["sp"].I > 0);
+        int SpOf(JV m) => Math.Max(0, (m["lv"].I - (m["lv0"].I > 0 ? m["lv0"].I : 1)) * SpLv() + m["spB"].I - m["spU"].I);
+        List<(JV sk, int lv)> SpCands(JV m)
+        {
+            var o = new List<(JV, int)>(); var a = A(m["a"].S); var cl = ClsOf(m);
+            foreach (var q in (a != null ? a["skills"].Items : new List<JV>()).Concat(cl != null ? cl["skills"].Items : new List<JV>())) { var s = SK(q["s"].S); if (s != null && s["sp"].I > 0 && !o.Any(x => x.Item1 == s)) o.Add((s, q["lv"].I)); }
+            return o;
+        }
         bool CanUse(JV m, JV sk)
         {
-            if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I) || !WOk(m, sk)) return false;
+            if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I) || !WOk(m, sk) || (sk["with"].S != "" && Partner(m, sk) == null)) return false;
             if (sk["kind"].S == "trans") { if (B == null || FormOf(m) != null) return false; if (sk["hpU"].D > 0 && m["hp"].I > StatOf(m).hp * sk["hpU"].D / 100) return false; if (sk["once"].B && transUsed.Contains(m["a"].S + ":" + sk["id"].S)) return false; }
             return true;
         }

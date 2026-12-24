@@ -143,6 +143,8 @@ const CHARS = {
   ghostc: ['なぞの人', { hair: '#222222', robe: 1, body: '#2a2a34', hat: 'hood', hatC: '#4a2a5a' }],
 };
 const OBJS = {
+  air: ['ひこうせん', (c, f) => { const y = f ? 1 : 0; R(c, 2, 1 + y, 12, 5, '#d84a3a'); R(c, 3, 0 + y, 10, 1, '#e86a5a'); R(c, 2, 5 + y, 12, 1, '#a8302a'); R(c, 4, 2 + y, 8, 1, '#f08a7a'); R(c, 0, 2 + y, 2, 3, '#ffd23a'); R(c, 14, 2 + y, 2, 3, '#ffd23a');
+    R(c, 4, 6 + y, 1, 3, '#6b4423'); R(c, 11, 6 + y, 1, 3, '#6b4423'); R(c, 3, 9 + y, 10, 3, '#a8682a'); R(c, 3, 9 + y, 10, 1, '#c8843a'); R(c, 5, 10 + y, 1, 1, '#7ad8ff'); R(c, 8, 10 + y, 1, 1, '#7ad8ff'); R(c, 11, 10 + y, 1, 1, '#7ad8ff'); R(c, f ? 1 : 13, 10 + y, 2, 1, '#e8e8f0'); }],
   ship: ['ふね', (c, f) => { const y = f ? 1 : 0; R(c, 7, 1 + y, 1, 9, '#6b4423'); R(c, 8, 2 + y, 5, 6, '#f4f4f4'); R(c, 8, 7 + y, 5, 1, '#c8c8d0'); R(c, 3, 3 + y, 4, 5, '#e8e8f0'); R(c, 7, 0 + y, 3, 1, '#e04040'); R(c, 1, 9 + y, 14, 2, '#a8682a'); R(c, 2, 11 + y, 12, 2, '#8a5020'); R(c, 4, 13 + y, 8, 1, '#6b3a14'); R(c, 1, 9 + y, 14, 1, '#c8843a'); R(c, 4, 10 + y, 1, 1, '#ffd23a'); R(c, 8, 10 + y, 1, 1, '#ffd23a'); R(c, 12, 10 + y, 1, 1, '#ffd23a'); R(c, f ? 0 : 2, 14, 3, 1, '#ffffff'); R(c, f ? 13 : 11, 14, 3, 1, '#ffffff'); }],
   chest: ['たからばこ', c => { R(c, 2, 6, 12, 9, '#a8682a'); R(c, 2, 4, 12, 4, '#c8843a'); R(c, 2, 8, 12, 1, '#6a4018'); R(c, 7, 7, 2, 3, '#ffd23a'); R(c, 2, 6, 1, 9, '#ffd23a'); R(c, 13, 6, 1, 9, '#ffd23a'); }],
   chest_open: ['あいた たからばこ', c => { R(c, 2, 8, 12, 7, '#a8682a'); R(c, 2, 3, 12, 4, '#c8843a'); R(c, 3, 7, 10, 2, '#2a1a0a'); R(c, 2, 8, 1, 7, '#ffd23a'); R(c, 13, 8, 1, 7, '#ffd23a'); }],
@@ -202,7 +204,7 @@ const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
 // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
 // guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%
 const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd'];
-const TRK = ['adds', 'slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
+const TRK = ['cnt', 'cover', 'adds', 'slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
 // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
 const calcF = (src, a, b, v) => {
   const s = String(src || ''); let i = 0; const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; }; const fail = () => { throw 0; };
@@ -388,6 +390,9 @@ const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], 
 // 自分で つくる 属性・状態異常 (P.els / P.ails)。状態異常の 4ばんめは せってい (type: dot / stop / half / seal / weak)
 const allEls = P => [...ELS, ...((P && P.els) || []).map(e => [e.id, e.name || '?', e.col || '#ffffff'])];
 const allAils = P => [...AILS, ...((P && P.ails) || []).map(a => [a.id, a.name || '?', a.col || '#ff8a8a', a])];
+// 敵の 行動パターン の じょうけん / じっせきの じょうけん
+const EACT_C = [['always', 'いつでも'], ['hp', 'HPが ○% いか'], ['every', '○ターン ごと'], ['turn', '○ターンめ'], ['first', 'さいしょの ターン']];
+const ACH_C = [['sw', 'スイッチが ON'], ['var', '変数が ○ いじょう'], ['kills', '敵を たおした 数'], ['wins', '戦闘に かった 回数'], ['gold', 'お金が ○ いじょう'], ['item', 'アイテムを てにいれた'], ['lv', 'だれかの レベルが ○ いじょう'], ['steps', 'あるいた 歩数'], ['book', 'モンスターずかんの 数']];
 const AIL_TYPES = [['none', 'つよさが かわるだけ (バフ・デバフ)'], ['dot', 'まいターン ダメージ (どく みたい)'], ['regen', 'まいターン かいふく'], ['stop', 'うごけない (ねむり みたい)'], ['half', 'ときどき うごけない (まひ みたい)'], ['seal', 'わざが つかえない']];
 // モンスターの 弱点 / にがてでない 属性 [weak, res]
 const MON_EL = { m_flowerslime: ['fire', ''], m_mushroom: ['fire', ''], m_firebat: ['ice', 'fire'], m_wolf: ['fire', ''], m_beetle: ['thunder', ''], m_pumpkin: ['fire', ''], m_mimic: ['thunder', ''], m_orc: ['ice', ''], m_scorpion: ['ice', ''], m_ghostbride: ['fire', 'ice'], m_golem: ['thunder', 'ice'], m_rosewitch: ['fire', ''], m_phoenix: ['ice', 'fire'], m_dragon: ['ice', 'fire'], m_demonqueen: ['', 'thunder'], m_radish: ['fire', ''], m_caverat: ['fire', ''], m_hornhare: ['fire', ''], m_oaknut: ['fire', ''], m_splashgel: ['thunder', 'fire'], m_milkgel: ['fire', ''], m_goldbee: ['fire', ''], m_dartfrog: ['ice', ''], m_tusklet: ['ice', ''], m_venomgel: ['fire', ''], m_clubgoblin: ['fire', ''], m_jelly: ['thunder', 'fire'], m_puffer: ['thunder', ''], m_shellback: ['thunder', 'fire'], m_foxfire: ['ice', 'fire'], m_fangflower: ['fire', ''], m_geodegel: ['thunder', 'ice'], m_rusthelm: ['thunder', ''], m_geodecrab: ['thunder', 'ice'], m_redhorn: ['ice', ''] };
