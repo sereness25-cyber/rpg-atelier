@@ -332,3 +332,35 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .place .cbtn { padding: 6px 2px; font-size: 11px; border-radius: 10px; line-height: 1.25; text-align: center; min-height: 58px; justify-content: center; }
 .place .cbtn span { font-size: 19px; }
 .place .note { margin: 4px 0; font-size: 12px; }
+
+/* データ: コンパクトに */
+.drow { padding: 5px 8px; gap: 8px; margin-bottom: 4px; border-radius: 10px; }
+.drow canvas { width: 34px; height: 34px; }
+.drow b { font-size: 14px; } .drow small { font-size: 11px; }
+.dsearch { margin-bottom: 6px; padding: 7px 10px; }
+#dseg.dgrid button { padding: 3px 0 4px; font-size: 10.5px; } #dseg.dgrid button span { font-size: 16px; }
+.dform .form { gap: 6px 8px; margin: 4px 0 8px; }
+.dform .frow { padding: 5px 8px; gap: 2px; border-radius: 8px; }
+.dform .fl { font-size: 11px; line-height: 1.3; }
+.dform .inp { padding: 6px 8px; border-radius: 8px; }
+.dform select.inp { padding-top: 5px; padding-bottom: 5px; }
+.dform .frow.chk { padding: 4px 8px; gap: 6px; }
+.dform .frow.chk input { width: 18px; height: 18px; }
+.dform .frow.chk .fl { font-size: 13px; }
+.dform .frow.hdr { margin-top: 4px; padding-top: 6px; }
+.dform .frow.hdr .fl { font-size: 13px; }
+.dform .checks { gap: 2px 8px; font-size: 13px; }
+.dform .ftabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 2px 0 6px; }
+.dform .ftabs::-webkit-scrollbar { display: none; }
+.dform .ftabs button { flex: none; padding: 5px 10px; font-size: 12px; }
+.dform .ftabs:has(button:only-child) { display: none; }
+.dform .faceb { padding: 6px; gap: 10px; } .dform .fbox { width: 56px; height: 56px; border-radius: 10px; }
+.dform .note { font-size: 11px; margin: 2px 0; }
+#dlist { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; align-content: start; }
+#dlist > :not(.drow) { grid-column: 1 / -1; }
+#dlist .drow { margin: 0; min-width: 0; }
+#dlist .drow b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dlist .drow small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dlist .drow .tag { position: absolute; top: 2px; right: 4px; font-size: 9px; padding: 1px 4px; }
+#dlist .drow { position: relative; }
+.dform .frow.hdr { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 6px 2px 0; }
