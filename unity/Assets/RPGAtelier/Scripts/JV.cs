@@ -49,6 +49,7 @@ namespace RPGAtelier
         public void Remove(string k) { if (kind == Kind.Obj) o.Remove(k); }
         public void Add(JV v) { if (kind != Kind.Arr) throw new InvalidOperationException("not an array"); a.Add(v ?? Null); }
         public void RemoveAt(int i) { if (kind == Kind.Arr && i >= 0 && i < a.Count) a.RemoveAt(i); }
+        public void Insert(int i, JV v) { if (kind == Kind.Arr) a.Insert(Math.Max(0, Math.Min(a.Count, i)), v); }
         public int Count => kind == Kind.Arr ? a.Count : kind == Kind.Obj ? o.Count : kind == Kind.Str ? s.Length : 0;
         public List<JV> Items => kind == Kind.Arr ? a : Empty;
         public IEnumerable<KeyValuePair<string, JV>> Pairs => kind == Kind.Obj ? (IEnumerable<KeyValuePair<string, JV>>)o : Array.Empty<KeyValuePair<string, JV>>();

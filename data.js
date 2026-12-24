@@ -186,6 +186,34 @@ const PCN = Object.fromEntries([...PCHARS, ...PFONLY, ...MONS.map(a => [a[0], a[
 const PMAX = P => Math.max(1, Math.min(6, (P && P.pmax) || 4));
 const SWN = P => Math.max(30, Math.min(500, (P && P.swN) | 0), ...Object.keys((P && P.swNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
 const VARN = P => Math.max(30, Math.min(500, (P && P.varN) | 0), ...Object.keys((P && P.varNames) || {}).map(Number).filter(n => n > 0 && n <= 500));
+// 装備の しゅるい と 欄 (作品で 共通 / キャラごとに かえられる)
+const ETYPES_DEF = [{ id: 'weapon', name: 'ぶき' }, { id: 'armor', name: 'よろい' }, { id: 'acc', name: 'アクセサリー' }];
+const etypes = P => (P && Array.isArray(P.etypes) && P.etypes.length ? P.etypes : ETYPES_DEF);
+const SLOTS_DEF = [{ n: 'ぶき', t: 'weapon' }, { n: 'よろい', t: 'armor' }, { n: 'アクセサリー', t: 'acc' }];
+const slotsOf = (P, a) => (a && a.slotOn && Array.isArray(a.slots) && a.slots.length ? a.slots : P && Array.isArray(P.slots) && P.slots.length ? P.slots : SLOTS_DEF);
+const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
+// 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
+// guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%
+const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd'];
+const TRK = ['p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
+// ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
+const calcF = (src, a, b, v) => {
+  const s = String(src || ''); let i = 0; const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; }; const fail = () => { throw 0; };
+  const id = () => { const m = /^[a-zA-Z_]\w*/.exec(s.slice(i)); if (!m) fail(); i += m[0].length; return m[0]; };
+  const prim = () => { ws(); const ch = s[i];
+    if (ch === '(') { i++; const x = add(); ws(); if (s[i] !== ')') fail(); i++; return x; }
+    if (ch === '-') { i++; return -prim(); } if (ch === '+') { i++; return prim(); }
+    const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (m) { i += m[0].length; return +m[0]; }
+    const w = id(); ws();
+    if ((w === 'a' || w === 'b') && s[i] === '.') { i++; const k = id(), o = w === 'a' ? a : b, val = o && o[k]; if (typeof val !== 'number') fail(); return val; }
+    if (w === 'v' && s[i] === '[') { i++; const n = add(); ws(); if (s[i] !== ']') fail(); i++; return +(v && v[Math.floor(n)]) || 0; }
+    const F = { min: Math.min, max: Math.max, abs: Math.abs, floor: Math.floor, round: Math.round, ceil: Math.ceil, rand: (x, y) => Math.floor(x + Math.random() * (y - x + 1)) }[w];
+    if (F && s[i] === '(') { i++; const L = []; ws(); if (s[i] !== ')') for (;;) { L.push(add()); ws(); if (s[i] === ',') { i++; continue; } break; } if (s[i] !== ')') fail(); i++; if (!L.length) fail(); return F(...L); }
+    fail(); };
+  const mul = () => { let x = prim(); for (;;) { ws(); const o = s[i]; if (o !== '*' && o !== '/' && o !== '%') return x; i++; const y = prim(); x = o === '*' ? x * y : o === '/' ? (y ? x / y : 0) : (y ? x % y : 0); } };
+  const add = () => { let x = mul(); for (;;) { ws(); const o = s[i]; if (o !== '+' && o !== '-') return x; i++; const y = mul(); x = o === '+' ? x + y : x - y; } };
+  try { if (!s.trim()) return NaN; const r = add(); ws(); return i < s.length || !isFinite(r) ? NaN : r; } catch (e) { return NaN; }
+};
 const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 99;
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7

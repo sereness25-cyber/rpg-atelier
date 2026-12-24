@@ -26,22 +26,34 @@ const ENG = (() => {
   const A = id => id && id[0] === '@' ? monActor(id) : P.actors.find(a => a.id === id), EN = id => P.enemies.find(e => e.id === id), IT = id => P.items.find(i => i.id === id), SK = id => P.skills.find(s => s.id === id);
   const expFor = (lv, m) => expNeed(m && A(m.a), lv);
   const RES = () => st.reserve || (st.reserve = []);
+  // 装備: m.eq は 欄 (slotsOf) と おなじ ならび。ふるい wpn / arm / acc は うつす
+  const eqOf = m => { const S = slotsOf(P, A(m.a));
+    if (!Array.isArray(m.eq)) { m.eq = S.map(() => ''); const leg = { weapon: m.wpn, armor: m.arm, acc: m.acc }; S.forEach((s, i) => { if (leg[s.t]) { m.eq[i] = leg[s.t]; leg[s.t] = ''; } }); if (st) Object.values(leg).forEach(id => { if (id) st.items[id] = (st.items[id] || 0) + 1; }); delete m.wpn; delete m.arm; delete m.acc; }
+    if (m.eq.length !== S.length) { if (st) m.eq.slice(S.length).forEach(id => { if (id) st.items[id] = (st.items[id] || 0) + 1; }); m.eq = S.map((_, i) => m.eq[i] || ''); }
+    return m.eq; };
+  const gearOf = m => eqOf(m).map(IT).filter(x => isEquip(P, x));
+  const passOf = m => skillsAll(m).filter(s => s.kind === 'passive');
+  // 効果の もと: 装備 + パッシブスキル + キャラの 特殊効果
+  const traitsOf = m => { const a = A(m.a) || {}, L = [...gearOf(m), ...passOf(m)]; if (a.trOn) { const t = { name: a.name + 'の ちから' }; TRK.forEach(k => { if (a[k]) t[k] = a[k]; }); L.push(t); } return L; };
+  const tsum = (m, k) => traitsOf(m).reduce((n, t) => n + (+t[k] || 0), 0);
   const stat = m => {
-    const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' }, l = m.lv - 1, w = IT(m.wpn), r = IT(m.arm);
+    const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' };
     const bn = m.bn || {};
-    const s = { name: a.name, spr: a.spr, face: a.face, mon: a.mon, hp: Math.max(1, growVal(a, 'hp', m.lv) + (bn.hp | 0)), mp: Math.max(0, growVal(a, 'mp', m.lv) + (bn.mp | 0)), atk: Math.max(0, growVal(a, 'atk', m.lv) + (bn.atk | 0)) + (w ? w.val : 0), def: Math.max(0, growVal(a, 'def', m.lv) + (bn.def | 0)) + (r ? r.val : 0), spd: Math.max(0, growVal(a, 'spd', m.lv) + (bn.spd | 0)) };
-    const x = accOf(m); if (x && x.st && s[x.st] != null) s[x.st] = Math.max(x.st === 'hp' ? 1 : 0, s[x.st] + (x.val | 0));
+    const s = { name: a.name, spr: a.spr, face: a.face, mon: a.mon, hp: growVal(a, 'hp', m.lv) + (bn.hp | 0), mp: growVal(a, 'mp', m.lv) + (bn.mp | 0), atk: growVal(a, 'atk', m.lv) + (bn.atk | 0), def: growVal(a, 'def', m.lv) + (bn.def | 0), spd: growVal(a, 'spd', m.lv) + (bn.spd | 0) };
+    traitsOf(m).forEach(g => { if (g.kind === 'weapon') s.atk += g.val | 0; else if (g.kind === 'armor') s.def += g.val | 0; else if (g.kind !== 'passive' && g.st && s[g.st] != null) s[g.st] += g.val | 0; TR_ST.forEach(k => { if (g['p_' + k]) s[k] += g['p_' + k] | 0; }); });
+    TR_ST.forEach(k => { s[k] = Math.max(k === 'hp' ? 1 : 0, s[k]); });
     return s;
   };
-  // アクセサリー: st (のびる つよさ) val, guard (ふせぐ 状態異常 / all), elr (よわめる 属性)
-  const accOf = m => { const x = IT(m.acc); return x && x.kind === 'acc' ? x : null; };
-  const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
+  const mpCost = (m, sk) => Math.max(0, Math.ceil((sk.mp | 0) * (1 - Math.min(90, tsum(m, 'mpc')) / 100)));
+  const canUse = (m, sk) => m.mp >= mpCost(m, sk) && !(sk.hpc && m.hp <= sk.hpc);
+  const skillsAll = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
+  const skillsOf = m => skillsAll(m).filter(s => s.kind !== 'passive');
   // 仲間を くわえる (いっぱいなら 酒場へ)
   const joinData = aid => (aid && aid[0] === '@' ? EN(aid.slice(1)) : P.actors.find(a => a.id === aid)) || {};
   const canJoin = aid => { const d = joinData(aid); return !(d.jsw && !st.sw[d.jsw]); };
   const joinedSw = aid => { const d = joinData(aid); if (d.onsw) { st.sw[d.onsw] = true; refresh(); } };
   const addMember = async (aid, lv, name) => { if (!canJoin(aid)) return; if ((st.party.length < PMAX(P) || RES().length < RMAX(P))) joinedSw(aid); if (st.party.length >= PMAX(P)) { if (RES().length >= RMAX(P)) return message('なかまが いっぱいで くわわれなかった…'); RES().push(newMember(aid, lv)); AU.se('lvup'); return message(`${name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)`); } st.party.push(newMember(aid, lv)); AU.se('lvup'); await message(`${name}が なかまに くわわった！`); };
-  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '', acc: '', tac: a.tac || 'manual' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
+  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, eq: [], tac: a.tac || 'manual' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
   // → 話しかけた相手が イラストのキャラなら その顔
   const faceOf = (c, e) => {
@@ -364,7 +376,7 @@ const ENG = (() => {
   };
   const useItem = async (id, inBattle) => {
     const it = IT(id); if (!it) return false;
-    if (it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'acc') { await message('「そうび」から そうびしてね。'); return false; }
+    if (isEquip(P, it)) { await message('「そうび」から そうびしてね。'); return false; }
     if (it.kind === 'key') { await message(it.desc || 'だいじなものだ。'); return false; }
     if (it.kind === 'cure') { AU.se('buzz'); await message('戦闘の ときに つかってね。'); return false; }
     const i = await pickMember(`${it.name}を だれに？`); if (i < 0) return false;
@@ -395,9 +407,22 @@ const ENG = (() => {
         const k = k0 > 7 ? k0 - 4 : k0;
         if (k < 0) break;
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
-        if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
-        if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const sl = await choose([{ t: 'ぶき', r: IT(m.wpn) ? IT(m.wpn).name : 'なし' }, { t: 'よろい', r: IT(m.arm) ? IT(m.arm).name : 'なし' }, { t: 'アクセサリー', r: IT(m.acc) ? IT(m.acc).name : 'なし' }], { x: 4, y: 24, w: 170, title: stat(m).name + ` こうげき${stat(m).atk} ぼうぎょ${stat(m).def}` }); if (sl < 0) break; const slot = ['wpn', 'arm', 'acc'][sl], kind = ['weapon', 'armor', 'acc'][sl], L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue; if (m[slot]) st.items[m[slot]] = (st.items[m[slot]] || 0) + 1; m[slot] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
-        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ['ぶき', IT(m.wpn) ? IT(m.wpn).name : 'なし'], ['よろい', IT(m.arm) ? IT(m.arm).name : 'なし'], ['アクセサリー', IT(m.acc) ? IT(m.acc).name : 'なし'], ['つぎのレベルまで', nx]].forEach(([a, b], i) => { tx(c, a, 30, 44 + i * 8.8, '#a8b0d8', 9); tx(c, String(b), W - 30, 44 + i * 8.8, '#ffffff', 9, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
+        if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; }
+          const FK = ['heal', 'healall', 'revive', 'mpheal', 'cure'];
+          const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !FK.includes(s.kind) || !canUse(m, s) || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j];
+          const tg = s.kind === 'healall' ? 0 : await pickMember(`${s.name}を だれに？`, { alive: s.kind !== 'revive' }); if (tg < 0) continue;
+          m.mp -= mpCost(m, s); if (s.hpc) m.hp = Math.max(1, m.hp - s.hpc);
+          for (const x of s.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[tg]]) { const xs = stat(x), v = skVal(s, m, x);
+            if (s.kind === 'revive') { if (x.hp <= 0) x.hp = Math.max(1, Math.round(xs.hp * (s.power || 50) / 100)); }
+            else if (s.kind === 'mpheal') x.mp = Math.min(xs.mp, x.mp + v);
+            else if (s.kind === 'cure') x.ail = null;
+            else { x.hp = Math.min(xs.hp, x.hp + v); if (s.cure) x.ail = null; } }
+          AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
+        if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const S = slotsOf(P, A(m.a)), E = eqOf(m), s0 = stat(m);
+          const sl = await choose(S.map((x, i) => ({ t: x.n || '?', r: IT(E[i]) ? IT(E[i]).name : 'なし' })), { x: 4, y: 24, w: 170, title: s0.name + ` こうげき${s0.atk} ぼうぎょ${s0.def}`, rows: Math.min(8, S.length) }); if (sl < 0) break;
+          const kind = S[sl].t, L = [{ id: '', t: 'はずす' }, ...itemList(it => it.kind === kind)]; const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue;
+          if (E[sl]) st.items[E[sl]] = (st.items[E[sl]] || 0) + 1; E[sl] = L[j].id; if (L[j].id) st.items[L[j].id]--; AU.se('item'); } }
+        if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `レベル ${m.lv}`, 140, 26); [['HP', `${m.hp} / ${s.hp}`], ['MP', `${m.mp} / ${s.mp}`], ['こうげき', s.atk], ['ぼうぎょ', s.def], ['すばやさ', s.spd], ...slotsOf(P, A(m.a)).map((x, i) => [x.n || '?', IT(eqOf(m)[i]) ? IT(eqOf(m)[i]).name : 'なし']), ...passOf(m).map(x => ['パッシブ', x.name]), ['つぎのレベルまで', nx]].forEach(([a, b], i, R) => { const lh = Math.min(8.8, (H - 66 - 34) / R.length), fs = lh < 8 ? 7 : 9; tx(c, a, 30, 44 + i * lh, '#a8b0d8', fs); tx(c, String(b), W - 30, 44 + i * lh, '#ffffff', fs, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
         if (k === 4) { await saveMenu(); }
         if (k === 5) { if (await askYN(opts.test ? 'テストプレイを おわりますか？' : 'タイトルに もどりますか？')) { rmUI(pw); rmUI(gw); busy = false; if (opts.test && opts.onQuit) return opts.onQuit(); return title(); } }
       }
@@ -471,6 +496,7 @@ const ENG = (() => {
           if (st.party.every(m => m.hp <= 0)) { res = 'lose'; break; }
         }
         if (!res) await buffTick(say);
+        if (!res) await regenTick(say);
       }
       if (res === 'win') await victory();
       if (res === 'lose') { AU.bgm('none'); AU.se('lose'); await say(`${leader()}たちは ぜんめつ してしまった…`, 1800); }
@@ -486,10 +512,10 @@ const ENG = (() => {
       if (k === 0) { const tg = await pickEnemy(); if (tg >= 0) return { t: 'atk', tg }; }
       if (k === 1) {
         const L = skillsOf(m); if (!L.length) { AU.se('buzz'); continue; }
-        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: s.mp + 'MP', dis: m.mp < s.mp, h: s.desc })), { x: 4, up: true, y: H - 4, w: 182, rows: 4 }); if (j < 0) continue;
+        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !canUse(m, s), h: s.desc })), { x: 4, up: true, y: H - 4, w: 182, rows: 4 }); if (j < 0) continue;
         const s = L[j];
         if (s.kind === 'atk' || s.kind === 'debuff') { const tg = await pickEnemy(); if (tg >= 0) return { t: 'skill', s, tg }; continue; }
-        if (s.kind === 'heal' || s.kind === 'cure' || s.kind === 'buff') { const tg = await pickAlly(); if (tg >= 0) return { t: 'skill', s, tg }; continue; }
+        if (['heal', 'cure', 'buff', 'revive', 'mpheal'].includes(s.kind)) { const tg = await pickAlly(); if (tg >= 0) return { t: 'skill', s, tg }; continue; }
         return { t: 'skill', s, tg: -1 };
       }
       if (k === 2) { const L = itemList(it => ['heal', 'mp', 'revive', 'cure'].includes(it.kind)); if (!L.length) { AU.se('buzz'); continue; } const j = await choose(L, { x: 4, up: true, y: H - 4, w: 170, rows: 4 }); if (j < 0) continue; const tg = await pickAlly(true); if (tg >= 0) return { t: 'item', id: L[j].id, tg }; continue; }
@@ -550,7 +576,7 @@ const ENG = (() => {
   const AILN = Object.fromEntries(AILS.map(a => [a[0], a])), nmOf = x => (x.e ? x.name : stat(x).name);
   const addAil = async (x, k, pc, say) => {
     if (!AILN[k] || x.hp <= 0 || x.ail || Math.random() * 100 >= (pc || 50)) return;
-    const g = x.e ? null : accOf(x); if (g && (g.guard === k || g.guard === 'all')) { await say(`${nmOf(x)}は ${g.name}で ${AILN[k][1]}を ふせいだ！`, 550); return; }
+    const g = x.e ? null : traitsOf(x).find(t => t.guard === k || t.guard === 'all'); if (g) { await say(`${nmOf(x)}は ${g.name}で ${AILN[k][1]}を ふせいだ！`, 550); return; }
     x.ail = { k, t: k === 'sleep' ? 2 + Math.floor(Math.random() * 3) : k === 'para' ? 2 + Math.floor(Math.random() * 2) : 0 }; AU.se('magic');
     if (B) { if (x.e) fx('x:' + k, x.x, x.cy); else fx('x:' + k, ...memXY(x)); }
     await say(`${nmOf(x)}は ${{ poison: 'どくに おかされた！', sleep: 'ねむってしまった！', para: 'からだが しびれた！' }[k]}`, 600);
@@ -575,9 +601,10 @@ const ENG = (() => {
   // さくせんで うごく 仲間の こうどうを きめる
   const aiAct = m => {
     const tac = m.tac, s = stat(m), ens = B.en.map((b, i) => [b, i]).filter(([b]) => b.hp > 0); if (!ens.length) return { t: 'guard' };
-    const L = tac === 'save' ? [] : skillsOf(m).filter(k => (k.mp | 0) <= m.mp), al = st.party.filter(x => x.hp > 0), hurt = th => al.filter(x => x.hp < stat(x).hp * th);
+    const L = tac === 'save' ? [] : skillsOf(m).filter(k => canUse(m, k)), al = st.party.filter(x => x.hp > 0), hurt = th => al.filter(x => x.hp < stat(x).hp * th);
     const weak = ens.reduce((a, b) => (b[0].hp < a[0].hp ? b : a))[1], rndE = ens[Math.floor(Math.random() * ens.length)][1];
     if (tac === 'heal' || tac === 'balance') {
+      const rv = L.find(k => k.kind === 'revive'), dd = st.party.find(x => x.hp <= 0); if (rv && dd) return { t: 'skill', s: rv, tg: st.party.indexOf(dd) };
       const th = tac === 'heal' ? 0.6 : 0.35, H2 = hurt(th), ha = L.find(k => k.kind === 'healall'), h1 = L.filter(k => k.kind === 'heal').sort((a, b) => b.power - a.power)[0];
       if (H2.length >= 2 && ha) return { t: 'skill', s: ha, tg: -1 };
       if (H2.length && (h1 || ha)) { const x = H2.reduce((a, b) => (a.hp / stat(a).hp < b.hp / stat(b).hp ? a : b)); return h1 ? { t: 'skill', s: h1, tg: st.party.indexOf(x) } : { t: 'skill', s: ha, tg: -1 }; }
@@ -595,51 +622,87 @@ const ENG = (() => {
     const s = stat(m);
     if (a.t === 'guard') { fx('x:guard1', ...memXY(m)); AU.se('shield'); await say(`${s.name}は みをまもっている。`, 500); return; }
     if (a.t === 'atk') {
-      const b = alive1(B.en, a.tg); if (!b) return; await say(`${s.name}の こうげき！`, 380);
-      if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 600); return; }
-      const crit = Math.random() < 1 / 14; const sa = s.atk * bm(m, 'atk'); let d = Math.max(1, Math.round((sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15))); if (crit) { d = Math.round(sa * rnd(1.4, 1.7)); await say('かいしんの いちげき！', 400); }
-      fx('slash', b.x, b.cy); await sleep(200);
-      return hitEnemy(b, d, say, crit);
+      await say(`${s.name}の こうげき！`, 380); const n = traitsOf(m).some(t => t.dbl) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA);
+      for (let h = 0; h < n; h++) {
+        const b = alive1(B.en, a.tg); if (!b) return; if (h) await say(`${s.name}の 2かいめの こうげき！`, 300);
+        if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 600); continue; }
+        const crit = Math.random() < 1 / 14 + tsum(m, 'crit') / 100, em = elMul(b.e, elw); const sa = s.atk * bm(m, 'atk');
+        let d = P.atkF ? fdmg(P.atkF, 10, fcM(m), fcE(b)) : NaN; if (isNaN(d)) d = (sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15);
+        d = Math.max(1, Math.round(d * em)); if (crit) { d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em)); await say('かいしんの いちげき！', 400); }
+        fx('slash', b.x, b.cy); await sleep(200);
+        if (em > 1) await say('こうかは ばつぐんだ！', 400); else if (em < 1) await say(`${b.name}には あまり きかない…`, 400);
+        await hitEnemy(b, d, say, crit); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say);
+      }
+      return;
     }
     if (a.t === 'item') { const it = IT(a.id), tm = st.party[a.tg]; if (!it || !(st.items[a.id] > 0)) return; st.items[a.id]--; await say(`${s.name}は ${it.name}を つかった！`, 450); const ts = stat(tm); if (it.kind === 'revive') { if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(ts.hp * (it.val || 50) / 100)); AU.se('heal'); fx('x:light2', ...memXY(tm)); return say(`${ts.name}は いきかえった！`, 700); } if (tm.hp <= 0) return say('なにも おこらなかった。', 500); if (it.kind === 'cure') { if (!tm.ail) return say('なにも おこらなかった。', 500); tm.ail = null; AU.se('heal'); fx('x:loot3', ...memXY(tm)); return say(`${ts.name}の 状態異常が なおった！`, 650); } if (it.kind === 'mp') { tm.mp = Math.min(ts.mp, tm.mp + it.val); AU.se('heal'); fx('x:heal3', ...memXY(tm)); return say(`${ts.name}の MPが かいふくした！`, 650); } tm.hp = Math.min(ts.hp, tm.hp + it.val); AU.se('heal'); fx('x:heal1', ...memXY(tm)); return say(`${ts.name}の HPが ${it.val} かいふくした！`, 650); }
     if (a.t === 'skill') {
-      const sk = a.s; if (m.mp < sk.mp) return say(`${s.name}は MPが たりない！`, 500); m.mp -= sk.mp;
+      const sk = a.s, mc = mpCost(m, sk); if (m.mp < mc) return say(`${s.name}は MPが たりない！`, 500); if (sk.hpc && m.hp <= sk.hpc) return say(`${s.name}は HPが たりない！`, 500); m.mp -= mc; if (sk.hpc) m.hp -= sk.hpc;
       await say(`${s.name}は ${sk.name}を となえた！`, 450); const fk = fxKey(sk); AU.se(sk.phys ? 'crit' : fxSE(fk)); flashA = sk.phys ? 0 : 0.35;
-      if (sk.kind === 'atk' || sk.kind === 'all') { const L = sk.kind === 'all' ? B.en.filter(b => b.hp > 0) : [alive1(B.en, a.tg)].filter(Boolean); L.forEach(b => fx(fk, b.x, b.cy)); if (L.length && fk !== 'none') await sleep(260); const el = elOf(sk); for (const b of L) { const em = elMul(b.e, el); const sa = s.atk * bm(m, 'atk'), bd = b.e.def * bm(b, 'def'); const d = Math.max(1, Math.round((sk.phys ? (sa + sk.power - bd * 0.5) * rnd(0.9, 1.1) : (sk.power * (1 + 0.05 * (m.lv - 1)) + sa * 0.15 - bd * 0.25) * rnd(0.9, 1.1)) * em)); if (d > 0 && sk.power > 0) { if (em > 1) await say('こうかは ばつぐんだ！', 450); else if (em < 1) await say(`${b.name}には あまり きかない…`, 450); await hitEnemy(b, d, say, em > 1); } if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); } return; }
+      if (sk.kind === 'atk' || sk.kind === 'all') { const L = sk.kind === 'all' ? B.en.filter(b => b.hp > 0) : [alive1(B.en, a.tg)].filter(Boolean); L.forEach(b => fx(fk, b.x, b.cy)); if (L.length && fk !== 'none') await sleep(260);
+        const el = elOf(sk), hits = Math.max(1, Math.min(9, sk.hits | 0 || 1)); let got = 0;
+        for (let h = 0; h < hits; h++) for (const b0 of L) { const b = h && sk.kind === 'atk' ? alive1(B.en, a.tg) : b0; if (!b || b.hp <= 0) continue; if (h) { fx(fk, b.x, b.cy); await sleep(160); }
+          const em = elMul(b.e, el), sa = s.atk * bm(m, 'atk'), bd = sk.pierce ? 0 : b.e.def * bm(b, 'def');
+          let d = sk.f ? fdmg(sk.f, sk.fv, fcM(m), fcE(b, sk.pierce)) : NaN; if (isNaN(d)) d = sk.phys ? (sa + sk.power - bd * 0.5) * rnd(0.9, 1.1) : (sk.power * (1 + 0.05 * (m.lv - 1)) + sa * 0.15 - bd * 0.25) * rnd(0.9, 1.1);
+          d = Math.max(1, Math.round(d * em));
+          if (sk.power > 0 || sk.f) { if (em > 1) await say('こうかは ばつぐんだ！', 450); else if (em < 1) await say(`${b.name}には あまり きかない…`, 450); await hitEnemy(b, d, say, em > 1); got += d; }
+          if (sk.ail) await addAil(b, sk.ail, sk.ailP, say); }
+        if (sk.drain && got > 0 && m.hp > 0) { const hv = Math.round(got * sk.drain / 100); m.hp = Math.min(s.hp, m.hp + hv); AU.se('heal'); await say(`${s.name}は HPを ${hv} すいとった！`, 550); }
+        return; }
       if (isBuff(sk)) { const de = sk.kind.startsWith('de'), L = sk.kind === 'buff' ? [st.party[a.tg] || m] : sk.kind === 'buffall' ? st.party.filter(x => x.hp > 0) : sk.kind === 'debuff' ? [alive1(B.en, a.tg)].filter(Boolean) : B.en.filter(b => b.hp > 0); L.forEach(x => x.hp > 0 && fx(fk, ...(x.e ? [x.x, x.cy] : memXY(x)))); if (L.length) await sleep(300); for (const x of L) await addBuff(x, sk.bst || 'atk', (de ? -1 : 1) * (sk.bn || 1), sk.bt, say); return; }
       if (sk.kind === 'cure') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp <= 0 || !tm.ail) return say('なにも おこらなかった。', 500); tm.ail = null; AU.se('heal'); return say(`${stat(tm).name}の 状態異常が なおった！`, 600); }
-      const L = sk.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[a.tg]]; L.forEach(tm => tm.hp > 0 && fx(fk, ...memXY(tm))); for (const tm of L) { if (tm.hp <= 0) continue; const v = Math.round(sk.power * (1 + 0.05 * (m.lv - 1))); tm.hp = Math.min(stat(tm).hp, tm.hp + v); AU.se('heal'); await say(`${stat(tm).name}の HPが ${v} かいふくした！`, 600); }
+      if (sk.kind === 'revive') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp > 0) return say('なにも おこらなかった。', 500); tm.hp = Math.max(1, Math.round(stat(tm).hp * (sk.power || 50) / 100)); tm.ail = null; AU.se('heal'); return say(`${stat(tm).name}は いきかえった！`, 700); }
+      if (sk.kind === 'mpheal') { const tm = st.party[a.tg] || m; fx(fk, ...memXY(tm)); if (tm.hp <= 0) return say('なにも おこらなかった。', 500); const v = skVal(sk, m, tm); tm.mp = Math.min(stat(tm).mp, tm.mp + v); AU.se('heal'); return say(`${stat(tm).name}の MPが ${v} かいふくした！`, 600); }
+      const L = sk.kind === 'healall' ? st.party.filter(x => x.hp > 0) : [st.party[a.tg]]; L.forEach(tm => tm.hp > 0 && fx(fk, ...memXY(tm))); for (const tm of L) { if (tm.hp <= 0) continue; const v = skVal(sk, m, tm); tm.hp = Math.min(stat(tm).hp, tm.hp + v); if (sk.cure) tm.ail = null; AU.se('heal'); await say(`${stat(tm).name}の HPが ${v} かいふくした！`, 600); }
     }
   };
+  // 計算式の ための つよさ (a. / b.)
+  const fcM = m => { const s = stat(m); return { atk: s.atk * bm(m, 'atk'), def: s.def * bm(m, 'def'), spd: s.spd * bm(m, 'spd'), hp: m.hp, mhp: s.hp, mp: m.mp, mmp: s.mp, lv: m.lv }; };
+  const fcE = (b, pierce) => ({ atk: b.e.atk * bm(b, 'atk'), def: pierce ? 0 : b.e.def * bm(b, 'def'), spd: b.e.spd * bm(b, 'spd'), hp: b.hp, mhp: b.e.hp, mp: b.mp | 0, mmp: b.e.mp | 0, lv: b.e.lv || 1 });
+  const fdmg = (f, fv, A, Bc) => { const r = calcF(f, A, Bc, V()); if (isNaN(r)) return NaN; const w = Math.min(50, fv == null || fv === '' ? 10 : fv | 0) / 100; return r * rnd(1 - w, 1 + w); };
+  // かいふくの 大きさ (計算式 か いりょく)
+  const skVal = (sk, m, tm) => { let v = sk.f ? fdmg(sk.f, sk.fv, fcM(m), fcM(tm)) : NaN; if (isNaN(v)) v = sk.kind === 'mpheal' ? sk.power : sk.power * (1 + 0.05 * (m.lv - 1)); return Math.max(0, Math.round(v)); };
+  // ターンの おわり: 毎ターン かいふく
+  const regenTick = async say => { for (const m of st.party) { if (m.hp <= 0) continue; const s = stat(m), r = tsum(m, 'regen'), mr = tsum(m, 'mpr'); if (r > 0 && m.hp < s.hp) { const v = Math.max(1, Math.round(s.hp * r / 100)); m.hp = Math.min(s.hp, m.hp + v); await say(`${s.name}の HPが ${v} かいふくした。`, 400); } if (mr > 0 && m.mp < s.mp) m.mp = Math.min(s.mp, m.mp + mr); } };
   const enemyAct = async (b, say) => {
-    const e = b.e, sks = (e.skills || []).map(SK).filter(s => s && b.mp >= s.mp);
+    const e = b.e, deadE = B.en.filter(x => x !== b && x.hp <= 0 && !x.rise), sks = (e.skills || []).map(SK).filter(s => s && s.kind !== 'passive' && b.mp >= (s.mp | 0) && !(s.kind === 'revive' && !deadE.length));
     if (sks.length && Math.random() < 0.33) {
-      const sk = sks[Math.floor(Math.random() * sks.length)]; b.mp -= sk.mp; await say(`${b.name}は ${sk.name}を はなった！`, 500); const fk = fxKey(sk); AU.se(fxSE(fk)); flashA = 0.4;
+      const sk = sks[Math.floor(Math.random() * sks.length)]; b.mp -= sk.mp | 0; await say(`${b.name}は ${sk.name}を はなった！`, 500); const fk = fxKey(sk); AU.se(fxSE(fk)); flashA = 0.4;
       if (isBuff(sk)) { const de = sk.kind.startsWith('de'), alive = st.party.filter(m => m.hp > 0), L = sk.kind === 'buff' ? [b] : sk.kind === 'buffall' ? B.en.filter(x => x.hp > 0) : sk.kind === 'debuff' ? [alive[Math.floor(Math.random() * alive.length)]].filter(Boolean) : alive; L.forEach(x => fx(fk, ...(x.e ? [x.x, x.cy] : memXY(x)))); if (L.length) await sleep(300); for (const x of L) await addBuff(x, sk.bst || 'atk', (de ? -1 : 1) * (sk.bn || 1), sk.bt, say); return; }
       if (sk.kind === 'cure') { fx(fk, b.x, b.cy); b.ail = null; AU.se('heal'); return say(`${b.name}の 状態異常が なおった！`, 600); }
-      if (sk.kind === 'heal' || sk.kind === 'healall') { fx(fk, b.x, b.cy); b.hp = Math.min(e.hp, b.hp + sk.power); AU.se('heal'); return say(`${b.name}の きずが ふさがった！`, 600); }
+      if (sk.kind === 'revive') { const x = deadE[0]; x.hp = Math.max(1, Math.round(x.e.hp * (sk.power || 50) / 100)); x.dead = 0; x.ail = null; fx(fk, x.x, x.cy); AU.se('heal'); return say(`${x.name}が いきかえった！`, 650); }
+      if (sk.kind === 'mpheal') { fx(fk, b.x, b.cy); b.mp = Math.min(e.mp | 0, (b.mp | 0) + (sk.power | 0)); AU.se('heal'); return say(`${b.name}の MPが かいふくした！`, 600); }
+      if (sk.kind === 'heal' || sk.kind === 'healall') { const L = sk.kind === 'healall' ? B.en.filter(x => x.hp > 0) : [b]; for (const x of L) { fx(fk, x.x, x.cy); let v = sk.f ? fdmg(sk.f, sk.fv, fcE(b), fcE(x)) : NaN; if (isNaN(v)) v = sk.power; x.hp = Math.min(x.e.hp, x.hp + Math.max(0, Math.round(v))); if (sk.cure) x.ail = null; } AU.se('heal'); return say(sk.kind === 'healall' ? 'まものたちの きずが ふさがった！' : `${b.name}の きずが ふさがった！`, 600); }
       const L = sk.kind === 'all' ? st.party.filter(m => m.hp > 0) : [alive1(st.party, Math.floor(Math.random() * st.party.length))].filter(Boolean);
       L.forEach(m => m.hp > 0 && fx(fk === 'slash' ? 'claw' : fk === 'x:slash1' ? 'x:hit4' : fk, ...memXY(m))); if (L.length && fk !== 'none') await sleep(260);
-      const el = elOf(sk); for (const m of L) { if (m.hp <= 0) continue; const g = accOf(m), em = el && g && g.elr === el ? 0.5 : 1; if (sk.power > 0) { if (em < 1) await say(`${stat(m).name}には あまり きかない…`, 450); await hitMember(m, Math.max(1, Math.round((sk.power + e.atk * bm(b, 'atk') * 0.3 - stat(m).def * bm(m, 'def') * 0.25) * rnd(0.9, 1.1) * em)), say); } if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); }
+      const el = elOf(sk), hits = Math.max(1, Math.min(9, sk.hits | 0 || 1)); let got = 0;
+      for (let h = 0; h < hits; h++) for (const m0 of L) { const m = h && sk.kind !== 'all' ? alive1(st.party, st.party.indexOf(m0)) : m0; if (!m || m.hp <= 0) continue;
+        const em = el && traitsOf(m).some(t => t.elr === el) ? 0.5 : 1;
+        if (sk.power > 0 || sk.f) { let d = sk.f ? fdmg(sk.f, sk.fv, fcE(b), { ...fcM(m), def: sk.pierce ? 0 : fcM(m).def }) : NaN; if (isNaN(d)) d = (sk.power + e.atk * bm(b, 'atk') * 0.3 - (sk.pierce ? 0 : stat(m).def * bm(m, 'def')) * 0.25) * rnd(0.9, 1.1);
+          d = Math.max(1, Math.round(d * em)); if (em < 1) await say(`${stat(m).name}には あまり きかない…`, 450); await hitMember(m, d, say); got += d; }
+        if (sk.ail) await addAil(m, sk.ail, sk.ailP, say); }
+      if (sk.drain && got > 0) { b.hp = Math.min(e.hp, b.hp + Math.round(got * sk.drain / 100)); await say(`${b.name}は HPを すいとった！`, 500); }
       return;
     }
     const m = alive1(st.party, Math.floor(Math.random() * st.party.length)); if (!m) return;
     b.fl = -performance.now(); await say(`${b.name}の こうげき！`, 380);
     if (Math.random() < 0.06) { AU.se('miss'); return say(`${stat(m).name}は ひらりと かわした！`, 550); }
     fx('claw', ...memXY(m)); await sleep(180);
-    await hitMember(m, Math.max(1, Math.round((e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15))), say); if (e.ail) await addAil(m, e.ail, e.ailP, say);
+    let d = P.atkF ? fdmg(P.atkF, 10, fcE(b), fcM(m)) : NaN; if (isNaN(d)) d = (e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15);
+    await hitMember(m, Math.max(1, Math.round(d)), say); if (e.ail) await addAil(m, e.ail, e.ailP, say);
   };
   const victory = async () => {
     AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
-    const exp = B.en.reduce((a, b) => a + (b.e.exp || 0), 0), gold = B.en.reduce((a, b) => a + (b.e.gold || 0), 0);
+    const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
+    const exp = Math.round(B.en.reduce((a, b) => a + (b.e.exp || 0), 0) * up('expUp')), gold = Math.round(B.en.reduce((a, b) => a + (b.e.gold || 0), 0) * up('goldUp'));
     await message(`まものたちを やっつけた！\n${exp}ポイントの けいけんちを かくとく。\n${gold}ゴールドを てにいれた！`);
     st.gold += gold;
     for (const m of st.party) {
-      if (m.hp <= 0) continue; m.exp += exp; const s0 = skillsOf(m).map(s => s.id);
+      if (m.hp <= 0) continue; m.exp += exp; const s0 = skillsAll(m).map(s => s.id);
       while (m.exp >= expFor(m.lv + 1, m) && m.lv < 99) {
         const a = stat(m); m.lv++; const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; AU.se('lvup');
         await message(`${b.name}は レベル${m.lv}に あがった！\nHP+${b.hp - a.hp} こうげき+${b.atk - a.atk} ぼうぎょ+${b.def - a.def}`);
-        for (const s of skillsOf(m)) if (!s0.includes(s.id)) { s0.push(s.id); await message(`${b.name}は ${s.name}を おぼえた！`); }
+        for (const s of skillsAll(m)) if (!s0.includes(s.id)) { s0.push(s.id); await message(`${b.name}は ${s.name}を おぼえた！`); }
       }
     }
     for (const b of B.en) if (b.e.drop && Math.random() * 100 < (b.e.rate || 0)) { const it = IT(b.e.drop); if (it) { st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message(`${b.name}は ${it.name}を おとしていった！`); } }
@@ -826,6 +889,6 @@ const ENG = (() => {
     },
     stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
-    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
+    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _stat: m => stat(m), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
 })();

@@ -1,6 +1,7 @@
 // RPGアトリエ for Unity — 書き出したゲーム (StreamingAssets/Games/<フォルダ>) を読みこむ
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEngine;
 
@@ -300,6 +301,59 @@ namespace RPGAtelier
             return ICON_RE.Replace(s, m => { var k = m.Groups[1].Value.Trim(); for (int i = 0; i < ICONS.Length; i++) if (ICONS[i].k == k || ICONS[i].n == k) return ((char)(ICON_PUA + i)).ToString(); return m.Value; });
         }
         public static string IconOf(char ch) { int i = ch - ICON_PUA; return i >= 0 && i < ICONS.Length ? ICONS[i].k : null; }
+
+        // 装備の しゅるい と 欄 (作品で 共通 / キャラごとに かえられる。Web 版 etypes / slotsOf)
+        public static readonly (string id, string name)[] ETYPES_DEF = { ("weapon", "ぶき"), ("armor", "よろい"), ("acc", "アクセサリー") };
+        public static List<(string id, string name)> ETypes(JV P) { var r = new List<(string, string)>(); foreach (var t in P["etypes"].Items) if (t["id"].S != "") r.Add((t["id"].S, t["name"].Or(t["id"].S))); if (r.Count == 0) r.AddRange(ETYPES_DEF); return r; }
+        public static List<(string n, string t)> Slots(JV P, JV a)
+        {
+            JV src = a != null && a["slotOn"].B && a["slots"].Count > 0 ? a["slots"] : P["slots"].Count > 0 ? P["slots"] : null; var r = new List<(string, string)>();
+            if (src == null) { r.Add(("ぶき", "weapon")); r.Add(("よろい", "armor")); r.Add(("アクセサリー", "acc")); return r; }
+            foreach (var s in src.Items) r.Add((s["n"].S, s["t"].S)); return r;
+        }
+        public static bool IsEquip(JV P, JV it) => it != null && ETypes(P).Any(t => t.id == it["kind"].S);
+        // 効果の 名前 (装備・パッシブスキル・キャラの 特殊効果で おなじ)
+        public static readonly string[] TRK = { "p_hp", "p_mp", "p_atk", "p_def", "p_spd", "crit", "dbl", "elw", "ailA", "ailAP", "guard", "elr", "regen", "mpr", "mpc", "expUp", "goldUp" };
+
+        // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
+        public static double CalcF(string src, Dictionary<string, double> a, Dictionary<string, double> b, JV v)
+        {
+            if (string.IsNullOrWhiteSpace(src)) return double.NaN;
+            try { var p = new FParser { s = src, a = a, b = b, v = v }; double r = p.Add(); p.Ws(); return p.i < src.Length || double.IsNaN(r) || double.IsInfinity(r) ? double.NaN : r; }
+            catch (FormatException) { return double.NaN; }
+        }
+        class FParser
+        {
+            public string s; public int i; public Dictionary<string, double> a, b; public JV v;
+            public void Ws() { while (i < s.Length && char.IsWhiteSpace(s[i])) i++; }
+            static void Fail() => throw new FormatException();
+            char C => i < s.Length ? s[i] : '\0';
+            string Id() { int j = i; if (!(char.IsLetter(C) && C < 128 || C == '_')) Fail(); while (i < s.Length && (s[i] < 128 && char.IsLetterOrDigit(s[i]) || s[i] == '_')) i++; return s.Substring(j, i - j); }
+            double Prim()
+            {
+                Ws(); char ch = C;
+                if (ch == '(') { i++; double x = Add(); Ws(); if (C != ')') Fail(); i++; return x; }
+                if (ch == '-') { i++; return -Prim(); }
+                if (ch == '+') { i++; return Prim(); }
+                if (char.IsDigit(ch)) { int j = i; while (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.')) i++; if (!double.TryParse(s.Substring(j, i - j), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)) Fail(); return n; }
+                string w = Id(); Ws();
+                if ((w == "a" || w == "b") && C == '.') { i++; string k = Id(); var o = w == "a" ? a : b; double val = 0; if (o == null || !o.TryGetValue(k, out val)) Fail(); return val; }
+                if (w == "v" && C == '[') { i++; double n = Add(); Ws(); if (C != ']') Fail(); i++; return v == null ? 0 : v[((int)Math.Floor(n)).ToString()].D; }
+                if (C == '(')
+                {
+                    i++; var L = new List<double>(); Ws(); if (C != ')') for (;;) { L.Add(Add()); Ws(); if (C == ',') { i++; continue; } break; }
+                    if (C != ')') Fail(); i++; if (L.Count == 0) Fail();
+                    switch (w)
+                    {
+                        case "min": return L.Min(); case "max": return L.Max(); case "abs": return Math.Abs(L[0]); case "floor": return Math.Floor(L[0]); case "round": return Math.Floor(L[0] + 0.5); case "ceil": return Math.Ceiling(L[0]);
+                        case "rand": { double x = L[0], y = L.Count > 1 ? L[1] : L[0]; return Math.Floor(x + UnityEngine.Random.value * (y - x + 1)); }
+                    }
+                }
+                Fail(); return 0;
+            }
+            double Mul() { double x = Prim(); for (;;) { Ws(); char o = C; if (o != '*' && o != '/' && o != '%') return x; i++; double y = Prim(); x = o == '*' ? x * y : o == '/' ? (y != 0 ? x / y : 0) : (y != 0 ? x % y : 0); } }
+            public double Add() { double x = Mul(); for (;;) { Ws(); char o = C; if (o != '+' && o != '-') return x; i++; double y = Mul(); x = o == '+' ? x + y : x - y; } }
+        }
 
         // スイッチ・変数の 数 (30〜500。Web 版 SWN / VARN)
         public static int SwN(JV P) { int n = Math.Max(30, Math.Min(500, P["swN"].I)); foreach (var kv in P["swNames"].Pairs) if (int.TryParse(kv.Key, out var k) && k <= 500) n = Math.Max(n, k); return n; }

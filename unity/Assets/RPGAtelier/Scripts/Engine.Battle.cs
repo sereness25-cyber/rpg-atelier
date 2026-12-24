@@ -114,6 +114,7 @@ namespace RPGAtelier
                         if (Party.All(m => m["hp"].I <= 0)) { res = "lose"; break; }
                     }
                     if (res == null) await BuffTick(Say);
+                    if (res == null) await RegenTick(Say);
                 }
                 if (res == "win") await Victory();
                 if (res == "lose") { AU.BGM("none"); AU.SE("lose"); await Say($"{Leader()}たちは ぜんめつ してしまった…", 1800); }
@@ -135,10 +136,10 @@ namespace RPGAtelier
                 if (k == 1)
                 {
                     var L = SkillsOf(m); if (L.Count == 0) { AU.SE("buzz"); continue; }
-                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = s["mp"].I + "MP", dis = m["mp"].I < s["mp"].I, h = s["desc"].S }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
+                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = s["desc"].S }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
                     if (j < 0) continue; var sk = L[j]; string kind = sk["kind"].S;
                     if (kind == "atk" || kind == "debuff") { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
-                    if (kind == "heal" || kind == "cure" || kind == "buff") { int tg = await PickAlly(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
+                    if (kind == "heal" || kind == "cure" || kind == "buff" || kind == "revive" || kind == "mpheal") { int tg = await PickAlly(); if (tg >= 0) return new Act { t = "skill", s = sk, tg = tg }; continue; }
                     return new Act { t = "skill", s = sk, tg = -1 };
                 }
                 if (k == 2)
@@ -271,7 +272,7 @@ namespace RPGAtelier
         async Task AddAil(object x, string k, double pc, Func<string, double, Task> say)
         {
             if (string.IsNullOrEmpty(k) || !AILN.ContainsKey(k) || HpOf(x) <= 0 || GetAil(x) != null || Rand() * 100 >= (pc > 0 ? pc : 50)) return;
-            if (x is JV jm) { var g = AccOf(jm); if (g != null && (g["guard"].S == k || g["guard"].S == "all")) { await say($"{NmOf(x)}は {g["name"].S}で {AILN[k].n}を ふせいだ！", 550); return; } }
+            if (x is JV jm) { var g = TraitsOf(jm).FirstOrDefault(t => t["guard"].S == k || t["guard"].S == "all"); if (g != null) { await say($"{NmOf(x)}は {g["name"].S}で {AILN[k].n}を ふせいだ！", 550); return; } }
             SetAil(x, new Ail { k = k, t = k == "sleep" ? 2 + (int)Math.Floor(Rand() * 3) : k == "para" ? 2 + (int)Math.Floor(Rand() * 2) : 0 }); AU.SE("magic");
             if (B != null) { if (x is BEn be) AddFx("x:" + k, be.x, be.cy); else if (x is JV jm2) { var q = MemXY(jm2); AddFx("x:" + k, q.x, q.y); } }
             await say($"{NmOf(x)}は {(k == "poison" ? "どくに おかされた！" : k == "sleep" ? "ねむってしまった！" : "からだが しびれた！")}", 600);
@@ -318,10 +319,11 @@ namespace RPGAtelier
         Act AiAct(JV m)
         {
             string tac = m["tac"].S; var ens = B.en.Select((b, i) => (b, i)).Where(x => x.b.hp > 0).ToList(); if (ens.Count == 0) return new Act { t = "guard" };
-            var L = tac == "save" ? new List<JV>() : SkillsOf(m).Where(k => k["mp"].I <= m["mp"].I).ToList(); var al = Party.Where(x => x["hp"].I > 0).ToList();
+            var L = tac == "save" ? new List<JV>() : SkillsOf(m).Where(k => CanUse(m, k)).ToList(); var al = Party.Where(x => x["hp"].I > 0).ToList();
             int weak = ens.OrderBy(x => x.b.hp).First().i, rndE = ens[(int)Math.Floor(Rand() * ens.Count)].i;
             if (tac == "heal" || tac == "balance")
             {
+                var rv = L.FirstOrDefault(k => k["kind"].S == "revive"); var dd = Party.FirstOrDefault(x => x["hp"].I <= 0); if (rv != null && dd != null) return new Act { t = "skill", s = rv, tg = Party.IndexOf(dd) };
                 double th = tac == "heal" ? 0.6 : 0.35; var H2 = al.Where(x => x["hp"].I < StatOf(x).hp * th).ToList();
                 var ha = L.FirstOrDefault(k => k["kind"].S == "healall"); var h1 = L.Where(k => k["kind"].S == "heal").OrderByDescending(k => k["power"].I).FirstOrDefault();
                 if (H2.Count >= 2 && ha != null) return new Act { t = "skill", s = ha, tg = -1 };
@@ -343,12 +345,19 @@ namespace RPGAtelier
             if (a.t == "guard") { { var q = MemXY(m); AddFx("x:guard1", q.x, q.y); } AU.SE("shield"); await say($"{s.name}は みをまもっている。", 500); return; }
             if (a.t == "atk")
             {
-                var b = Alive1(B.en, a.tg, x => x.hp > 0); if (b == null) return; await say($"{s.name}の こうげき！", 380);
-                if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); return; }
-                bool crit = Rand() < 1 / 14.0; double sa = s.atk * Bm(m, "atk"); int d = Math.Max(1, (int)Round((sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15)));
-                if (crit) { d = (int)Round(sa * Rnd(1.4, 1.7)); await say("かいしんの いちげき！", 400); }
-                AddFx("slash", b.x, b.cy); await Sleep(200);
-                await HitEnemy(b, d, say, crit); return;
+                await say($"{s.name}の こうげき！", 380); var TR = TraitsOf(m); int n = TR.Any(t => t["dbl"].B) ? 2 : 1; string elw = TR.Select(t => t["elw"].S).FirstOrDefault(x => x != "") ?? ""; var ailT = TR.FirstOrDefault(t => t["ailA"].S != "");
+                for (int h = 0; h < n; h++)
+                {
+                    var b = Alive1(B.en, a.tg, x => x.hp > 0); if (b == null) return; if (h > 0) await say($"{s.name}の 2かいめの こうげき！", 300);
+                    if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); continue; }
+                    bool crit = Rand() < 1 / 14.0 + TSum(m, "crit") / 100; double em = ElMul(b.e, elw), sa = s.atk * Bm(m, "atk");
+                    double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
+                    int d = Math.Max(1, (int)Round(dd * em)); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em)); await say("かいしんの いちげき！", 400); }
+                    AddFx("slash", b.x, b.cy); await Sleep(200);
+                    if (em > 1) await say("こうかは ばつぐんだ！", 400); else if (em < 1) await say($"{b.name}には あまり きかない…", 400);
+                    await HitEnemy(b, d, say, crit); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say);
+                }
+                return;
             }
             if (a.t == "item")
             {
@@ -367,9 +376,10 @@ namespace RPGAtelier
             }
             if (a.t == "skill")
             {
-                var sk = a.s; if (m["mp"].I < sk["mp"].I) { await say($"{s.name}は MPが たりない！", 500); return; }
-                m["mp"] = m["mp"].I - sk["mp"].I;
-                bool phys = sk["phys"].B; string kind = sk["kind"].S; double pw = sk["power"].D;
+                var sk = a.s; int mc = MpCost(m, sk); if (m["mp"].I < mc) { await say($"{s.name}は MPが たりない！", 500); return; }
+                if (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I) { await say($"{s.name}は HPが たりない！", 500); return; }
+                m["mp"] = m["mp"].I - mc; if (sk["hpc"].I > 0) m["hp"] = m["hp"].I - sk["hpc"].I;
+                bool phys = sk["phys"].B; string kind = sk["kind"].S; double pw = sk["power"].D; string f = sk["f"].S;
                 await say($"{s.name}は {sk["name"].S}を となえた！", 450); string fk = FxKey(sk); AU.SE(phys ? "crit" : FxSE(fk)); flashA = phys ? 0 : 0.35f;
                 if (IsBuff(sk))
                 {
@@ -381,38 +391,56 @@ namespace RPGAtelier
                 {
                     var L = kind == "all" ? B.en.Where(b => b.hp > 0).ToList() : new[] { Alive1(B.en, a.tg, x => x.hp > 0) }.Where(x => x != null).ToList();
                     foreach (var b in L) AddFx(fk, b.x, b.cy); if (L.Count > 0 && fk != "none") await Sleep(260);
-                    string el = ElOf(sk);
-                    foreach (var b in L)
+                    string el = ElOf(sk); int hits = Math.Max(1, Math.Min(9, sk["hits"].I > 0 ? sk["hits"].I : 1)); bool pierce = sk["pierce"].B; int got = 0;
+                    for (int h = 0; h < hits; h++) foreach (var b0 in L)
                     {
-                        double em = ElMul(b.e, el);
-                        double sa = s.atk * Bm(m, "atk"), bd = b.e["def"].D * Bm(b, "def"); int d = Math.Max(1, (int)Round((phys ? (sa + pw - bd * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + sa * 0.15 - bd * 0.25) * Rnd(0.9, 1.1)) * em));
-                        if (pw > 0) { if (em > 1) await say("こうかは ばつぐんだ！", 450); else if (em < 1) await say($"{b.name}には あまり きかない…", 450); await HitEnemy(b, d, say, em > 1); }
+                        var b = h > 0 && kind == "atk" ? Alive1(B.en, a.tg, x => x.hp > 0) : b0; if (b == null || b.hp <= 0) continue; if (h > 0) { AddFx(fk, b.x, b.cy); await Sleep(160); }
+                        double em = ElMul(b.e, el), sa = s.atk * Bm(m, "atk"), bd = pierce ? 0 : b.e["def"].D * Bm(b, "def");
+                        double dd = f != "" ? Fdmg(f, sk["fv"], FcM(m), FcE(b, pierce)) : double.NaN;
+                        if (double.IsNaN(dd)) dd = phys ? (sa + pw - bd * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + sa * 0.15 - bd * 0.25) * Rnd(0.9, 1.1);
+                        int d = Math.Max(1, (int)Round(dd * em));
+                        if (pw > 0 || f != "") { if (em > 1) await say("こうかは ばつぐんだ！", 450); else if (em < 1) await say($"{b.name}には あまり きかない…", 450); await HitEnemy(b, d, say, em > 1); got += d; }
                         await AddAil(b, sk["ail"].S, sk["ailP"].D, say);
                     }
+                    if (sk["drain"].D > 0 && got > 0 && m["hp"].I > 0) { int hv = (int)Round(got * sk["drain"].D / 100); m["hp"] = Math.Min(s.hp, m["hp"].I + hv); AU.SE("heal"); await say($"{s.name}は HPを {hv} すいとった！", 550); }
                     return;
                 }
+                var tm0 = a.tg >= 0 && a.tg < Party.Count ? Party[a.tg] : m;
                 if (kind == "cure")
                 {
-                    var tm = a.tg >= 0 && a.tg < Party.Count ? Party[a.tg] : m; { var q = MemXY(tm); AddFx(fk, q.x, q.y); }
-                    if (tm["hp"].I <= 0 || GetAil(tm) == null) { await say("なにも おこらなかった。", 500); return; }
-                    SetAil(tm, null); AU.SE("heal"); await say($"{StatOf(tm).name}の 状態異常が なおった！", 600); return;
+                    { var q = MemXY(tm0); AddFx(fk, q.x, q.y); }
+                    if (tm0["hp"].I <= 0 || GetAil(tm0) == null) { await say("なにも おこらなかった。", 500); return; }
+                    SetAil(tm0, null); AU.SE("heal"); await say($"{StatOf(tm0).name}の 状態異常が なおった！", 600); return;
+                }
+                if (kind == "revive")
+                {
+                    { var q = MemXY(tm0); AddFx(fk, q.x, q.y); }
+                    if (tm0["hp"].I > 0) { await say("なにも おこらなかった。", 500); return; }
+                    tm0["hp"] = Math.Max(1, (int)Round(StatOf(tm0).hp * sk["power"].Or(50) / 100)); SetAil(tm0, null); AU.SE("heal"); await say($"{StatOf(tm0).name}は いきかえった！", 700); return;
+                }
+                if (kind == "mpheal")
+                {
+                    { var q = MemXY(tm0); AddFx(fk, q.x, q.y); }
+                    if (tm0["hp"].I <= 0) { await say("なにも おこらなかった。", 500); return; }
+                    int mv = SkVal(sk, m, tm0); tm0["mp"] = Math.Min(StatOf(tm0).mp, tm0["mp"].I + mv); AU.SE("heal"); await say($"{StatOf(tm0).name}の MPが {mv} かいふくした！", 600); return;
                 }
                 var T = kind == "healall" ? Party.Where(x => x["hp"].I > 0).ToList() : new List<JV> { a.tg >= 0 && a.tg < Party.Count ? Party[a.tg] : Party[0] };
                 foreach (var tm in T) if (tm["hp"].I > 0) { var q = MemXY(tm); AddFx(fk, q.x, q.y); }
                 foreach (var tm in T)
                 {
-                    if (tm["hp"].I <= 0) continue; int v = (int)Round(pw * (1 + 0.05 * (m["lv"].I - 1)));
-                    tm["hp"] = Math.Min(StatOf(tm).hp, tm["hp"].I + v); AU.SE("heal"); await say($"{StatOf(tm).name}の HPが {v} かいふくした！", 600);
+                    if (tm["hp"].I <= 0) continue; int v = SkVal(sk, m, tm);
+                    tm["hp"] = Math.Min(StatOf(tm).hp, tm["hp"].I + v); if (sk["cure"].B) SetAil(tm, null); AU.SE("heal"); await say($"{StatOf(tm).name}の HPが {v} かいふくした！", 600);
                 }
             }
         }
         async Task EnemyAct(BEn b, Func<string, double, Task> say)
         {
-            var e = b.e; var sks = e["skills"].Items.Select(x => SK(x.S)).Where(s => s != null && b.mp >= s["mp"].I).ToList();
+            var e = b.e; var deadE = B.en.Where(x => x != b && x.hp <= 0 && x.rise <= 0).ToList();
+            var sks = e["skills"].Items.Select(x => SK(x.S)).Where(s => s != null && s["kind"].S != "passive" && b.mp >= s["mp"].I && !(s["kind"].S == "revive" && deadE.Count == 0)).ToList();
             if (sks.Count > 0 && Rand() < 0.33)
             {
                 var sk = sks[(int)Math.Floor(Rand() * sks.Count)]; b.mp -= sk["mp"].I; await say($"{b.name}は {sk["name"].S}を はなった！", 500); string fk = FxKey(sk); AU.SE(FxSE(fk)); flashA = 0.4f;
-                string kind = sk["kind"].S;
+                string kind = sk["kind"].S, f = sk["f"].S;
                 if (IsBuff(sk))
                 {
                     var alive = Party.Where(x => x["hp"].I > 0).ToList();
@@ -421,17 +449,38 @@ namespace RPGAtelier
                     await DoBuff(sk, BL, fk, say); return;
                 }
                 if (kind == "cure") { AddFx(fk, b.x, b.cy); b.ail = null; AU.SE("heal"); await say($"{b.name}の 状態異常が なおった！", 600); return; }
-                if (kind == "heal" || kind == "healall") { AddFx(fk, b.x, b.cy); b.hp = Math.Min(e["hp"].I, b.hp + sk["power"].I); AU.SE("heal"); await say($"{b.name}の きずが ふさがった！", 600); return; }
+                if (kind == "revive") { var x = deadE[0]; x.hp = Math.Max(1, (int)Round(x.e["hp"].D * sk["power"].Or(50) / 100)); x.dead = 0; x.ail = null; AddFx(fk, x.x, x.cy); AU.SE("heal"); await say($"{x.name}が いきかえった！", 650); return; }
+                if (kind == "mpheal") { AddFx(fk, b.x, b.cy); b.mp = Math.Min(e["mp"].I, b.mp + sk["power"].I); AU.SE("heal"); await say($"{b.name}の MPが かいふくした！", 600); return; }
+                if (kind == "heal" || kind == "healall")
+                {
+                    var HL = kind == "healall" ? B.en.Where(x => x.hp > 0).ToList() : new List<BEn> { b };
+                    foreach (var x in HL) { AddFx(fk, x.x, x.cy); double v = f != "" ? Fdmg(f, sk["fv"], FcE(b), FcE(x)) : double.NaN; if (double.IsNaN(v)) v = sk["power"].D; x.hp = Math.Min(x.e["hp"].I, x.hp + Math.Max(0, (int)Round(v))); if (sk["cure"].B) x.ail = null; }
+                    AU.SE("heal"); await say(kind == "healall" ? "まものたちの きずが ふさがった！" : $"{b.name}の きずが ふさがった！", 600); return;
+                }
                 var L = kind == "all" ? Party.Where(m => m["hp"].I > 0).ToList() : new[] { Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0) }.Where(x => x != null).ToList();
                 foreach (var m in L) if (m["hp"].I > 0) { var q = MemXY(m); AddFx(fk == "slash" ? "claw" : fk == "x:slash1" ? "x:hit4" : fk, q.x, q.y); } if (L.Count > 0 && fk != "none") await Sleep(260);
-                string el = ElOf(sk); foreach (var m in L) { if (m["hp"].I <= 0) continue; var g = AccOf(m); double em = el != "" && g != null && g["elr"].S == el ? 0.5 : 1; if (sk["power"].D > 0) { if (em < 1) await say($"{StatOf(m).name}には あまり きかない…", 450); await HitMember(m, Math.Max(1, (int)Round((sk["power"].D + e["atk"].D * Bm(b, "atk") * 0.3 - StatOf(m).def * Bm(m, "def") * 0.25) * Rnd(0.9, 1.1) * em)), say); } await AddAil(m, sk["ail"].S, sk["ailP"].D, say); }
+                string el = ElOf(sk); int hits = Math.Max(1, Math.Min(9, sk["hits"].I > 0 ? sk["hits"].I : 1)); bool pierce = sk["pierce"].B; int got = 0;
+                for (int h = 0; h < hits; h++) foreach (var m0 in L)
+                {
+                    var m = h > 0 && kind != "all" ? Alive1(Party, Party.IndexOf(m0), x => x["hp"].I > 0) : m0; if (m == null || m["hp"].I <= 0) continue;
+                    double em = el != "" && TraitsOf(m).Any(t => t["elr"].S == el) ? 0.5 : 1;
+                    if (sk["power"].D > 0 || f != "")
+                    {
+                        var fm = FcM(m); if (pierce) fm["def"] = 0;
+                        double dd = f != "" ? Fdmg(f, sk["fv"], FcE(b), fm) : double.NaN; if (double.IsNaN(dd)) dd = (sk["power"].D + e["atk"].D * Bm(b, "atk") * 0.3 - (pierce ? 0 : StatOf(m).def * Bm(m, "def")) * 0.25) * Rnd(0.9, 1.1);
+                        int d = Math.Max(1, (int)Round(dd * em)); if (em < 1) await say($"{StatOf(m).name}には あまり きかない…", 450); await HitMember(m, d, say); got += d;
+                    }
+                    await AddAil(m, sk["ail"].S, sk["ailP"].D, say);
+                }
+                if (sk["drain"].D > 0 && got > 0) { b.hp = Math.Min(e["hp"].I, b.hp + (int)Round(got * sk["drain"].D / 100)); await say($"{b.name}は HPを すいとった！", 500); }
                 return;
             }
             var mm = Alive1(Party, (int)Math.Floor(Rand() * Party.Count), x => x["hp"].I > 0); if (mm == null) return;
             b.fl = -Now; await say($"{b.name}の こうげき！", 380);
             if (Rand() < 0.06) { AU.SE("miss"); await say($"{StatOf(mm).name}は ひらりと かわした！", 550); return; }
             { var q = MemXY(mm); AddFx("claw", q.x, q.y); } await Sleep(180);
-            await HitMember(mm, Math.Max(1, (int)Round((e["atk"].D * Bm(b, "atk") - StatOf(mm).def * Bm(mm, "def") * 0.5) * Rnd(0.85, 1.15))), say); await AddAil(mm, e["ail"].S, e["ailP"].D, say);
+            double ed = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcE(b), FcM(mm)) : double.NaN; if (double.IsNaN(ed)) ed = (e["atk"].D * Bm(b, "atk") - StatOf(mm).def * Bm(mm, "def") * 0.5) * Rnd(0.85, 1.15);
+            await HitMember(mm, Math.Max(1, (int)Round(ed)), say); await AddAil(mm, e["ail"].S, e["ailP"].D, say);
         }
         // 敵が 仲間に なりたがる (敵の jr = 確率%。1回の 戦闘で 1体まで、おなじ しゅるいは 1体まで)
         async Task Recruit()
@@ -453,17 +502,18 @@ namespace RPGAtelier
         {
             AU.BGM("victory"); B.text = "";
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
-            int exp = B.en.Sum(b => b.e["exp"].I), gold = B.en.Sum(b => b.e["gold"].I);
+            Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
+            int exp = (int)Round(B.en.Sum(b => b.e["exp"].I) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I) * up("goldUp"));
             await Message($"まものたちを やっつけた！\n{exp}ポイントの けいけんちを かくとく。\n{gold}ゴールドを てにいれた！");
             st["gold"] = st["gold"].I + gold;
             foreach (var m in Party.ToList())
             {
-                if (m["hp"].I <= 0) continue; m["exp"] = m["exp"].I + exp; var s0 = SkillsOf(m).Select(s => s["id"].S).ToList();
+                if (m["hp"].I <= 0) continue; m["exp"] = m["exp"].I + exp; var s0 = SkillsAll(m).Select(s => s["id"].S).ToList();
                 while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99)
                 {
                     var a = StatOf(m); m["lv"] = m["lv"].I + 1; var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; AU.SE("lvup");
                     await Message($"{b.name}は レベル{m["lv"].I}に あがった！\nHP+{b.hp - a.hp} こうげき+{b.atk - a.atk} ぼうぎょ+{b.def - a.def}");
-                    foreach (var s in SkillsOf(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); await Message($"{b.name}は {s["name"].S}を おぼえた！"); }
+                    foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); await Message($"{b.name}は {s["name"].S}を おぼえた！"); }
                 }
             }
             foreach (var b in B.en)
