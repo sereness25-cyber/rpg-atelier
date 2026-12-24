@@ -126,6 +126,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.EndHorizontal();
             PopupJV("BGM", map, "bgm", Pairs(L("bgms")));
             PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
+            { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); PopupJV("戦闘の BGM", map, "bbgm", bo); }
             BoolF("このマップでは ミニマップを 出さない", map, "noMini");
             var enc = map["enc"];
             PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());

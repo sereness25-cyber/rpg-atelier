@@ -226,6 +226,7 @@ const calcF = (src, a, b, v) => {
 const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 99;
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
+const EXM = ['', '♪', 'anger', 'tear', '！', 'sweat', 'blush', '…'];
 const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ'];
 const PEX = new Set(['alchemist', 'cook', 'bard', 'waitress', 'forestboy', 'carpenter', 'catmaid', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'fisher', 'florist', 'fruit', 'sunny', 'grandma', 'grandpa', 'squire', 'postman', 'monk', 'farmgirl', 'ninja', 'pirate', 'queen', 'bard', 'baker', 'hero', 'witch', 'merchant', 'priest', 'prince', 'ranger', 'sage', 'sailor', 'samurai']);
 const hasEx = k => !!k && k.startsWith('pc:') && PEX.has(k.slice(3));
@@ -452,5 +453,5 @@ const defaultDB = () => ({
     { id: 's13', name: 'よろいくだき', mp: 3, kind: 'debuff', power: 0, bst: 'def', bn: 1, bt: 4, desc: 'てき1体の ぼうぎょを さげる' },
   ],
 });
-const BGMS = [['title', 'タイトル'], ['town', '町'], ['field', 'フィールド'], ['dungeon', 'ダンジョン'], ['castle', 'お城'], ['battle', 'たたかい'], ['boss', 'ボス戦'], ['sad', 'しんみり'], ['none', 'なし']];
+const BGMS = [['title', 'タイトル'], ['town', '町'], ['field', 'フィールド'], ['dungeon', 'ダンジョン'], ['castle', 'お城'], ['battle', 'たたかい'], ['boss', 'ボス戦'], ['sad', 'しんみり'], ['village', '村'], ['shop', 'お店'], ['night', '夜の町'], ['sea', '海'], ['snow', '雪の町'], ['forest', '森'], ['mystery', 'なぞ・神殿'], ['festival', 'おまつり'], ['none', 'なし']];
 const BBGS = [['field', '草原'], ['forest', '森'], ['cave', '洞くつ'], ['castle', 'お城'], ['night', '夜'], ['sea', '海'], ['lava', '火山']];

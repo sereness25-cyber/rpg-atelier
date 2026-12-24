@@ -63,7 +63,7 @@ namespace RPGAtelier
         {
             if (!alive) throw new QuitException();
             var tc = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + ms, tc)); return tc.Task;
+            timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + (fast ? ms / 3 : ms), tc)); return tc.Task;
         }
         // ms の あいだに おされた キー (a か b)。なければ null
         async Task<string> KeyIn(double ms)
@@ -319,7 +319,7 @@ namespace RPGAtelier
             float s = fadeA; double t0 = Now;
             for (;;) { float k = (float)Math.Min(1, (Now - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await Sleep(16); }
         }
-        async Task Transfer(string id, int x, int y, int dir) { AU.SE("door"); await FadeTo(1); LoadMap(id, x, y, dir); await Sleep(80); await FadeTo(0); }
+        async Task Transfer(string id, int x, int y, int dir) { AU.SE("door"); await FadeTo(1); LoadMap(id, x, y, dir); if (P["autoSave"].B) AutoSave(); await Sleep(80); await FadeTo(0); }
         void MapKey(string k)
         {
             if (k == "a" && st["flying"].B)
@@ -576,7 +576,12 @@ namespace RPGAtelier
                         }
                         return null;
                     }
-                case "msg": await Message(Fill(c["text"].S), c["name"].B ? Fill(c["name"].S) : "", FaceOf(c, e)); return null;
+                case "msg":
+                    {
+                        var f = FaceOf(c, e); string em = "";
+                        if (c["ex"].I > 0) { var c0 = c.Clone(); c0["ex"] = 0; if (f == null || f == FaceOf(c0, e)) em = EXM[Math.Min(EXM.Length - 1, c["ex"].I)]; }
+                        await Message(Fill(c["text"].S), c["name"].B ? Fill(c["name"].S) : "", f, em); return null;
+                    }
                 case "choice":
                     {
                         var w = c["q"].B ? ShowMsg(Fill(c["q"].S), c["name"].S, true, null) : null;
@@ -601,7 +606,7 @@ namespace RPGAtelier
                 case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;
                 case "battle":
                     {
-                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), lv = c["lv"].I, fixedLv = true });
+                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), bgm = c["bgm"].S, lv = c["lv"].I, fixedLv = true });
                         if (r == "lose")
                         {
                             if (c["cont"].B) { foreach (var m in Party) m["hp"] = Math.Max(1, m["hp"].I); return null; }

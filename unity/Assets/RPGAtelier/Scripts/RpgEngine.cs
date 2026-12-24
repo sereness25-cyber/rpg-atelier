@@ -38,16 +38,22 @@ namespace RPGAtelier
             try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(i))); File.WriteAllText(SavePath(i), st.ToJson()); }
             catch (Exception e) { Debug.LogWarning("セーブできませんでした: " + e.Message); }
         }
-        bool HasSave() { for (int i = 0; i < NSLOT; i++) if (ReadSlot(i) != null) return true; return false; }
+        bool HasSave() { for (int i = 0; i <= NSLOT; i++) if (ReadSlot(i) != null) return true; return false; }
+        // オートセーブ (4ばんめの ファイル。「つづきから」だけで えらべる)
+        double autoT;
+        void AutoSave() { try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(3))); File.WriteAllText(SavePath(3), st.ToJson()); autoT = Now; } catch (Exception e) { Debug.LogWarning("オートセーブできませんでした: " + e.Message); } }
+        bool fast;
+        void ToggleFast() { if (P == null || P["noFast"].B) return; fast = !fast; AU.SE("cursor"); }
         static string PtStr(double s) { int n = (int)Math.Floor(s); return $"{n / 3600}:{(n / 60) % 60:00}"; }
         async Task<int> SlotPick(string title, bool load)
         {
             var L = new List<CI>();
-            for (int i = 0; i < NSLOT; i++)
+            for (int i = 0; i < NSLOT + (load && ReadSlot(3) != null ? 1 : 0); i++)
             {
-                var d = ReadSlot(i); if (d == null) { L.Add(new CI { t = $"{i + 1}:  ----  からっぽ  ----", dis = load }); continue; }
+                string nm0 = i == 3 ? "オート" : (i + 1).ToString();
+                var d = ReadSlot(i); if (d == null) { L.Add(new CI { t = $"{nm0}:  ----  からっぽ  ----", dis = load }); continue; }
                 var m0 = d["party"].Count > 0 ? d["party"][0] : null; var a = m0 != null ? A(m0["a"].S) : null; var mp = Find(P["maps"], d["map"].S);
-                L.Add(new CI { t = $"{i + 1}: {(a != null ? a["name"].S : "?")}  L{(m0 != null ? m0["lv"].I : 1)}  {(mp != null ? mp["name"].S : "")}", r = PtStr(d["pt"].D) });
+                L.Add(new CI { t = $"{nm0}: {(a != null ? a["name"].S : "?")}  L{(m0 != null ? m0["lv"].I : 1)}  {(mp != null ? mp["name"].S : "")}", r = PtStr(d["pt"].D) });
             }
             int sel = st != null ? st["slot"].I : 0; if (load && ReadSlot(sel) == null) sel = Enumerable.Range(0, NSLOT).FirstOrDefault(i => ReadSlot(i) != null);
             return await Choose(L, new CO { title = title, x = 12, y = 40, w = W - 24, sel = sel });
@@ -85,7 +91,7 @@ namespace RPGAtelier
                 if (k == 1)
                 {
                     int si = await SlotPick("どれから はじめる？", true); var d = si >= 0 ? ReadSlot(si) : null;
-                    if (d != null) { st = d; st["slot"] = si; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
+                    if (d != null) { st = d; st["slot"] = si == 3 ? 0 : si; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
                 }
             }
             await FadeTo(1, 400); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 400);
@@ -112,8 +118,8 @@ namespace RPGAtelier
         void PollPad()
         {
             Pad.Read(padNow);
-            foreach (var k in padNow) if (!padOld.Contains(k)) Down(k);
-            foreach (var k in padOld) if (!padNow.Contains(k)) Up(k);
+            foreach (var k in padNow) if (!padOld.Contains(k)) { if (k == "fast") ToggleFast(); else Down(k); }
+            foreach (var k in padOld) if (!padNow.Contains(k) && k != "fast") Up(k);
             padOld.Clear(); padOld.UnionWith(padNow);
         }
         void Update()
@@ -228,6 +234,7 @@ namespace RPGAtelier
             if (alive && (ev.type == EventType.KeyDown || ev.type == EventType.KeyUp) && ev.keyCode != KeyCode.None)
             {
                 if (ev.keyCode == KeyCode.F9 && ev.type == EventType.KeyDown) { ev.Use(); OpenDebug(); return; }
+                if (ev.keyCode == KeyCode.C) { if (ev.type == EventType.KeyDown) ToggleFast(); ev.Use(); return; }
                 var k = KeyName(ev.keyCode);
                 if (k != null) { if (ev.type == EventType.KeyDown) Down(k); else Up(k); ev.Use(); }
                 return;
@@ -252,6 +259,8 @@ namespace RPGAtelier
                 }
                 if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
                 if (mode == "map" && map != null && st != null && MiniOn()) DrawMini();
+                if (autoT > 0 && Now - autoT < 1400) Tx("💾 オートセーブ", 6, 5, "#ffffff", 8);
+                if (fast) Tx("⏩", 6, H - 14, "#ffe680", 9);
                 foreach (var u in UI.ToList()) u.draw?.Invoke();
                 if (mode == "battle" && B != null) DrawFxB();
                 if (achPopN != null && Now - achPopT < 2600) { Gfx.Box(30, 4, W - 60, 22); Tx("★ じっせき たっせい！ " + achPopN, W / 2, 11, "#ffe680", 9, 1); }

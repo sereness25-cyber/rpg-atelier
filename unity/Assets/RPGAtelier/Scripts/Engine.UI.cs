@@ -54,19 +54,31 @@ namespace RPGAtelier
             return output;
         }
 
-        class MsgWin : UIEl { public string name; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
-        MsgWin ShowMsg(string text, string name, bool waitless, Texture2D face)
+        class MsgWin : UIEl { public string name, emote; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
+        // 表情の マーク (表情の 絵が ない 顔や、顔なしの とき)
+        static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…" };
+        void DrawEmote(string k, float x, float y)
+        {
+            if (string.IsNullOrEmpty(k)) return; y += Mathf.Round(Mathf.Sin(t * 6) * 1.2f);
+            void R2(float xx, float yy, float w, float h, string col) => Gfx.Rect(x + xx * 2, y + yy * 2, w * 2, h * 2, col);
+            if (k == "anger") { foreach (var (ax, ay) in new[] { (0, 0), (7, 0), (0, 7), (7, 7) }) { R2(ax + (ax > 0 ? 0 : 2), ay + 2, 3, 1, "#ff3a3a"); R2(ax + (ax > 0 ? 0 : 2), ay + (ay > 0 ? 0 : 2), 1, 3, "#ff3a3a"); } return; }
+            if (k == "tear" || k == "sweat") { string col = k == "tear" ? "#4aa8ff" : "#9ad8ff"; R2(2, 0, 1, 1, col); R2(1, 1, 3, 2, col); R2(0, 3, 5, 3, col); R2(1, 6, 3, 1, col); R2(1, 3, 1, 2, "#ffffff"); if (k == "sweat") { R2(7, 4, 1, 1, col); R2(6, 5, 3, 2, col); } return; }
+            if (k == "blush") { foreach (var ox in new[] { 0, 8 }) { R2(ox, 2, 5, 2, "#ff8ab0"); R2(ox + 1, 1, 3, 4, "#ff8ab0"); } return; }
+            Tx(k, x + 8, y - 2, k == "！" ? "#ffe680" : "#ffffff", 15, 1);
+        }
+        MsgWin ShowMsg(string text, string name, bool waitless, Texture2D face, string emote = null)
         {
             var lines = Wrap(text, face != null ? W - 74 : W - 28); var pages = new List<List<string>>();
             for (int i = 0; i < lines.Count; i += 3) pages.Add(lines.Skip(i).Take(3).ToList());
-            var u = new MsgWin { name = name, fi = face, pages = pages, t0 = Now, full = waitless, waitless = waitless };
+            var u = new MsgWin { name = name, fi = face, pages = pages, t0 = Now, full = waitless, waitless = waitless, emote = emote };
             u.draw = () =>
             {
                 float y = H - 54; Gfx.Box(4, y, W - 8, 50);
                 if (!string.IsNullOrEmpty(u.name)) { float w = Gfx.Measure(u.name, 9) + 12; Gfx.Box(8, y - 15, w, 16); Tx(u.name, 14, y - 12, "#ffe680", 9); }
                 var p = u.pg < u.pages.Count ? u.pages[u.pg] : new List<string>(); int all = p.Sum(l => l.Length);
-                int n = u.full ? 1000000000 : (int)Math.Floor((Now - u.t0) / 28);
+                int n = u.full ? 1000000000 : (int)Math.Floor((Now - u.t0) / (fast ? 7 : 28));
                 if (n >= all) u.full = true;
+                if (!string.IsNullOrEmpty(u.emote)) { if (u.fi != null) DrawEmote(u.emote, 36, y - 6); else DrawEmote(u.emote, W - 34, y - 20); }
                 float ox = u.fi != null ? 58 : 12;
                 if (u.fi != null) { Gfx.Img(u.fi, 9, y + 4, 42, 42, 1, false); Gfx.Frame(9, y + 4, 42, 42, new Color(1, 1, 1, 0.7f), 1); }
                 for (int i = 0; i < p.Count; i++) { var l = p[i]; Tx(l.Substring(0, Math.Max(0, Math.Min(l.Length, n))), ox, y + 7 + i * 13); n -= l.Length; }
@@ -86,7 +98,7 @@ namespace RPGAtelier
                 return;
             }
         }
-        async Task Message(string text, string name = "", Texture2D face = null) { var u = ShowMsg(text, name, false, face); await u.done; RmUI(u); }
+        async Task Message(string text, string name = "", Texture2D face = null, string emote = null) { var u = ShowMsg(text, name, false, face, emote); await u.done; RmUI(u); }
 
         // 選ぶまど
         async Task<int> Choose(List<CI> its, CO o)

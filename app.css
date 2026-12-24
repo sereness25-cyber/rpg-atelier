@@ -261,6 +261,10 @@ body.solo #playX { display: none; }
 
 #playDbg { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 60px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 16px; z-index: 5; }
 body.solo #playDbg { display: none; }
+#playFast { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 106px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 15px; z-index: 5; }
+#playFast.on { background: #ffe68088; color: #000; }
+body.solo #playFast { left: calc(var(--sl) + 14px); }
+@media (orientation: landscape) { #playFast { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 106px); } body.solo #playFast { right: calc(var(--sr) + 14px); } }
 @media (orientation: landscape) { #playDbg { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 60px); } }
 .cbtn.part { position: relative; } .cbtn .pdel { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 12px; opacity: .7; padding: 2px 4px; }
 .wmap { overflow: auto; border-radius: 12px; background: #1b1d2b; max-height: 70vh; } .wmap canvas { display: block; cursor: pointer; }

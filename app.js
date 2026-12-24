@@ -151,7 +151,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
+<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
@@ -170,7 +170,8 @@ const PLAYER_JS = `(${(() => {
   if (gd) {   // 書き出したファイルのとき
     const P = JSON.parse(gd.textContent), el = document.getElementById('play');
     showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el);
-    const go = () => { ENG.start(P, el.querySelector('#gameBox'), {}); };
+    const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
+    const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f) }); };
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
     const fh = () => document.documentElement.style.setProperty('--H', innerHeight + 'px'); addEventListener('resize', fh); fh();
   }
@@ -181,8 +182,8 @@ const Play = {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
     showScr('play'); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
-    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug();
-    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit }));
+    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
+    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f) }));
   },
 };
 

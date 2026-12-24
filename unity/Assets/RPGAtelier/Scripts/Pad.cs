@@ -11,7 +11,7 @@ namespace RPGAtelier
     public static class Pad
     {
         static bool init, legacyOff;
-        static PropertyInfo pCurrent, pDpad, pStick, pSouth, pEast, pWest, pNorth, pStart, pSelect, pUp, pDown, pLeft, pRight, pPressed;
+        static PropertyInfo pCurrent, pDpad, pStick, pSouth, pEast, pWest, pNorth, pStart, pSelect, pUp, pDown, pLeft, pRight, pPressed, pRS;
         static MethodInfo mRead;
 
         static void Init()
@@ -21,7 +21,7 @@ namespace RPGAtelier
             if (t == null) return;
             pCurrent = t.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
             pDpad = t.GetProperty("dpad"); pStick = t.GetProperty("leftStick");
-            pSouth = t.GetProperty("buttonSouth"); pEast = t.GetProperty("buttonEast"); pWest = t.GetProperty("buttonWest"); pNorth = t.GetProperty("buttonNorth");
+            pRS = t.GetProperty("rightShoulder"); pSouth = t.GetProperty("buttonSouth"); pEast = t.GetProperty("buttonEast"); pWest = t.GetProperty("buttonWest"); pNorth = t.GetProperty("buttonNorth");
             pStart = t.GetProperty("startButton"); pSelect = t.GetProperty("selectButton");
         }
         static bool Pressed(object ctl)
@@ -50,6 +50,7 @@ namespace RPGAtelier
                     if (Pressed(Get(pLeft, dp)) || v.x < -0.5f) o.Add("left");
                     if (Pressed(Get(pRight, dp)) || v.x > 0.5f) o.Add("right");
                     if (Pressed(Get(pSouth, g))) o.Add("a");
+                    if (Pressed(Get(pRS, g))) o.Add("fast");
                     if (Pressed(Get(pEast, g)) || Pressed(Get(pWest, g)) || Pressed(Get(pNorth, g)) || Pressed(Get(pStart, g)) || Pressed(Get(pSelect, g))) o.Add("b");
                     return;
                 }
@@ -59,6 +60,7 @@ namespace RPGAtelier
             try
             {
                 if (Input.GetKey(KeyCode.JoystickButton0)) o.Add("a");
+                if (Input.GetKey(KeyCode.JoystickButton5)) o.Add("fast");
                 if (Input.GetKey(KeyCode.JoystickButton1) || Input.GetKey(KeyCode.JoystickButton2) || Input.GetKey(KeyCode.JoystickButton3) || Input.GetKey(KeyCode.JoystickButton7)) o.Add("b");
                 // スティックと 十字キー (古い Input Manager の きまりの 軸)
                 float h = Input.GetAxisRaw("Horizontal"), vv = Input.GetAxisRaw("Vertical");

@@ -423,7 +423,7 @@ const CMDS = {
   item: { n: 'アイテム', i: '🎁', f: [{ k: 'id', t: 'item', l: 'アイテム' }, { k: 'n', t: 'num', l: 'かず (マイナスで へらす)' }], d: P => ({ id: (P.items[0] || {}).id, n: 1 }), s: (c, P) => `${nm(P.items, c.id)} ${c.n >= 0 ? '+' : ''}${c.n}` },
   gold: { n: 'お金', i: '💰', f: [{ k: 'n', t: 'num', l: 'ゴールド (マイナスで へらす)' }], d: () => ({ n: 50 }), s: c => `${c.n >= 0 ? '+' : ''}${c.n} G` },
   move: { n: '場所移動', i: '🚪', f: [{ k: 'pos', t: 'pos', l: 'いく場所' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], d: P => ({ map: P.maps[0].id, x: 0, y: 0, dir: '' }), s: (c, P) => `${nm(P.maps, c.map)} (${c.x}, ${c.y})` },
-  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'noJoin', t: 'bool', l: '敵が 仲間に ならない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'sel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }, { k: 'lv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99 }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
+  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'noJoin', t: 'bool', l: '敵が 仲間に ならない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'sel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }, { k: 'bgm', t: 'sel', l: 'BGM', opts: [['', 'いつもの (マップの設定・ボス戦は ボスの曲)'], ...BGMS] }, { k: 'lv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99 }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
   shop: { n: 'お店', i: '🏪', f: [{ k: 'items', t: 'itemsM', l: '売るもの' }], d: P => ({ items: P.items.filter(i => i.kind !== 'key').slice(0, 4).map(i => i.id) }), s: (c, P) => (c.items || []).map(id => nm(P.items, id)).join('・') },
   inn: { n: '宿屋', i: '🛏', f: [{ k: 'price', t: 'num', l: 'ねだん', min: 0 }], d: () => ({ price: 10 }), s: c => `${c.price}G` },
   sw: { n: 'スイッチ', i: '🔘', f: [{ k: 'n', t: 'sw', l: 'スイッチ', none: '(えらぶ)' }, { k: 'on', t: 'bool', l: 'ONにする (チェックなしで OFF)' }], d: () => ({ n: 1, on: true }), s: (c, P) => `${swName(P, c.n)} を ${c.on ? 'ON' : 'OFF'}`, note: 'スイッチは「イベントのページ」の条件に つかえます。' },
@@ -775,11 +775,12 @@ const Editor = {
     $('#nmOk', s).onclick = () => { const m = newMap(o.name || 'マップ', Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.fill); if (o.fill === 17) { m.bgm = 'dungeon'; m.bbg = 'cave'; } if (o.fill === 9 || o.fill === 10) m.bgm = 'town'; Editor.P.maps.push(m); Editor.m = m; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
   },
   mapSettings() {
-    const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini };
+    const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini, bbgm: m.bbgm || '' };
     const body = h('<div></div>');
     body.append(Form(o, [
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
       { k: 'bgm', t: 'sel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'sel', l: '戦闘の背景', opts: BBGS },
+      { k: 'bbgm', t: 'sel', l: '戦闘の BGM', opts: [['', 'たたかい (いつもの)'], ...BGMS] },
       { k: 'noMini', t: 'bool', l: 'このマップでは ミニマップを 出さない' },
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
       { k: 'list', t: 'enemies', l: '出てくる敵', max: 8, when: x => x.rate > 0 },
@@ -788,7 +789,7 @@ const Editor = {
     ], Editor.P));
     const s = sheet({ title: 'マップの設定', body, foot: `<button class="btn danger sm" id="msDel">🗑 けす</button><button class="btn sm" id="msDup">⧉ コピー</button><button class="btn pri" id="msOk">OK</button>` });
     $('#msOk', s).onclick = () => {
-      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0 }; if (o.noMini) m.noMini = true; else delete m.noMini;
+      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0 }; if (o.noMini) m.noMini = true; else delete m.noMini; if (o.bbgm) m.bbgm = o.bbgm; else delete m.bbgm;
       const W2 = Math.max(10, Math.min(100, o.w)), H2 = Math.max(8, Math.min(100, o.h));
       if (W2 !== m.w || H2 !== m.h) { const L0 = Array(W2 * H2).fill(m.L0[m.L0.length - 1] || 1), L1 = Array(W2 * H2).fill(0); for (let y = 0; y < Math.min(H2, m.h); y++) for (let x = 0; x < Math.min(W2, m.w); x++) { L0[y * W2 + x] = m.L0[y * m.w + x]; L1[y * W2 + x] = m.L1[y * m.w + x]; } m.L0 = L0; m.L1 = L1; m.w = W2; m.h = H2; m.events = m.events.filter(e => e.x < W2 && e.y < H2); }
       Editor.maps(); Editor.fit(true); Editor.save(); s.close();
@@ -899,7 +900,7 @@ const Editor = {
       box.append(nameList('races', 'rc', '敵の 種族 (ドラゴン・アンデッド など)。装備や わざの「とっこう」で その 種族に つよく できます', '＋ 種族を つくる', 'ドラゴン', id => clr(id, ['race', 'slay'])));
       box.append(nameList('els', 'el', 'じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)。わざ・敵の 弱点・装備で えらべます', '＋ 属性を つくる', 'ひかり', id => clr(id, ['el', 'weak', 'res', 'nul', 'elw', 'elr'])));
       box.append(nameList('wtypes', 'wt', 'ぶきの しゅるい (剣・弓・つえ など)。装備に つけて、わざの「この ぶきの ときだけ」に つかいます', '＋ ぶきの しゅるいを つくる', '剣', id => { [...P.items].forEach(o => { if (o.wtype === id) o.wtype = ''; }); P.skills.forEach(o => { if (o.needW) o.needW = o.needW.filter(x => x !== id); }); }));
-      const o4 = { spLv: P.spLv == null ? 1 : P.spLv, warpMenu: !!P.warpMenu, mini: !!P.mini }; box.append(h('<div class="sgrp">スキルポイント・ワープ</div>'), Form(o4, [{ k: 'spLv', t: 'num', l: 'レベルが 1 あがると もらえる SP', min: 0, max: 99 }, { k: 'warpMenu', t: 'bool', l: 'メニューの「きろく」から いつでも ワープできる' }, { k: 'mini', t: 'bool', l: '🧭 ミニマップを 右上に 出す' }], P, () => { P.spLv = o4.spLv | 0; P.warpMenu = !!o4.warpMenu; P.mini = !!o4.mini; Editor.save(); }));
+      const o4 = { spLv: P.spLv == null ? 1 : P.spLv, warpMenu: !!P.warpMenu, mini: !!P.mini, autoSave: !!P.autoSave, noFast: !!P.noFast }; box.append(h('<div class="sgrp">スキルポイント・ワープ</div>'), Form(o4, [{ k: 'spLv', t: 'num', l: 'レベルが 1 あがると もらえる SP', min: 0, max: 99 }, { k: 'warpMenu', t: 'bool', l: 'メニューの「きろく」から いつでも ワープできる' }, { k: 'mini', t: 'bool', l: '🧭 ミニマップを 右上に 出す' }, { k: 'autoSave', t: 'bool', l: '💾 マップを いどうしたら オートセーブ (「つづきから」で えらべる)' }, { k: 'noFast', t: 'bool', l: '⏩ 早送りボタンを 出さない' }], P, () => { P.spLv = o4.spLv | 0; P.warpMenu = !!o4.warpMenu; P.mini = !!o4.mini; P.autoSave = !!o4.autoSave; P.noFast = !!o4.noFast; Editor.save(); }));
       const o3 = { atkF: P.atkF || '' }; box.append(Form(o3, [{ k: 'atkF', t: 'formula', l: 'ふつうの こうげきの ダメージ 計算式 (みかたも てきも。からっぽ = いつもの)' }], P, () => { P.atkF = o3.atkF.trim(); Editor.save(); })); }
     box.append(h('<div class="sgrp">スイッチの名前 <small>(わかりやすく メモ)</small></div>'));
     const used = new Set(); const scan = L => (L || []).forEach(c => { if ((c.c === 'sw' || (c.c === 'if' && c.k === 'sw')) && c.n) used.add(c.n); (c.br || []).forEach(scan); }); P.maps.forEach(m => m.events.forEach(e => e.pages.forEach(p => { scan(p.cmds); if (p.cond && p.cond.sw) used.add(p.cond.sw); })));
