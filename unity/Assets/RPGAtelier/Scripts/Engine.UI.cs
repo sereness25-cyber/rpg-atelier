@@ -344,9 +344,9 @@ namespace RPGAtelier
             int i = await Choose(L.Select(w => new CI { t = w["n"].S }).ToList(), new CO { x = 12, y = 30, w = 180, title = "どこへ ワープする？", rows = 6 }); if (i < 0) return false;
             AU.SE("magic"); await Transfer(L[i]["map"].S, L[i]["x"].I, L[i]["y"].I, 0); warpFlag = true; return true;
         }
-        async Task Craft(JV ids)
+        async Task Craft(JV ids, JV ck = null)
         {
-            var RC = P["recipes"].Items.Where(r => ids.Count == 0 || ids.Items.Any(x => x.S == r["id"].S)).ToList(); if (RC.Count == 0) { await Message("つくれる ものが ない。"); return; }
+            var RC = P["recipes"].Items.Where(r => ids.Count == 0 || ids.Items.Any(x => x.S == r["id"].S)).ToList(); if (RC.Count == 0) { await Message(ck != null ? "りょうりできる ものが ない。" : "つくれる ものが ない。"); return; }
             var gw = GoldWin(); UI.Add(gw);
             try
             {
@@ -358,13 +358,193 @@ namespace RPGAtelier
                         string h = string.Join(" ", r["mats"].Items.Select(q => $"{IT(q["id"].S)?["name"].S ?? "?"}×{Math.Max(1, q["n"].I)}({st["items"][q["id"].S].I})"));
                         return new CI { ic = it?["icon"].S, t = (it != null ? it["name"].S : "?") + (r["outN"].I > 1 ? " ×" + r["outN"].I : ""), r = r["gold"].I > 0 ? r["gold"].I + "G" : "", dis = it == null || !ok, h = h != "" ? h : "ざいりょう なし" };
                     }).ToList();
-                    int i = await Choose(L, new CO { x = 4, y = 28, w = 210, help = true, title = "なにを つくる？", rows = 6 }); if (i < 0) break;
+                    int i = await Choose(L, new CO { x = 4, y = 28, w = 210, help = true, title = ck != null ? "なにを りょうりする？" : "なにを つくる？", rows = 6 }); if (i < 0) break;
                     var r0 = RC[i]; var it0 = IT(r0["out"].S); if (L[i].dis) { AU.SE("buzz"); continue; }
                     foreach (var q in r0["mats"].Items) st["items"][q["id"].S] = st["items"][q["id"].S].I - Math.Max(1, q["n"].I);
-                    st["gold"] = st["gold"].I - r0["gold"].I; st["items"][it0["id"].S] = st["items"][it0["id"].S].I + Math.Max(1, r0["outN"].I); AU.SE("item"); await Message($"{it0["name"].S}が できあがった！");
+                    st["gold"] = st["gold"].I - r0["gold"].I; int n = Math.Max(1, r0["outN"].I);
+                    if (ck != null)
+                    {
+                        RmUI(gw); int sc = await CookGame(it0["name"].S, Math.Max(1, Math.Min(3, ck["hard"].I > 0 ? ck["hard"].I : 1))); UI.Add(gw); SetV(ck["v"].I, sc);
+                        if (sc == 0) { AU.SE("miss"); await Message("こげてしまった…"); continue; }
+                        if (sc == 3) { n *= 2; st["items"][it0["id"].S] = st["items"][it0["id"].S].I + n; AU.SE("lvup"); await Message($"だいせいこう！ {it0["name"].S}が {n}こ できた！"); continue; }
+                    }
+                    st["items"][it0["id"].S] = st["items"][it0["id"].S].I + n; AU.SE("item"); await Message($"{it0["name"].S}が できあがった！");
                 }
             }
             finally { RmUI(gw); }
+        }
+        /* ---------- ミニゲーム ---------- */
+        void SetV(int n, int v) { if (n > 0) st["v"][n.ToString()] = v; }
+        static JV PickW(List<JV> L) { double tot = L.Sum(q => Math.Max(1, q["n"].I)), r = Rand() * tot; foreach (var q in L) { r -= Math.Max(1, q["n"].I); if (r < 0) return q; } return L[L.Count - 1]; }
+        static readonly float[] ZW = { 0, 0.3f, 0.2f, 0.13f };
+        async Task<int> CookGame(string name, int hard)
+        {
+            float zw = ZW[hard], zx = 0.5f, g = 0; int n = 0, hit = 0; double t0 = Now; var res = new List<bool>();
+            var u = new UIEl();
+            u.draw = () =>
+            {
+                float x0 = 30, y0 = 30, w = W - 60; Gfx.Box(x0, y0, w, 92); Tx("🍳 " + name, x0 + 8, y0 + 6, "#ffe680", 10); Tx("みどりの ところで A！", W / 2, y0 + 22, "#ffffff", 9, 1);
+                float gx = x0 + 16, gw = w - 32, gy = y0 + 40; Gfx.Rect(gx, gy, gw, 10, "#333333"); Gfx.Rect(gx + (zx - zw / 2) * gw, gy, zw * gw, 10, "#3ecf5a");
+                g = (float)(Math.Sin((Now - t0) / 1000 * (2.4 + hard + n * 0.6)) + 1) / 2; Gfx.Rect(gx + g * gw - 1, gy - 3, 2, 16, "#ff8a4a");
+                for (int i = 0; i < 3; i++) Tx(i >= res.Count ? "・" : res[i] ? "◎" : "×", W / 2 - 24 + i * 24, y0 + 64, i >= res.Count ? "#7a7f99" : res[i] ? "#3ecf5a" : "#ff5a5a", 12, 1);
+                for (int i = 0; i < 5; i++) { float fh = 4 + Mathf.Abs(Mathf.Sin(t * 9 + i)) * 4; Gfx.Rect(W / 2 - 20 + i * 10, y0 + 86 - fh, 4, fh, i % 2 == 1 ? "#ffb84a" : "#ff5a3a"); }
+            };
+            UI.Add(u);
+            try
+            {
+                for (; n < 3; n++) { zx = (float)(0.2 + Rand() * 0.6); t0 = Now; var k = await KeyIn(8000); bool ok = k == "a" && Math.Abs(g - zx) <= zw / 2; res.Add(ok); if (ok) hit++; AU.SE(ok ? "ok" : "miss"); await Sleep(350); }
+                await Sleep(300);
+            }
+            finally { RmUI(u); }
+            return hit;
+        }
+        // 釣り
+        async Task Fish(JV c)
+        {
+            var L = c["list"].Items.Where(q => IT(q["id"].S) != null).ToList(); if (L.Count == 0) { await Message("ここでは なにも つれそうにない。"); return; }
+            int hard = Math.Max(1, Math.Min(3, c["hard"].I > 0 ? c["hard"].I : 1)); double react = new[] { 0, 900, 650, 450 }[hard]; float zw = ZW[hard];
+            string ph = "ready"; float g = 0, zx = 0.5f; double t0 = Now; int got = 0;
+            var u = new UIEl();
+            u.draw = () =>
+            {
+                float x0 = 20, y0 = 20, w = W - 40, h = 120; Gfx.Box(x0, y0, w, h);
+                Gfx.Rect(x0 + 6, y0 + 50, w - 12, h - 56, "#1d4f8a"); for (int i = 0; i < 6; i++) Gfx.Rect(x0 + 14 + ((i * 47 + t * 12) % (w - 40)), y0 + 60 + (i * 13) % 50, 14, 1, "#ffffff", 0.25f);
+                float bx = W / 2, by = y0 + 82 + (ph == "bite" ? 5 : Mathf.Sin(t * 3) * 1.5f);
+                if (ph != "ready") { for (int i = 0; i < 12; i++) { float k = i / 12f; Gfx.Rect(x0 + 12 + (bx - x0 - 12) * k, y0 + 12 + (by - 3 - y0 - 12) * k, 1, 1, "#ffffff", 0.6f); } Gfx.Rect(bx - 3, by - 3, 6, 6, "#ff4a4a"); Gfx.Rect(bx - 3, by - 1, 6, 1, "#ffffff"); }
+                if (ph == "bite") Tx("！", bx, by - 22, "#ffe680", 16, 1);
+                string msg = ph == "ready" ? "A で なげる (B で やめる)" : ph == "wait" ? "まっている…" : ph == "bite" ? "いまだ！ A！" : "みどりの ところで A！";
+                Tx("🎣 釣り", x0 + 8, y0 + 6, "#ffe680", 10); Tx(msg, W / 2, y0 + 26, "#ffffff", 10, 1);
+                if (ph == "reel") { float gx = x0 + 20, gw = w - 40, gy = y0 + 40; Gfx.Rect(gx, gy, gw, 8, "#333333"); Gfx.Rect(gx + (zx - zw / 2) * gw, gy, zw * gw, 8, "#3ecf5a"); g = (float)(Math.Sin((Now - t0) / 1000 * (2 + hard)) + 1) / 2; Gfx.Rect(gx + g * gw - 1, gy - 3, 2, 14, "#ffffff"); }
+            };
+            UI.Add(u);
+            try
+            {
+                for (;;)
+                {
+                    ph = "ready"; var k = await KeyIn(600000); if (k != "a") break;
+                    AU.SE("cursor"); ph = "wait";
+                    var early = await KeyIn(1200 + Rand() * 2800);
+                    if (early == "b") break;
+                    if (early != null) { AU.SE("buzz"); RmUI(u); await Message("はやすぎた！ さかなが にげてしまった…"); UI.Add(u); }
+                    else
+                    {
+                        ph = "bite"; AU.SE("ok"); var k2 = await KeyIn(react);
+                        if (k2 != "a") { AU.SE("miss"); RmUI(u); await Message("にげられた…"); UI.Add(u); }
+                        else
+                        {
+                            ph = "reel"; zx = (float)(0.2 + Rand() * 0.6); t0 = Now; var k3 = await KeyIn(6000);
+                            bool ok = k3 == "a" && Math.Abs(g - zx) <= zw / 2; RmUI(u);
+                            if (ok) { var it = IT(PickW(L)["id"].S); st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; got++; AU.SE("item"); await Message($"{it["name"].S}を つりあげた！"); }
+                            else { AU.SE("miss"); await Message("いとが きれてしまった…"); }
+                            UI.Add(u);
+                        }
+                    }
+                    if (c["once"].B) break;
+                }
+            }
+            finally { RmUI(u); }
+            SetV(c["v"].I, got);
+        }
+        // ハイ＆ロー
+        static readonly string[] CARDN = { "", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K" };
+        void DrawCard(float x, float y, int n, int s, bool open)
+        {
+            Gfx.Box(x, y, 44, 60); Gfx.Rect(x + 3, y + 3, 38, 54, open ? "#fbf7ec" : "#7a3fd0");
+            if (!open) { Gfx.Rect(x + 7, y + 7, 30, 1, "#ffe680"); Gfx.Rect(x + 7, y + 52, 30, 1, "#ffe680"); Gfx.Rect(x + 7, y + 7, 1, 46, "#ffe680"); Gfx.Rect(x + 36, y + 7, 1, 46, "#ffe680"); return; }
+            string col = s == 1 || s == 2 ? "#d23a3a" : "#222222", S = new[] { "♠", "♥", "♦", "♣" }[s];
+            Tx(CARDN[n], x + 7, y + 6, col, 10); Tx(S, x + 22, y + 22, col, 16, 1); Tx(CARDN[n], x + 37, y + 44, col, 10, 2);
+        }
+        List<int> Bets(JV c) { var b = c["bets"].Items.Select(x => x.I).Where(x => x > 0).ToList(); return b.Count > 0 ? b : new List<int> { 10, 50, 100, 500 }; }
+        async Task HiLo(JV c)
+        {
+            int an = 0, asu = 0, bn = 0, bs = 0, pot = 0, win = 0, net = 0; bool bOpen = false, show = false;
+            var gw = GoldWin(); UI.Add(gw);
+            var u = new UIEl();
+            u.draw = () =>
+            {
+                Gfx.Box(20, 26, W - 40, 88); Tx("🃏 ハイ＆ロー", 28, 32, "#ffe680", 10);
+                if (show) { DrawCard(W / 2 - 60, 46, an, asu, true); DrawCard(W / 2 + 16, 46, bn, bs, bOpen); }
+                if (pot > 0) Tx($"{pot} G ({win}れんしょう)", W - 28, 33, "#ffffff", 8, 2);
+            };
+            try
+            {
+                for (;;)
+                {
+                    var BETS = Bets(c);
+                    var items = BETS.Select(b => new CI { t = $"{b} G かける", dis = st["gold"].I < b }).ToList(); items.Add(new CI { t = "やめる" });
+                    int bi = await Choose(items, new CO { title = "いくら かける？", x = 4, y = 28 });
+                    if (bi < 0 || bi >= BETS.Count) break;
+                    int bet = BETS[bi]; st["gold"] = st["gold"].I - bet; net -= bet; pot = bet; win = 0; an = 1 + (int)(Rand() * 13); asu = (int)(Rand() * 4); bOpen = false; show = true; UI.Add(u);
+                    for (;;)
+                    {
+                        int gs = await Choose(Items("⬆ 大きい", "⬇ 小さい"), new CO { alignR = true, x = W - 8, up = true, y = H - 4, cancel = false, title = $"つぎは {CARDN[an]} より…" });
+                        bn = 1 + (int)(Rand() * 13); while (bn == an && Rand() < 0.5) bn = 1 + (int)(Rand() * 13); bs = (int)(Rand() * 4); bOpen = true; AU.SE("cursor"); await Sleep(450);
+                        if (bn == an) { await Message("おなじ 数！ もう いちど。"); an = bn; asu = bs; bOpen = false; continue; }
+                        if ((gs == 0) == (bn > an))
+                        {
+                            pot *= 2; win++; AU.SE("item");
+                            if (win >= Math.Max(1, c["max"].I > 0 ? c["max"].I : 5)) { await Message($"{win}れんしょう！ これで おしまい。"); break; }
+                            int go = await Choose(Items($"つづける ({pot * 2} G を ねらう)", $"やめて {pot} G もらう"), new CO { alignR = true, x = W - 8, up = true, y = H - 4, cancel = false, title = "あたり！" });
+                            if (go == 1) break; an = bn; asu = bs; bOpen = false;
+                        }
+                        else { AU.SE("miss"); await Message("はずれ…"); pot = 0; break; }
+                    }
+                    if (pot > 0) { st["gold"] = st["gold"].I + pot; net += pot; AU.SE("lvup"); await Message($"{pot} G を てにいれた！"); }
+                    RmUI(u); show = false; pot = 0;
+                    if (c["once"].B) break;
+                }
+            }
+            finally { RmUI(u); RmUI(gw); }
+            SetV(c["v"].I, net);
+        }
+        // モンスター闘技場
+        async Task Arena(JV c)
+        {
+            var L = c["en"].Items.Select(x => EN(x.S)).Where(x => x != null).ToList(); if (L.Count < 2) { await Message("きょうは しあいが ないようだ。"); return; }
+            double Pw(JV e) => Math.Max(1, e["hp"].D * Math.Max(1, e["atk"].D - e["def"].D * 0.3) * Math.Sqrt(Math.Max(1, e["spd"].D)));
+            var gw = GoldWin(); UI.Add(gw); int wins = 0;
+            try
+            {
+                for (;;)
+                {
+                    int i1 = (int)(Rand() * L.Count), i2 = (int)(Rand() * (L.Count - 1)); if (i2 >= i1) i2++;
+                    var E = new[] { L[i1], L[i2] }; var hp = new[] { E[0]["hp"].I, E[1]["hp"].I }; var mx = new[] { Math.Max(1, hp[0]), Math.Max(1, hp[1]) }; var fl = new double[2];
+                    double p0 = Pw(E[0]) / (Pw(E[0]) + Pw(E[1])); var odds = new[] { Math.Max(1.1, Math.Round(0.95 / p0 * 10) / 10), Math.Max(1.1, Math.Round(0.95 / (1 - p0) * 10) / 10) };
+                    string txt = "";
+                    var u = new UIEl();
+                    u.draw = () =>
+                    {
+                        Gfx.Box(12, 24, W - 24, 128); Tx("🏟 モンスター闘技場", 20, 30, "#ffe680", 10);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float x = k == 1 ? W - 112 : 22; var img = G.Enemy(E[k]);
+                            if (img != null && (hp[k] > 0 || Mathf.FloorToInt(t * 8) % 2 == 0)) Gfx.Img(img, x + 10 + (Now < fl[k] ? (float)(Rand() - 0.5) * 4 : 0), 46, 64, 64, hp[k] > 0 ? 1 : 0.35f, false);
+                            Tx(E[k]["name"].S, x + 42, 112, "#ffffff", 9, 1); Gfx.Rect(x + 6, 124, 72, 4, "#333333"); Gfx.Rect(x + 6, 124, 72f * Math.Max(0, hp[k]) / mx[k], 4, hp[k] / (float)mx[k] > 0.3f ? "#3ecf5a" : "#ff5a5a"); Tx("×" + odds[k], x + 42, 132, "#ffe680", 9, 1);
+                        }
+                        Tx("VS", W / 2, 74, "#ff8a4a", 14, 1); if (txt != "") Tx(txt, W / 2, 140, "#ffffff", 9, 1);
+                    };
+                    UI.Add(u);
+                    int who = await Choose(Items($"{E[0]["name"].S} (×{odds[0]})", $"{E[1]["name"].S} (×{odds[1]})", "やめる"), new CO { title = "どちらが かつ？", alignR = true, x = W - 8, up = true, y = H - 4 });
+                    if (who < 0 || who > 1) { RmUI(u); break; }
+                    var BETS = Bets(c);
+                    int bi = await Choose(BETS.Select(b => new CI { t = $"{b} G", dis = st["gold"].I < b }).ToList(), new CO { title = "いくら かける？", alignR = true, x = W - 8, up = true, y = H - 4 });
+                    if (bi < 0) { RmUI(u); continue; }
+                    int bet = BETS[bi]; st["gold"] = st["gold"].I - bet; AU.SE("ok");
+                    int turn = E[0]["spd"].D * Rnd(0.7, 1.3) >= E[1]["spd"].D * Rnd(0.7, 1.3) ? 0 : 1;
+                    for (int r = 0; r < 60 && hp[0] > 0 && hp[1] > 0; r++)
+                    {
+                        var a = E[turn]; var d = E[1 - turn]; int dm = Math.Max(1, (int)Math.Round((a["atk"].D - d["def"].D * 0.5) * Rnd(0.8, 1.2) * (Rand() < 0.08 ? 2 : 1)));
+                        hp[1 - turn] -= dm; fl[1 - turn] = Now + 250; txt = $"{a["name"].S}の こうげき！ {dm}の ダメージ"; AU.SE("hit"); await Sleep(520); turn = 1 - turn;
+                    }
+                    int wi = hp[0] > 0 && (hp[1] <= 0 || hp[0] / (double)mx[0] >= hp[1] / (double)mx[1]) ? 0 : 1; txt = $"{E[wi]["name"].S}の かち！"; await Sleep(500);
+                    if (wi == who) { int gg = (int)Math.Floor(bet * odds[who]); st["gold"] = st["gold"].I + gg; wins++; AU.SE("lvup"); await Message($"あたり！ {gg} G を てにいれた！"); }
+                    else { AU.SE("miss"); await Message("はずれ…"); }
+                    RmUI(u);
+                    if (c["once"].B) break;
+                }
+            }
+            finally { RmUI(gw); }
+            SetV(c["v"].I, wins);
         }
         async Task LearnMenu(JV m)
         {

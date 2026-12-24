@@ -13,6 +13,8 @@ const ENG = (() => {
   const up = k => { held.delete(k); };
   const key = () => new Promise((ok, ng) => { if (!alive) return ng(QUIT); waiters.push([ok, ng]); });
   const sleep = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); setTimeout(() => (alive ? ok() : ng(QUIT)), ms); });
+  // ms の あいだに おされた キー (a か b)。なければ null
+  const keyIn = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok(null) : ng(QUIT); }, ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(k); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
   const sleepOrKey = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok() : ng(QUIT); }, ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
   const onKey = e => {
     if (!alive) return; if (e.key === 'F9' && e.type === 'keydown') { e.preventDefault(); debug(); return; }
@@ -260,6 +262,10 @@ const ENG = (() => {
     join: async c => { const a = A(c.a); if (!a) return; const n = [...st.party, ...RES()].filter(m => m.a === c.a).length;
       if (c.a[0] === '@' ? n >= Math.max(1, a.mon.jmax | 0) : n > 0) return; await addMember(c.a, c.lv || (c.a[0] === '@' ? a.lv : 0), a.name); },
     craft: async c => craft(c.ids),
+    cook: async c => craft(c.ids, c),
+    fish: async c => fish(c),
+    hilo: async c => hilo(c),
+    arena: async c => arena(c),
     warpreg: async c => { const W0 = st.warps || (st.warps = []), n = c.n || map.name, o = { n, map: map.id, x: st.x, y: st.y }, i = W0.findIndex(w => w.n === n); if (i >= 0) W0[i] = o; else W0.push(o); },
     warp: async c => { await warpMenu(); warpFlag = false; },
     job: async c => { const L = [...st.party, ...RES()].filter(m => !c.a || m.a === c.a); for (const m of L) { m.cls = c.cls || ''; if (c.reset) { m.lv = 1; m.exp = expFor(1, m); }
@@ -406,11 +412,151 @@ const ENG = (() => {
     const i = await choose(L.map(w => ({ t: w.n })), { x: 12, y: 30, w: 180, title: 'どこへ ワープする？', rows: 6 }); if (i < 0) return false; const w = L[i];
     AU.se('magic'); await transfer(w.map, w.x, w.y, 0); warpFlag = true; return true; };
   // 合成
-  const craft = async ids => { const RC = (P.recipes || []).filter(r => !ids || !ids.length || ids.includes(r.id)); if (!RC.length) return message('つくれる ものが ない。'); const gw = goldWin(); UI.push(gw);
+  /* ---------- ミニゲーム ---------- */
+  const setV = (n, v) => { if (n > 0) st.v[n] = v; };
+  const pickW = L => { const tot = L.reduce((a, q) => a + Math.max(1, q.n | 0), 0); let r = Math.random() * tot; for (const q of L) { r -= Math.max(1, q.n | 0); if (r < 0) return q; } return L[L.length - 1]; };
+  // 釣り: A で なげる → 「！」で すぐ A → ゲージの みどりで A
+  const fish = async c => {
+    const L = (c.list || []).filter(q => IT(q.id)); if (!L.length) return message('ここでは なにも つれそうにない。');
+    const hard = Math.max(1, Math.min(3, c.hard | 0 || 1)), react = [0, 900, 650, 450][hard], zw = [0, 0.3, 0.2, 0.13][hard];
+    const u = { ph: 'ready', t0: performance.now(), g: 0, zx: 0.5 };
+    u.draw = cc => {
+      const x0 = 20, y0 = 20, w = W - 40, h = 120; winBox(cc, x0, y0, w, h);
+      cc.fillStyle = '#1d4f8a'; cc.fillRect(x0 + 6, y0 + 50, w - 12, h - 56); cc.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 0; i < 6; i++) cc.fillRect(x0 + 14 + ((i * 47 + t * 12) % (w - 40)), y0 + 60 + (i * 13) % 50, 14, 1);
+      const bx = W / 2, by = y0 + 82 + (u.ph === 'bite' ? 5 : Math.sin(t * 3) * 1.5);
+      if (u.ph !== 'ready') { cc.strokeStyle = 'rgba(255,255,255,.6)'; cc.lineWidth = 0.7; cc.beginPath(); cc.moveTo(x0 + 12, y0 + 12); cc.lineTo(bx, by - 3); cc.stroke(); cc.fillStyle = '#ff4a4a'; cc.beginPath(); cc.arc(bx, by, 3, 0, Math.PI * 2); cc.fill(); cc.fillStyle = '#fff'; cc.fillRect(bx - 3, by - 1, 6, 1); }
+      if (u.ph === 'bite') tx(cc, '！', bx, by - 22, '#ffe680', 16, 'center');
+      const msg = { ready: 'A で なげる (B で やめる)', wait: 'まっている…', bite: 'いまだ！ A！', reel: 'みどりの ところで A！' }[u.ph] || '';
+      tx(cc, '🎣 釣り', x0 + 8, y0 + 6, '#ffe680', 10); tx(cc, msg, W / 2, y0 + 26, '#ffffff', 10, 'center');
+      if (u.ph === 'reel') { const gx = x0 + 20, gw = w - 40, gy = y0 + 40; cc.fillStyle = '#333'; cc.fillRect(gx, gy, gw, 8); cc.fillStyle = '#3ecf5a'; cc.fillRect(gx + (u.zx - zw / 2) * gw, gy, zw * gw, 8); const p = (Math.sin((performance.now() - u.t0) / 1000 * (2 + hard) ) + 1) / 2; u.g = p; cc.fillStyle = '#fff'; cc.fillRect(gx + p * gw - 1, gy - 3, 2, 14); }
+    };
+    UI.push(u); let got = 0;
+    try {
+      for (;;) {
+        u.ph = 'ready'; const k = await keyIn(600000); if (k !== 'a') break;
+        AU.se('cursor'); u.ph = 'wait'; let ok = false;
+        const early = await keyIn(1200 + Math.random() * 2800);
+        if (early === 'b') break;
+        if (early) { AU.se('buzz'); rmUI(u); await message('はやすぎた！ さかなが にげてしまった…'); UI.push(u); }
+        else {
+          u.ph = 'bite'; AU.se('ok'); const k2 = await keyIn(react);
+          if (k2 !== 'a') { AU.se('miss'); rmUI(u); await message('にげられた…'); UI.push(u); }
+          else {
+            u.ph = 'reel'; u.zx = 0.2 + Math.random() * 0.6; u.t0 = performance.now(); const k3 = await keyIn(6000);
+            ok = k3 === 'a' && Math.abs(u.g - u.zx) <= zw / 2;
+            rmUI(u);
+            if (ok) { const q = pickW(L), it = IT(q.id); st.items[it.id] = (st.items[it.id] || 0) + 1; got++; AU.se('item'); await message(`${it.name}を つりあげた！`); }
+            else { AU.se('miss'); await message('いとが きれてしまった…'); }
+            UI.push(u);
+          }
+        }
+        if (c.once) break;
+      }
+    } finally { rmUI(u); }
+    setV(c.v | 0, got);
+  };
+  // ハイ＆ロー: つぎの カードが 大きいか 小きいかを あてる。あたるたびに 2ばい
+  const CARDN = n => ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][n];
+  const drawCard = (cc, x, y, cd, open = true) => {
+    winBox(cc, x, y, 44, 60); cc.fillStyle = open ? '#fbf7ec' : '#7a3fd0'; rr(cc, x + 3, y + 3, 38, 54, 3); cc.fill();
+    if (!open) { cc.strokeStyle = '#ffe680'; cc.lineWidth = 1; rr(cc, x + 7, y + 7, 30, 46, 2); cc.stroke(); return; }
+    const red = cd.s === 1 || cd.s === 2, col = red ? '#d23a3a' : '#222'; const S = ['♠', '♥', '♦', '♣'][cd.s];
+    tx(cc, CARDN(cd.n), x + 7, y + 6, col, 10); tx(cc, S, x + 22, y + 22, col, 16, 'center'); tx(cc, CARDN(cd.n), x + 37, y + 44, col, 10, 'right');
+  };
+  const hilo = async c => {
+    const card = () => ({ n: 1 + Math.floor(Math.random() * 13), s: Math.floor(Math.random() * 4) });
+    const gw = goldWin(), u = { a: null, b: null, pot: 0, win: 0 }; UI.push(gw);
+    u.draw = cc => {
+      winBox(cc, 20, 26, W - 40, 88); tx(cc, '🃏 ハイ＆ロー', 28, 32, '#ffe680', 10);
+      if (u.a) drawCard(cc, W / 2 - 60, 46, u.a); drawCard(cc, W / 2 + 16, 46, u.b || {}, !!u.b);
+      if (u.pot) tx(cc, `${u.pot} G (${u.win}れんしょう)`, W - 28, 33, "#ffffff", 8, "right");
+    };
+    let net = 0;
+    try {
+      for (;;) {
+        const BETS = (c.bets && c.bets.length ? c.bets : [10, 50, 100, 500]).map(x => x | 0).filter(x => x > 0);
+        const bi = await choose(BETS.map(b => ({ t: `${b} G かける`, dis: st.gold < b })).concat([{ t: 'やめる' }]), { title: 'いくら かける？', x: 4, y: 28 });
+        if (bi < 0 || bi >= BETS.length) break;
+        const bet = BETS[bi]; st.gold -= bet; net -= bet; u.pot = bet; u.win = 0; u.a = card(); u.b = null; UI.push(u);
+        for (;;) {
+          const g = await choose(['⬆ 大きい', '⬇ 小さい'], { alignR: true, x: W - 8, up: true, y: H - 4, cancel: false, title: `つぎは ${CARDN(u.a.n)} より…` });
+          let nb = card(); while (nb.n === u.a.n && Math.random() < 0.5) nb = card(); u.b = nb; AU.se('cursor'); await sleep(450);
+          if (nb.n === u.a.n) { await message('おなじ 数！ もう いちど。'); u.a = nb; u.b = null; continue; }
+          if ((g === 0) === (nb.n > u.a.n)) {
+            u.pot *= 2; u.win++; AU.se('item');
+            if (u.win >= Math.max(1, c.max | 0 || 5)) { await message(`${u.win}れんしょう！ これで おしまい。`); break; }
+            const go = await choose([`つづける (${u.pot * 2} G を ねらう)`, `やめて ${u.pot} G もらう`], { alignR: true, x: W - 8, up: true, y: H - 4, cancel: false, title: 'あたり！' });
+            if (go === 1) break; u.a = nb; u.b = null;
+          } else { AU.se('miss'); await message('はずれ…'); u.pot = 0; break; }
+        }
+        if (u.pot) { st.gold += u.pot; net += u.pot; AU.se('lvup'); await message(`${u.pot} G を てにいれた！`); }
+        rmUI(u); u.a = null; u.pot = 0;
+        if (c.once) break;
+      }
+    } finally { rmUI(u); rmUI(gw); }
+    setV(c.v | 0, net);
+  };
+  // 闘技場: 2ひきの モンスターの どちらが かつかに お金を かける
+  const arena = async c => {
+    const L = (c.en || []).map(id => EN(id)).filter(Boolean); if (L.length < 2) return message('きょうは しあいが ないようだ。');
+    const pw = e => Math.max(1, (e.hp | 0) * Math.max(1, (e.atk | 0) - (e.def | 0) * 0.3) * Math.sqrt(Math.max(1, e.spd | 0)));
+    const gw = goldWin(); UI.push(gw); let wins = 0;
+    try {
+      for (;;) {
+        const i1 = Math.floor(Math.random() * L.length); let i2 = Math.floor(Math.random() * (L.length - 1)); if (i2 >= i1) i2++;
+        const F = [L[i1], L[i2]].map(e => ({ e, hp: e.hp | 0, mx: Math.max(1, e.hp | 0), fl: 0 })), p0 = pw(F[0].e) / (pw(F[0].e) + pw(F[1].e));
+        const odds = [p0, 1 - p0].map(p => Math.max(1.1, Math.round(0.95 / p * 10) / 10));
+        const u = { txt: '' };
+        u.draw = cc => {
+          winBox(cc, 12, 24, W - 24, 128); tx(cc, '🏟 モンスター闘技場', 20, 30, '#ffe680', 10);
+          F.forEach((f, k) => { const x = k ? W - 112 : 22, img = enemyCv(f.e, P); if (img && f.hp > 0 || (img && Math.floor(t * 8) % 2)) { cc.save(); cc.imageSmoothingEnabled = img.width > 64; cc.globalAlpha = f.hp > 0 ? 1 : 0.35; cc.drawImage(img, x + 10 + (performance.now() < f.fl ? (Math.random() - 0.5) * 4 : 0), 46, 64, 64); cc.restore(); }
+            tx(cc, f.e.name, x + 42, 112, '#ffffff', 9, 'center'); cc.fillStyle = '#333'; cc.fillRect(x + 6, 124, 72, 4); cc.fillStyle = f.hp / f.mx > 0.3 ? '#3ecf5a' : '#ff5a5a'; cc.fillRect(x + 6, 124, 72 * Math.max(0, f.hp) / f.mx, 4); tx(cc, `×${odds[k]}`, x + 42, 132, '#ffe680', 9, 'center'); });
+          tx(cc, 'VS', W / 2, 74, '#ff8a4a', 14, 'center'); if (u.txt) tx(cc, u.txt, W / 2, 140, '#ffffff', 9, 'center');
+        };
+        UI.push(u);
+        const who = await choose([`${F[0].e.name} (×${odds[0]})`, `${F[1].e.name} (×${odds[1]})`, 'やめる'], { title: 'どちらが かつ？', alignR: true, x: W - 8, up: true, y: H - 4 });
+        if (who < 0 || who > 1) { rmUI(u); break; }
+        const BETS = (c.bets && c.bets.length ? c.bets : [10, 50, 100, 500]).map(x => x | 0).filter(x => x > 0);
+        const bi = await choose(BETS.map(b => ({ t: `${b} G`, dis: st.gold < b })), { title: 'いくら かける？', alignR: true, x: W - 8, up: true, y: H - 4 });
+        if (bi < 0) { rmUI(u); continue; }
+        const bet = BETS[bi]; st.gold -= bet; AU.se('ok');
+        let turn = F[0].e.spd * rnd(0.7, 1.3) >= F[1].e.spd * rnd(0.7, 1.3) ? 0 : 1;
+        for (let r = 0; r < 60 && F[0].hp > 0 && F[1].hp > 0; r++) {
+          const A = F[turn], D = F[1 - turn]; const d = Math.max(1, Math.round((A.e.atk - D.e.def * 0.5) * rnd(0.8, 1.2) * (Math.random() < 0.08 ? 2 : 1)));
+          D.hp -= d; D.fl = performance.now() + 250; u.txt = `${A.e.name}の こうげき！ ${d}の ダメージ`; AU.se('hit'); await sleep(520); turn = 1 - turn;
+        }
+        const wi = F[0].hp > 0 && (F[1].hp <= 0 || F[0].hp / F[0].mx >= F[1].hp / F[1].mx) ? 0 : 1; u.txt = `${F[wi].e.name}の かち！`; await sleep(500);
+        if (wi === who) { const g = Math.floor(bet * odds[who]); st.gold += g; wins++; AU.se('lvup'); await message(`あたり！ ${g} G を てにいれた！`); }
+        else { AU.se('miss'); await message('はずれ…'); }
+        rmUI(u);
+        if (c.once) break;
+      }
+    } finally { rmUI(gw); }
+    setV(c.v | 0, wins);
+  };
+  // 料理: 火かげんの ゲージが うごくので、みどりで A を 3かい。あたった 数で できばえが きまる
+  const cookGame = async (name, hard) => {
+    const zw = [0, 0.3, 0.2, 0.13][hard], u = { n: 0, hit: 0, t0: performance.now(), g: 0, zx: 0.5, res: [] };
+    u.draw = cc => {
+      const x0 = 30, y0 = 30, w = W - 60; winBox(cc, x0, y0, w, 92); tx(cc, `🍳 ${name}`, x0 + 8, y0 + 6, '#ffe680', 10);
+      tx(cc, 'みどりの ところで A！', W / 2, y0 + 22, '#ffffff', 9, 'center');
+      const gx = x0 + 16, gw = w - 32, gy = y0 + 40; cc.fillStyle = '#333'; cc.fillRect(gx, gy, gw, 10); cc.fillStyle = '#3ecf5a'; cc.fillRect(gx + (u.zx - zw / 2) * gw, gy, zw * gw, 10);
+      const p = (Math.sin((performance.now() - u.t0) / 1000 * (2.4 + hard + u.n * 0.6)) + 1) / 2; u.g = p; cc.fillStyle = '#ff8a4a'; cc.fillRect(gx + p * gw - 1, gy - 3, 2, 16);
+      for (let i = 0; i < 3; i++) tx(cc, u.res[i] == null ? '・' : u.res[i] ? '◎' : '×', W / 2 - 24 + i * 24, y0 + 64, u.res[i] ? '#3ecf5a' : u.res[i] == null ? '#7a7f99' : '#ff5a5a', 12, 'center');
+      for (let i = 0; i < 5; i++) { const fx = W / 2 - 20 + i * 10, fh = 4 + Math.abs(Math.sin(t * 9 + i)) * 4; cc.fillStyle = i % 2 ? '#ffb84a' : '#ff5a3a'; cc.fillRect(fx, y0 + 86 - fh, 4, fh); }
+    };
+    UI.push(u);
+    try { for (; u.n < 3; u.n++) { u.zx = 0.2 + Math.random() * 0.6; u.t0 = performance.now(); const k = await keyIn(8000); const ok = k === 'a' && Math.abs(u.g - u.zx) <= zw / 2; u.res.push(ok); if (ok) u.hit++; AU.se(ok ? 'ok' : 'miss'); await sleep(350); } await sleep(300); }
+    finally { rmUI(u); }
+    return u.hit;
+  };
+  const craft = async (ids, ck) => { const RC = (P.recipes || []).filter(r => !ids || !ids.length || ids.includes(r.id)); if (!RC.length) return message(ck ? 'りょうりできる ものが ない。' : 'つくれる ものが ない。'); const gw = goldWin(); UI.push(gw);
     try { for (;;) { const L = RC.map(r => { const it = IT(r.out), ok = (r.mats || []).every(q => (st.items[q.id] | 0) >= (q.n || 1)) && st.gold >= (r.gold | 0);
           return { ic: it && it.icon, t: (it ? it.name : '?') + ((r.outN | 0) > 1 ? ' ×' + r.outN : ''), r: (r.gold | 0) ? r.gold + 'G' : '', dis: !it || !ok, h: (r.mats || []).map(q => `${(IT(q.id) || { name: '?' }).name}×${q.n || 1}(${st.items[q.id] | 0})`).join(' ') || 'ざいりょう なし' }; });
-        const i = await choose(L, { x: 4, y: 28, w: 210, help: true, title: 'なにを つくる？', rows: 6 }); if (i < 0) break; const r = RC[i], it = IT(r.out); if (L[i].dis) { AU.se('buzz'); continue; }
-        (r.mats || []).forEach(q => { st.items[q.id] -= q.n || 1; }); st.gold -= r.gold | 0; st.items[it.id] = (st.items[it.id] || 0) + Math.max(1, r.outN | 0); AU.se('item'); await message(`${it.name}が できあがった！`); } } finally { rmUI(gw); } };
+        const i = await choose(L, { x: 4, y: 28, w: 210, help: true, title: ck ? 'なにを りょうりする？' : 'なにを つくる？', rows: 6 }); if (i < 0) break; const r = RC[i], it = IT(r.out); if (L[i].dis) { AU.se('buzz'); continue; }
+        (r.mats || []).forEach(q => { st.items[q.id] -= q.n || 1; }); st.gold -= r.gold | 0; let n = Math.max(1, r.outN | 0);
+        if (ck) { rmUI(gw); const sc = await cookGame(it.name, Math.max(1, Math.min(3, ck.hard | 0 || 1))); UI.push(gw); setV(ck.v | 0, sc); if (sc === 0) { AU.se('miss'); await message('こげてしまった…'); continue; } if (sc === 3) { n *= 2; AU.se('lvup'); await message(`だいせいこう！ ${it.name}が ${n}こ できた！`); st.items[it.id] = (st.items[it.id] || 0) + n; continue; } }
+        st.items[it.id] = (st.items[it.id] || 0) + n; AU.se('item'); await message(`${it.name}が できあがった！`); } } finally { rmUI(gw); } };
   // わざを おぼえる (スキルポイント)
   const learnMenu = async m => { for (;;) { const C = spCands(m), sp = spOf(m); if (!C.length) { await message('おぼえられる わざが ない。'); return; }
       const j = await choose(C.map(({ sk, lv }) => { const has = (m.learned || []).includes(sk.id), rq = sk.req && SK(sk.req), rqOk = !rq || skillsAll(m).some(x => x.id === sk.req);

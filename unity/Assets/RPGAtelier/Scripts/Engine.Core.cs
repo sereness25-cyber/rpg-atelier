@@ -65,6 +65,16 @@ namespace RPGAtelier
             var tc = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + ms, tc)); return tc.Task;
         }
+        // ms の あいだに おされた キー (a か b)。なければ null
+        async Task<string> KeyIn(double ms)
+        {
+            if (!alive) throw new QuitException();
+            var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously), accept = k => k == "a" || k == "b" };
+            waiters.Add(w); var s = Sleep(ms);
+            var done = await Task.WhenAny(w.tcs.Task, s); waiters.Remove(w);
+            if (!alive) throw new QuitException();
+            return done == w.tcs.Task ? w.tcs.Task.Result : null;
+        }
         async Task SleepOrKey(double ms)
         {
             if (!alive) throw new QuitException();
@@ -581,6 +591,10 @@ namespace RPGAtelier
                         await AddMember(aid, c["lv"].I > 0 ? c["lv"].I : mon ? a["lv"].I : 0, a["name"].S); return null;
                     }
                 case "craft": await Craft(c["ids"]); return null;
+                case "cook": await Craft(c["ids"], c); return null;
+                case "fish": await Fish(c); return null;
+                case "hilo": await HiLo(c); return null;
+                case "arena": await Arena(c); return null;
                 case "warpreg":
                     {
                         if (!st["warps"].IsArr) st["warps"] = JV.Arr(); string n = c["n"].S != "" ? c["n"].S : map["name"].S; var o = JV.Obj(); o["n"] = n; o["map"] = map["id"].S; o["x"] = st["x"].I; o["y"] = st["y"].I;
