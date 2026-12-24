@@ -59,6 +59,39 @@ const tileCv = (id, f = 0) => {
   c = mkc(TS, TS); t.draw(c.getContext('2d'), f); TC.set(k, c); return c;
 };
 
+// つながる 地形: 水・道・砂などの ふちに となりの 地面を まぜて しぜんに つなげる (地図の データは そのまま、描くときだけ)
+// AC = つなげる 地形と 高さ (高い ほうが ひくい ほうに はみだす) / SOFTB = はみだす 地面 (森・岩山は 草)
+const AC = { 6: 0, 5: 1, 22: 1, 21: 2, 3: 4, 4: 4, 16: 5 }, SOFTB = { 1: 1, 2: 2, 24: 24, 17: 17, 7: 1, 8: 1 }, FOAM = { 5: 1, 6: 1 };
+const acSrc = (self, nb) => nb == null || nb < 0 || nb === self ? 0 : AC[nb] != null ? (AC[nb] > AC[self] ? nb : 0) : (SOFTB[nb] || 0);
+const acNoise = (i, s) => 3 + ((i * 5 + s * 7) % 4 === 0 ? 1 : 0) - ((i * 3 + s) % 5 === 0 ? 1 : 0);
+// どの ピクセルを どの となりから とるか (-1 = じぶん)。s: 上右下左の となり、d: 右上 右下 左下 左上
+const acPick = (x, y, s, d) => {
+  const dep = [acNoise(x, 0), acNoise(y, 1), acNoise(x, 2), acNoise(y, 3)], dist = [y, 15 - x, 15 - y, x];
+  let best = -1, bv = 99;
+  for (let k = 0; k < 4; k++) if (s[k] && dist[k] < dep[k] && dist[k] - dep[k] < bv) { bv = dist[k] - dep[k]; best = k; }
+  if (best >= 0) return best;
+  const R = 6, C = [[0, 1, 15 - R, R], [1, 2, 15 - R, 15 - R], [2, 3, R, 15 - R], [3, 0, R, R]];   // 2つの ふちが あいている かどは まるく
+  for (const [a, b, cx, cy] of C) if (s[a] && s[b]) { const inX = a === 1 || b === 1 ? x > cx : x < cx, inY = a === 2 || b === 2 ? y > cy : y < cy; if (inX && inY && (x - cx) ** 2 + (y - cy) ** 2 > (R - 2.5) ** 2) return dist[a] < dist[b] ? a : b; }
+  const D = [[0, 1, 15, 0], [1, 2, 15, 15], [2, 3, 0, 15], [3, 0, 0, 0]];   // かどだけ ちがう ときは 小さく かじる
+  for (let k = 0; k < 4; k++) { const [a, b, cx, cy] = D[k]; if (d[k] && !s[a] && !s[b] && (x - cx) ** 2 + (y - cy) ** 2 < 10) return 4 + k; }
+  return -1;
+};
+const ACC = new Map();
+// n = となりの タイル [上, 右, 下, 左, 右上, 右下, 左下, 左上] (-1 = 地図の そと)
+const tileAuto = (id, f, n) => {
+  if (AC[id] == null) return tileCv(id, f);
+  const s = [0, 1, 2, 3].map(k => acSrc(id, n[k])), d = [4, 5, 6, 7].map(k => acSrc(id, n[k]));
+  if (!s.some(Boolean) && !d.some(Boolean)) return tileCv(id, f);
+  const t = TILES[id], ff = t.anim ? f % t.anim : 0, key = id + ':' + ff + ':' + s.join(',') + ':' + d.join(','); let c = ACC.get(key); if (c) return c;
+  c = mkc(TS, TS); const x = c.getContext('2d'); x.drawImage(tileCv(id, ff), 0, 0); const im = x.getImageData(0, 0, TS, TS), src = [...s, ...d].map(k => k ? tileCv(k, ff).getContext('2d').getImageData(0, 0, TS, TS).data : null);
+  const bs = s.map(Boolean), ds = d.map(Boolean), band = new Uint8Array(256);
+  for (let yy = 0; yy < 16; yy++) for (let xx = 0; xx < 16; xx++) { const k = acPick(xx, yy, bs, ds); if (k < 0) continue; band[yy * 16 + xx] = 1; const i = (yy * 16 + xx) * 4, q = src[k]; im.data[i] = q[i]; im.data[i + 1] = q[i + 1]; im.data[i + 2] = q[i + 2]; im.data[i + 3] = 255; }
+  if (FOAM[id]) for (let yy = 0; yy < 16; yy++) for (let xx = 0; xx < 16; xx++) { if (band[yy * 16 + xx]) continue; const nb = (xx > 0 && band[yy * 16 + xx - 1]) || (xx < 15 && band[yy * 16 + xx + 1]) || (yy > 0 && band[(yy - 1) * 16 + xx]) || (yy < 15 && band[(yy + 1) * 16 + xx]); if (!nb) continue; const i = (yy * 16 + xx) * 4; im.data[i] = Math.round(im.data[i] * 0.4 + 230 * 0.6); im.data[i + 1] = Math.round(im.data[i + 1] * 0.4 + 244 * 0.6); im.data[i + 2] = Math.round(im.data[i + 2] * 0.4 + 255 * 0.6); }
+  x.putImageData(im, 0, 0); ACC.set(key, c); return c;
+};
+const acNb = (L, w, h, x, y) => [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([dx, dy]) => { const X = x + dx, Y = y + dy; return X < 0 || Y < 0 || X >= w || Y >= h ? -1 : L[Y * w + X]; });
+const tileAt0 = (m, x, y, f) => { const id = m.L0[y * m.w + x]; return AC[id] == null ? tileCv(id, f) : tileAuto(id, f, acNb(m.L0, m.w, m.h, x, y)); };
+
 /* ---------- キャラ ---------- */
 const outline = (c, col = '#18161f') => {
   const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), w = c.width, h = c.height, a = i => d.data[i * 4 + 3] > 40;

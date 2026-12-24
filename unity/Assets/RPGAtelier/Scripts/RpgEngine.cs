@@ -268,7 +268,7 @@ namespace RPGAtelier
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
                 {
                     float px = Mathf.Round(x * TS - camX), py = Mathf.Round(y * TS - camY);
-                    G.DrawTile(L0[y * mw0 + x], fr, px, py);
+                    G.DrawTileAuto(L0[y * mw0 + x], fr, px, py, GameData.Neighbors((X, Y) => L0[Y * mw0 + X], mw0, mh0, x, y));
                     int u = L1[y * mw0 + x]; if (u != 0 && G.tileInfo.TryGetValue(u, out var ti) && !ti.over) G.DrawTile(u, fr, px, py);
                 }
             var ch = new List<(float y, Action f)>();

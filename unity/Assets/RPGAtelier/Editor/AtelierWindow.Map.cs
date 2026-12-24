@@ -181,7 +181,8 @@ namespace RPGAtelier.Tools
                             int id = map[lk][y * w + x].I; if (id == 0 || !G.tileInfo.TryGetValue(id, out var ti)) continue;
                             var r = new Rect(area.x + x * ts, area.y + y * ts, ts, ts);
                             GUI.color = !evMode && layer == 0 && lk == "L1" ? new Color(1, 1, 1, 0.5f) : Color.white;
-                            GUI.DrawTextureWithTexCoords(r, G.tiles, new Rect(0.01f / tw, 1 - (ti.row + 1) * 16f / th + 0.01f / th, 15.98f / tw, 15.98f / th));
+                            var at = lk == "L0" ? G.TileAuto(id, 0, GameData.Neighbors((X, Y) => map["L0"][Y * w + X].I, w, h, x, y)) : null;
+                            if (at != null) GUI.DrawTexture(r, at); else GUI.DrawTextureWithTexCoords(r, G.tiles, new Rect(0.01f / tw, 1 - (ti.row + 1) * 16f / th + 0.01f / th, 15.98f / tw, 15.98f / th));
                         }
                 GUI.color = Color.white;
                 // イベント

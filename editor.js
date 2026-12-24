@@ -194,7 +194,7 @@ const pickPos = (P, mapId, x, y) => new Promise(ok => {
 });
 const drawMapTo = (c, m, P, o = {}) => {
   c.imageSmoothingEnabled = false; c.fillStyle = '#111'; c.fillRect(0, 0, m.w * 16, m.h * 16);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileCv(m.L0[y * m.w + x]); if (a) c.drawImage(a, x * 16, y * 16); const b = m.L1[y * m.w + x]; if (b) c.drawImage(tileCv(b), x * 16, y * 16); }
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16); const b = m.L1[y * m.w + x]; if (b) c.drawImage(tileCv(b), x * 16, y * 16); }
   if (o.events) m.events.forEach(ev => { const pg = ev.pages[0]; if (pg && pg.spr && pg.spr !== 'none') drawSprite(c, pg.spr, ev.x * 16, ev.y * 16, pg.dir || 0, 0, P); else { c.fillStyle = 'rgba(255,230,128,.45)'; c.fillRect(ev.x * 16 + 2, ev.y * 16 + 2, 12, 12); } });
 };
 
@@ -462,7 +462,7 @@ const Editor = {
     c.setTransform(d * z, 0, 0, d * z, d * Editor.ox, d * Editor.oy); c.imageSmoothingEnabled = false;
     const x0 = Math.max(0, Math.floor(-Editor.ox / z / 16)), y0 = Math.max(0, Math.floor(-Editor.oy / z / 16)), x1 = Math.min(m.w, Math.ceil((Editor.vw - Editor.ox) / z / 16)), y1 = Math.min(m.h, Math.ceil((Editor.vh - Editor.oy) / z / 16));
     const ev = Editor.tool === 'event', up = Editor.layer === 1 && !ev;
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileCv(m.L0[y * m.w + x], fr); if (a) c.drawImage(a, x * 16, y * 16); else { c.fillStyle = '#000'; c.fillRect(x * 16, y * 16, 16, 16); } }
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileAt0(m, x, y, fr); if (a) c.drawImage(a, x * 16, y * 16); else { c.fillStyle = '#000'; c.fillRect(x * 16, y * 16, 16, 16); } }
     if (up) { c.fillStyle = 'rgba(20,20,40,.25)'; c.fillRect(0, 0, m.w * 16, m.h * 16); }
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b, fr), x * 16, y * 16); }
     if (Editor.preview) { const p = Editor.preview; c.fillStyle = 'rgba(255,230,128,.35)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.strokeStyle = '#ffe680'; c.lineWidth = 1 / z * 2; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); }

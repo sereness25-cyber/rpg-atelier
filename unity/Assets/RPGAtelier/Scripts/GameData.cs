@@ -170,6 +170,65 @@ namespace RPGAtelier
             Gfx.Img(tiles, f * 16, t.row * 16, 16, 16, x, y, 16, 16);
         }
 
+        // ---------- つながる 地形 (data.js の tileAuto と おなじ: 水・道・砂などの ふちに となりの 地面を まぜる) ----------
+        static readonly Dictionary<int, int> AC = new Dictionary<int, int> { { 6, 0 }, { 5, 1 }, { 22, 1 }, { 21, 2 }, { 3, 4 }, { 4, 4 }, { 16, 5 } };
+        static readonly Dictionary<int, int> SOFTB = new Dictionary<int, int> { { 1, 1 }, { 2, 2 }, { 24, 24 }, { 17, 17 }, { 7, 1 }, { 8, 1 } };
+        static readonly int[][] NB8 = { new[] { 0, -1 }, new[] { 1, 0 }, new[] { 0, 1 }, new[] { -1, 0 }, new[] { 1, -1 }, new[] { 1, 1 }, new[] { -1, 1 }, new[] { -1, -1 } };
+        static int AcSrc(int self, int nb) { if (nb < 0 || nb == self) return 0; if (AC.TryGetValue(nb, out var h)) return h > AC[self] ? nb : 0; return SOFTB.TryGetValue(nb, out var b) ? b : 0; }
+        static int AcNoise(int i, int s) => 3 + ((i * 5 + s * 7) % 4 == 0 ? 1 : 0) - ((i * 3 + s) % 5 == 0 ? 1 : 0);
+        static int AcPick(int x, int y, bool[] s, bool[] d)
+        {
+            int[] dep = { AcNoise(x, 0), AcNoise(y, 1), AcNoise(x, 2), AcNoise(y, 3) }, dist = { y, 15 - x, 15 - y, x };
+            int best = -1, bv = 99;
+            for (int k = 0; k < 4; k++) if (s[k] && dist[k] < dep[k] && dist[k] - dep[k] < bv) { bv = dist[k] - dep[k]; best = k; }
+            if (best >= 0) return best;
+            const int R = 6; int[][] C = { new[] { 0, 1, 15 - R, R }, new[] { 1, 2, 15 - R, 15 - R }, new[] { 2, 3, R, 15 - R }, new[] { 3, 0, R, R } };
+            foreach (var c in C) { int a = c[0], b = c[1], cx = c[2], cy = c[3]; if (!s[a] || !s[b]) continue; bool inX = a == 1 || b == 1 ? x > cx : x < cx, inY = a == 2 || b == 2 ? y > cy : y < cy; if (inX && inY && (x - cx) * (x - cx) + (y - cy) * (y - cy) > (R - 2.5) * (R - 2.5)) return dist[a] < dist[b] ? a : b; }
+            int[][] D = { new[] { 0, 1, 15, 0 }, new[] { 1, 2, 15, 15 }, new[] { 2, 3, 0, 15 }, new[] { 3, 0, 0, 0 } };
+            for (int k = 0; k < 4; k++) { int a = D[k][0], b = D[k][1], cx = D[k][2], cy = D[k][3]; if (d[k] && !s[a] && !s[b] && (x - cx) * (x - cx) + (y - cy) * (y - cy) < 10) return 4 + k; }
+            return -1;
+        }
+        readonly Dictionary<string, Texture2D> acTex = new Dictionary<string, Texture2D>();
+        readonly Dictionary<long, Color32[]> tilePx = new Dictionary<long, Color32[]>();
+        // タイルの ピクセル (上から下の じゅん)
+        Color32[] TilePx(int id, int f)
+        {
+            long key = id * 16L + f; if (tilePx.TryGetValue(key, out var px)) return px;
+            var t = tileInfo[id]; var raw = tiles.GetPixels(f * 16, tiles.height - (t.row + 1) * 16, 16, 16); px = new Color32[256];
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) px[y * 16 + x] = raw[(15 - y) * 16 + x];
+            return tilePx[key] = px;
+        }
+        public static int[] Neighbors(Func<int, int, int> at, int w, int h, int x, int y)
+        {
+            var n = new int[8]; for (int k = 0; k < 8; k++) { int X = x + NB8[k][0], Y = y + NB8[k][1]; n[k] = X < 0 || Y < 0 || X >= w || Y >= h ? -1 : at(X, Y); } return n;
+        }
+        /// <summary>つなげた タイルの 絵 (つなげる ひつようが なければ null)</summary>
+        public Texture2D TileAuto(int id, int frame, int[] n)
+        {
+            if (!AC.ContainsKey(id) || !tileInfo.TryGetValue(id, out var t)) return null;
+            var s = new int[4]; var d = new int[4]; bool any = false;
+            for (int k = 0; k < 4; k++) { s[k] = AcSrc(id, n[k]); d[k] = AcSrc(id, n[4 + k]); if (s[k] != 0 && !tileInfo.ContainsKey(s[k])) s[k] = 0; if (d[k] != 0 && !tileInfo.ContainsKey(d[k])) d[k] = 0; any |= s[k] != 0 || d[k] != 0; }
+            if (!any) return null;
+            int ff = t.anim > 0 ? frame % t.anim : 0; string key = id + ":" + ff + ":" + string.Join(",", s) + ":" + string.Join(",", d);
+            if (acTex.TryGetValue(key, out var tex)) return tex;
+            var px = (Color32[])TilePx(id, ff).Clone(); var src = new Color32[8][]; for (int k = 0; k < 4; k++) { if (s[k] != 0) src[k] = TilePx(s[k], ff); if (d[k] != 0) src[4 + k] = TilePx(d[k], ff); }
+            bool[] bs = Array.ConvertAll(s, v => v != 0), ds = Array.ConvertAll(d, v => v != 0); var band = new bool[256];
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int k = AcPick(x, y, bs, ds); if (k < 0) continue; band[y * 16 + x] = true; var q = src[k][y * 16 + x]; q.a = 255; px[y * 16 + x] = q; }
+            if (id == 5 || id == 6)
+                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++)
+                    {
+                        if (band[y * 16 + x]) continue; bool nb = (x > 0 && band[y * 16 + x - 1]) || (x < 15 && band[y * 16 + x + 1]) || (y > 0 && band[(y - 1) * 16 + x]) || (y < 15 && band[(y + 1) * 16 + x]); if (!nb) continue;
+                        var c = px[y * 16 + x]; px[y * 16 + x] = new Color32((byte)Math.Round(c.r * 0.4 + 230 * 0.6), (byte)Math.Round(c.g * 0.4 + 244 * 0.6), (byte)Math.Round(c.b * 0.4 + 255 * 0.6), c.a);
+                    }
+            var outp = new Color32[256]; for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) outp[(15 - y) * 16 + x] = px[y * 16 + x];
+            tex = new Texture2D(16, 16, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; tex.SetPixels32(outp); tex.Apply(false);
+            return acTex[key] = tex;
+        }
+        public void DrawTileAuto(int id, int frame, float x, float y, int[] n)
+        {
+            var tex = TileAuto(id, frame, n); if (tex != null) Gfx.Img(tex, x, y, 16, 16, 1, false); else DrawTile(id, frame, x, y);
+        }
+
         // ---------- 計算 (data.js と おなじ) ----------
         public static double Rnd(double v) => Math.Floor(v + 0.5);   // Math.round
         static double GShape(string t) => t == "early" ? 0.55 : t == "late" ? 1.8 : 1;
