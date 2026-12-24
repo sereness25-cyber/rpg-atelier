@@ -74,6 +74,7 @@ namespace RPGAtelier.Tools
             GrowSkills(a, "skills");
             EditorGUILayout.Space(6);
             SpriteField("マップで 歩く すがた", a, "spr");
+            PopupJV("はじめの さくせん", a, "tac", Pairs(L("tacs")));
         }
 
         // 成長曲線と おぼえる わざ (仲間と、仲間に なる 敵で つかう)
@@ -156,6 +157,7 @@ namespace RPGAtelier.Tools
                 TextF("おきあがったときの ことば (からで いつもの)", e, "jmsg");
                 TextF("仲間に なったときの 名前 (からで 敵の 名前)", e, "jn");
                 IntF("仲間に なったときの レベル", e, "jlv", 1, 99);
+                PopupJV("仲間に なったときの さくせん", e, "jtac", Pairs(L("tacs")));
                 EditorGUILayout.LabelField("仲間に なったあとの 成長 (レベル1 = この敵の つよさ)", EditorStyles.miniBoldLabel);
                 GrowSkills(e, "jsk");
                 EditorGUILayout.LabelField("(おぼえる わざが からなら「つかう わざ」を レベル1から)", EditorStyles.miniLabel);

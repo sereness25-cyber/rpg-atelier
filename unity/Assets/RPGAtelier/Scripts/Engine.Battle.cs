@@ -84,9 +84,10 @@ namespace RPGAtelier
                     while (i < Party.Count)
                     {
                         var m = Party[i]; if (m["hp"].I <= 0) { acts[i] = null; i++; continue; }
+                        if (IsAuto(m)) { acts[i] = new Act { t = "auto" }; i++; continue; }
                         B.act = i; pw.hi = i; B.text = $"{StatOf(m).name}は どうする？";
                         var a = await PartyCmd(m, o.esc && !o.boss);
-                        if (a == null) { int j = i - 1; while (j >= 0 && Party[j]["hp"].I <= 0) j--; if (j >= 0) i = j; continue; }
+                        if (a == null) { int j = i - 1; while (j >= 0 && (Party[j]["hp"].I <= 0 || IsAuto(Party[j]))) j--; if (j >= 0) i = j; continue; }
                         if (a.t == "run")
                         {
                             B.act = -1; await Say($"{Leader()}たちは にげだした！", 500);
@@ -311,8 +312,33 @@ namespace RPGAtelier
             if (i >= 0 && i < L.Count && ok(L[i])) return L[i];
             var a = L.Where(ok).ToList(); return a.Count > 0 ? a[(int)Math.Floor(Rand() * a.Count)] : null;
         }
+        // さくせん (engine.js の TACS / aiAct と おなじ)
+        public static readonly string[][] TACS = { new[] { "manual", "めいれいする", "じぶんで コマンドを えらぶ" }, new[] { "attack", "どんどん せめる", "つよい わざで こうげき" }, new[] { "balance", "バランスよく", "こうげきも かいふくも" }, new[] { "heal", "かいふく だいじ", "みんなの HPを まもる" }, new[] { "save", "MPを せつやく", "わざを つかわない" } };
+        static bool IsAuto(JV m) => m["tac"].S != "" && m["tac"].S != "manual";
+        Act AiAct(JV m)
+        {
+            string tac = m["tac"].S; var ens = B.en.Select((b, i) => (b, i)).Where(x => x.b.hp > 0).ToList(); if (ens.Count == 0) return new Act { t = "guard" };
+            var L = tac == "save" ? new List<JV>() : SkillsOf(m).Where(k => k["mp"].I <= m["mp"].I).ToList(); var al = Party.Where(x => x["hp"].I > 0).ToList();
+            int weak = ens.OrderBy(x => x.b.hp).First().i, rndE = ens[(int)Math.Floor(Rand() * ens.Count)].i;
+            if (tac == "heal" || tac == "balance")
+            {
+                double th = tac == "heal" ? 0.6 : 0.35; var H2 = al.Where(x => x["hp"].I < StatOf(x).hp * th).ToList();
+                var ha = L.FirstOrDefault(k => k["kind"].S == "healall"); var h1 = L.Where(k => k["kind"].S == "heal").OrderByDescending(k => k["power"].I).FirstOrDefault();
+                if (H2.Count >= 2 && ha != null) return new Act { t = "skill", s = ha, tg = -1 };
+                if (H2.Count > 0 && (h1 != null || ha != null)) { var x = H2.OrderBy(q => (double)q["hp"].I / StatOf(q).hp).First(); return h1 != null ? new Act { t = "skill", s = h1, tg = Party.IndexOf(x) } : new Act { t = "skill", s = ha, tg = -1 }; }
+                var cu = L.FirstOrDefault(k => k["kind"].S == "cure"); var sick = al.FirstOrDefault(x => GetAil(x) != null);
+                if (cu != null && sick != null && (tac == "heal" || Rand() < 0.6)) return new Act { t = "skill", s = cu, tg = Party.IndexOf(sick) };
+            }
+            var atks = L.Where(k => k["kind"].S == "atk" || k["kind"].S == "all").OrderByDescending(k => k["power"].I * (k["kind"].S == "all" ? ens.Count : 1)).ToList();
+            var bufs = L.Where(k => k["kind"].S.Contains("buff")).ToList();
+            if (tac == "balance" && bufs.Count > 0 && Rand() < 0.15) { var k = bufs[(int)Math.Floor(Rand() * bufs.Count)]; string kd = k["kind"].S; return new Act { t = "skill", s = k, tg = kd == "buff" ? Party.IndexOf(m) : kd == "debuff" ? rndE : -1 }; }
+            double pAtk = tac == "attack" ? 0.75 : tac == "balance" ? 0.35 : 0;
+            if (atks.Count > 0 && Rand() < pAtk) { var k = atks[0]; return new Act { t = "skill", s = k, tg = k["kind"].S == "all" ? -1 : weak }; }
+            return new Act { t = "atk", tg = tac == "attack" ? weak : rndE };
+        }
         async Task DoAct(JV m, Act a, Func<string, double, Task> say)
         {
+            if (a.t == "auto") a = AiAct(m);
             var s = StatOf(m);
             if (a.t == "guard") { { var q = MemXY(m); AddFx("x:guard1", q.x, q.y); } AU.SE("shield"); await say($"{s.name}は みをまもっている。", 500); return; }
             if (a.t == "atk")

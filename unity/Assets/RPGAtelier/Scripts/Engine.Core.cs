@@ -111,7 +111,7 @@ namespace RPGAtelier
             var e = EN(id.Substring(1)); if (e == null) return null; string art = e["art"].S;
             var a = JV.Obj(); a["id"] = id; a["name"] = e["jn"].S != "" ? e["jn"].S : e["name"].S; a["mon"] = e;
             a["spr"] = e["jspr"].S != "" && e["jspr"].S != "none" ? e["jspr"].S : art.StartsWith("pc:") && G != null && G.PC(art.Substring(3)) != null ? art : ""; a["face"] = ""; a["lv"] = Math.Max(1, e["jlv"].I);
-            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = e["g"].IsObj ? e["g"] : JV.Obj();
+            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = e["g"].IsObj ? e["g"] : JV.Obj(); a["tac"] = e["jtac"].S;
             if (e["jsk"].IsArr && e["jsk"].Count > 0) { a["skills"] = e["jsk"]; return a; }
             var sk = JV.Arr(); foreach (var s in e["skills"].Items) { var o = JV.Obj(); o["s"] = s.S; o["lv"] = 1; sk.Add(o); } a["skills"] = sk; return a;
         }
@@ -160,7 +160,7 @@ namespace RPGAtelier
         JV NewMember(string aid, int lv)
         {
             var a = A(aid); if (a == null) return null;
-            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["wpn"] = ""; m["arm"] = ""; m["acc"] = "";
+            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["wpn"] = ""; m["arm"] = ""; m["acc"] = ""; m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
             m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
         }
         // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔

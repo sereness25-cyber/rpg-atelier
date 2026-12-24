@@ -170,6 +170,18 @@ namespace RPGAtelier
             };
             return o;
         }
+        // さくせん: 仲間ごとに 戦闘での うごき方を きめる
+        async Task TacMenu()
+        {
+            for (; ; )
+            {
+                string TN(JV m) { var t = TACS.FirstOrDefault(x => x[0] == (m["tac"].S != "" ? m["tac"].S : "manual")) ?? TACS[0]; return t[1]; }
+                int i = await Choose(Party.Select(m => new CI { t = StatOf(m).name, r = TN(m) }).ToList(), new CO { title = "だれの さくせん？", x = 12, y = 30, w = 216 }); if (i < 0) return;
+                var mm = Party[i]; int cur = Math.Max(0, Array.FindIndex(TACS, x => x[0] == (mm["tac"].S != "" ? mm["tac"].S : "manual")));
+                int j = await Choose(TACS.Select(x => new CI { t = x[1], h = x[2] }).ToList(), new CO { title = $"{StatOf(mm).name}の さくせん", x = 12, y = 30, w = 130, sel = cur, help = true }); if (j < 0) continue;
+                mm["tac"] = TACS[j][0]; AU.SE("ok");
+            }
+        }
         async Task<int> PickMember(string title, bool aliveOnly = false, int sel = 0)
         {
             var L = Party.Select(m => { var s = StatOf(m); return new CI { t = s.name, r = $"HP{m["hp"].I}/{s.hp}", dis = aliveOnly && m["hp"].I <= 0 }; }).ToList();
@@ -287,12 +299,13 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "ならびかえ", "クエスト", "ずかん", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82, rows = 9 });
+                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "ならびかえ", "さくせん", "クエスト", "ずかん", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82, rows = 10 });
                     if (k0 < 0) break;
                     if (k0 == 4) { await OrderMenu(); continue; }
-                    if (k0 == 5) { await QuestMenu(); continue; }
-                    if (k0 == 6) { await BookMenu(); continue; }
-                    int k = k0 > 6 ? k0 - 3 : k0;
+                    if (k0 == 5) { await TacMenu(); continue; }
+                    if (k0 == 6) { await QuestMenu(); continue; }
+                    if (k0 == 7) { await BookMenu(); continue; }
+                    int k = k0 > 7 ? k0 - 4 : k0;
                     if (k == 0)
                     {
                         for (;;)
