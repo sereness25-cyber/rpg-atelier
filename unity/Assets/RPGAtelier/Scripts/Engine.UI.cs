@@ -159,10 +159,11 @@ namespace RPGAtelier
                     Gfx.Box(x, y0, w - 2, hh);
                     if (i == o.hi) Gfx.Frame(x + 1, y0 + 1, w - 4, hh - 2, Gfx.Hex("#ffe680"), 1.5f);
                     bool dead = m["hp"].I <= 0;
-                    Tx(s.name, x + 5, y0 + 4, dead ? "#ff7a7a" : "#ffffff", 9);
+                    bool nar = n > 4; string nm = s.name; int mc = Math.Max(1, (int)((w - 8) / 8)); if (nar && nm.Length > mc) nm = nm.Substring(0, mc);
+                    Tx(nm, x + 5, y0 + 4, dead ? "#ff7a7a" : "#ffffff", nar ? 8 : 9);
                     Tx($"HP{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
                     Tx($"MP{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
-                    Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
+                    if (!nar) Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
                     if (B != null && !dead && B.mAil.TryGetValue(m, out var ai) && AILN.TryGetValue(ai.k, out var an)) Tx(an.n, x + w - 7, y0 + 4 + lh * 2, an.col, 8, 2);
                 }
             };
@@ -205,6 +206,43 @@ namespace RPGAtelier
             }
             return r;
         }
+        // ならびかえ (engine.js の orderMenu と おなじ): パーティの 2人を いれかえる
+        async Task OrderMenu()
+        {
+            for (;;)
+            {
+                if (Party.Count < 2) { await Message("ならびかえる なかまが いない。"); return; }
+                int a = await Choose(Party.Select((m, i) => new CI { t = $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "ならびかえ: 1人めを えらぶ" }); if (a < 0) return;
+                int b = await Choose(Party.Select((m, i) => new CI { t = (i == a ? "★ " : "") + $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれと いれかえる？" }); if (b < 0 || b == a) continue;
+                var t0 = Party[a]; Party[a] = Party[b]; Party[b] = t0; AU.SE("ok");
+            }
+        }
+        // なかまの 酒場 (engine.js の tavern と おなじ)
+        async Task Tavern()
+        {
+            var pw = PartyWin(false); UI.Add(pw);
+            try
+            {
+                for (;;)
+                {
+                    int k = await Choose(Items("なかまを くわえる", "なかまを あずける", "やめる"), new CO { x = 12, y = 30, w = 150, title = "なかまの 酒場" }); if (k < 0 || k == 2) break;
+                    if (k == 0)
+                    {
+                        if (Res.Count == 0) { await Message("あずけている なかまは いない。"); continue; }
+                        if (Party.Count >= PMax) { await Message("パーティが いっぱいです。\nさきに だれかを あずけてね。"); continue; }
+                        int i = await Choose(Res.Select(m => new CI { t = StatOf(m).name, r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれを くわえる？" }); if (i < 0) continue;
+                        var m0 = Res[i]; st["reserve"].RemoveAt(i); st["party"].Add(m0); AU.SE("lvup"); await Message($"{StatOf(m0).name}が パーティに くわわった！");
+                    }
+                    else
+                    {
+                        if (Party.Count <= 1 || Res.Count >= RMax) { await Message("これいじょう あずけられない。"); continue; }
+                        int i = await Choose(Party.Select(m => new CI { t = StatOf(m).name, r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれを あずける？" }); if (i < 0) continue;
+                        var m0 = Party[i]; st["party"].RemoveAt(i); Res.Add(m0); AU.SE("ok"); await Message($"{StatOf(m0).name}を 酒場に あずけた。");
+                    }
+                }
+            }
+            finally { RmUI(pw); }
+        }
         // クエスト (engine.js の questMenu と おなじ): すすめている ものを 上に。えらぶと せつめい
         async Task QuestMenu()
         {
@@ -224,10 +262,11 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "クエスト", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
+                    int k0 = await Choose(Items("どうぐ", "わざ", "そうび", "つよさ", "ならびかえ", "クエスト", "セーブ", "タイトルへ"), new CO { x = 4, y = 4, w = 82 });
                     if (k0 < 0) break;
-                    if (k0 == 4) { await QuestMenu(); continue; }
-                    int k = k0 > 4 ? k0 - 1 : k0;
+                    if (k0 == 4) { await OrderMenu(); continue; }
+                    if (k0 == 5) { await QuestMenu(); continue; }
+                    int k = k0 > 5 ? k0 - 2 : k0;
                     if (k == 0)
                     {
                         for (;;)
@@ -339,7 +378,7 @@ namespace RPGAtelier
                 if (!await AskYN($"たびの やどやへ ようこそ。ひとばん {price}ゴールドです。とまりますか？")) { await Message("また どうぞ。"); return; }
                 if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです…"); return; }
                 st["gold"] = st["gold"].I - price; await FadeTo(1, 500); AU.SE("inn");
-                foreach (var m in Party) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; }
+                foreach (var m in Party.Concat(Res).ToList()) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; }
                 await Sleep(1600); await FadeTo(0, 500); await Message("おはようございます。いってらっしゃい！");
             }
             finally { RmUI(gw); }

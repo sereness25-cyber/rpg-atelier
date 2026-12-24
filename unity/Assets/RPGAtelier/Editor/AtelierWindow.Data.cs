@@ -223,7 +223,9 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("スタート地点", $"{NameOf(P["maps"], s["map"].S)} ({s["x"].I}, {s["y"].I})");
             if (GUILayout.Button("🎯 マップで えらぶ", GUILayout.Width(130))) Do(() => StartPick(s));
             EditorGUILayout.EndHorizontal();
-            MultiF("はじめの 仲間 (4人まで)", P, "party", "actors", 4);
+            int pm = P["pmax"].I > 0 ? Mathf.Min(6, P["pmax"].I) : 4, pm2 = EditorGUILayout.IntSlider("パーティの 人数", pm, 1, 6); if (pm2 != pm) Set(P, "pmax", pm2);
+            int rm = P["rmax"].IsNull ? 99 : P["rmax"].I, rm2 = EditorGUILayout.IntSlider("酒場に あずけられる 人数 (0で なし)", rm, 0, 99); if (rm2 != rm) Set(P, "rmax", rm2);
+            MultiF($"はじめの 仲間 ({pm2}人まで)", P, "party", "actors", pm2);
             IntF("はじめの お金", P, "gold", 0, 9999999);
             PopupJV("むずかしさ", P, "diff", Pairs(L("diffs")));
             EditorGUILayout.Space(8);

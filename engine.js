@@ -22,6 +22,7 @@ const ENG = (() => {
   /* ---------- データの計算 ---------- */
   const A = id => P.actors.find(a => a.id === id), EN = id => P.enemies.find(e => e.id === id), IT = id => P.items.find(i => i.id === id), SK = id => P.skills.find(s => s.id === id);
   const expFor = (lv, m) => expNeed(m && A(m.a), lv);
+  const RES = () => st.reserve || (st.reserve = []);
   const stat = m => {
     const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' }, l = m.lv - 1, w = IT(m.wpn), r = IT(m.arm);
     const bn = m.bn || {};
@@ -172,6 +173,7 @@ const ENG = (() => {
     battle: async c => { const r = await battle(c.en || [], { esc: !c.noEsc, boss: c.boss, bg: c.bg || map.bbg, lv: c.lv | 0, fixed: true }); if (r === 'lose') { if (c.cont) { st.party.forEach(m => (m.hp = Math.max(1, m.hp))); return; } await gameOver(); return 'stop'; } },
     shop: c => shop(c.items || []),
     inn: c => inn(c.price || 0),
+    tavern: () => tavern(),
     sw: c => { st.sw[c.n] = !!c.on; refresh(); },
     self: (c, e) => { if (e) st.self[skey(e, c.k)] = !!c.on; refresh(); },
     hp: async c => { const L = c.a ? st.party.filter(m => m.a === c.a) : st.party, k = c.k === 'mp' ? 'mp' : 'hp', n = c.n | 0; for (const m of L) { const s = stat(m); m[k] = Math.max(k === 'hp' && !c.kill && m.hp > 0 ? 1 : 0, Math.min(s[k], m[k] + n)); } if (n > 0) { AU.se('heal'); flashA = 0.3; } else if (n < 0) { AU.se('hit'); shakeT = 0.25; } if (st.party.length && st.party.every(m => m.hp <= 0)) { await gameOver(); return 'stop'; } },
@@ -186,10 +188,10 @@ const ENG = (() => {
       if (q) return; Q.push({ n, d: c.desc || '', done: false }); if (c.show !== false) { AU.se('item'); await message(`📜 クエスト「${n}」を うけた！`); }
     },
     timer: c => { st.timer = c.k === 'stop' ? null : { t: Math.max(1, c.t | 0), sw: c.sw | 0 }; },
-    join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a)) return; if (st.party.length >= 4) return message('なかまが いっぱいで くわわれなかった…'); st.party.push(newMember(c.a, c.lv)); AU.se('lvup'); await message(`${a.name}が なかまに くわわった！`); },
-    leave: async c => { const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
-    heal: async () => { st.party.forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
-    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a); else if (c.k === 'quest') { const q = (st.quests || []).find(x => x.n === (c.qn || '').trim()); ok = c.qs === 'none' ? !q : c.qs === 'doing' ? !!q && !q.done : !!q && !!q.done; } else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
+    join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a) || RES().some(m => m.a === c.a)) return; if (st.party.length >= PMAX(P)) { if (RES().length >= RMAX(P)) return message('なかまが いっぱいで くわわれなかった…'); RES().push(newMember(c.a, c.lv)); AU.se('lvup'); return message(`${a.name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)`); } st.party.push(newMember(c.a, c.lv)); AU.se('lvup'); await message(`${a.name}が なかまに くわわった！`); },
+    leave: async c => { const ri = RES().findIndex(m => m.a === c.a); if (ri >= 0) { const n = stat(RES()[ri]).name; RES().splice(ri, 1); return message(`${n}が パーティから はなれた`); } const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
+    heal: async () => { [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
+    if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a) || RES().some(m => m.a === c.a); else if (c.k === 'quest') { const q = (st.quests || []).find(x => x.n === (c.qn || '').trim()); ok = c.qs === 'none' ? !q : c.qs === 'doing' ? !!q && !q.done : !!q && !!q.done; } else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
     se: c => AU.se(c.s),
     bgm: c => AU.bgm(c.s),
     wait: c => sleep((c.t || 1) * 1000),
@@ -264,11 +266,40 @@ const ENG = (() => {
   };
   const askYN = async q => { const w = showMsg(q, '', true); const i = await choose(['はい', 'いいえ'], { alignR: true, x: W - 8, up: true, y: H - 58 }); rmUI(w); return i === 0; };
   const goldWin = () => ({ draw: c => { winBox(c, W - 84, 4, 80, 20); tx(c, `${st.gold} G`, W - 12, 9, '#ffe680', 10, 'right'); } });
-  const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { const n = st.party.length, w = (W - 8) / Math.max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), x = 4 + i * w; winBox(c, x, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, x + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } const dead = m.hp <= 0; tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', 9); tx(c, `HP${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `MP${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); tx(c, `L${m.lv}`, x + w - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.ail && m.hp > 0) { const A = AILS.find(z => z[0] === m.ail.k); if (A) tx(c, A[1], x + w - 7, y0 + 4 + lh * 2, A[2], 8, 'right'); } }); }; return o; };
+  const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { const n = st.party.length, w = (W - 8) / Math.max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), x = 4 + i * w; winBox(c, x, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, x + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } const dead = m.hp <= 0, nar = n > 4; c.save(); c.beginPath(); c.rect(x + 2, y0, w - 6, hh); c.clip(); tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', nar ? 8 : 9); c.restore(); tx(c, `HP${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `MP${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); if (!nar) tx(c, `L${m.lv}`, x + w - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.ail && m.hp > 0) { const A = AILS.find(z => z[0] === m.ail.k); if (A) tx(c, A[1], x + w - 7, y0 + 4 + lh * 2, A[2], 8, 'right'); } }); }; return o; };
 
   const pickMember = async (title, o = {}) => { const i = await choose(st.party.map(m => { const s = stat(m); return { t: s.name, r: `HP${m.hp}/${s.hp}`, dis: o.alive && m.hp <= 0 }; }), { title, x: 4, y: 24, sel: o.sel }); return i; };
 
   /* ---------- メニュー ---------- */
+  // ならびかえ: パーティの 2人を えらんで いれかえる
+  const orderMenu = async () => {
+    for (;;) {
+      if (st.party.length < 2) { await message('ならびかえる なかまが いない。'); return; }
+      const lab = (m, i) => ({ t: `${i + 1}. ${stat(m).name}`, r: `L${m.lv}` });
+      const a = await choose(st.party.map(lab), { x: 12, y: 30, w: 216, title: 'ならびかえ: 1人めを えらぶ' }); if (a < 0) return;
+      const b = await choose(st.party.map((m, i) => ({ ...lab(m, i), t: (i === a ? '★ ' : '') + lab(m, i).t })), { x: 12, y: 30, w: 216, title: 'だれと いれかえる？' }); if (b < 0 || b === a) continue;
+      [st.party[a], st.party[b]] = [st.party[b], st.party[a]]; AU.se('ok');
+    }
+  };
+  // なかまの 酒場: あずけた なかま (st.reserve) を くわえる / あずける
+  const tavern = async () => {
+    const pw = partyWin(); UI.push(pw);
+    try {
+      for (;;) {
+        const k = await choose(['なかまを くわえる', 'なかまを あずける', 'やめる'], { x: 12, y: 30, w: 150, title: 'なかまの 酒場' }); if (k < 0 || k === 2) break;
+        if (k === 0) {
+          if (!RES().length) { await message('あずけている なかまは いない。'); continue; }
+          if (st.party.length >= PMAX(P)) { await message('パーティが いっぱいです。\nさきに だれかを あずけてね。'); continue; }
+          const i = await choose(RES().map(m => ({ t: stat(m).name, r: `L${m.lv}` })), { x: 12, y: 30, w: 216, title: 'だれを くわえる？' }); if (i < 0) continue;
+          const m = RES().splice(i, 1)[0]; st.party.push(m); AU.se('lvup'); await message(`${stat(m).name}が パーティに くわわった！`);
+        } else {
+          if (st.party.length <= 1 || RES().length >= RMAX(P)) { await message('これいじょう あずけられない。'); continue; }
+          const i = await choose(st.party.map(m => ({ t: stat(m).name, r: `L${m.lv}` })), { x: 12, y: 30, w: 216, title: 'だれを あずける？' }); if (i < 0) continue;
+          const m = st.party.splice(i, 1)[0]; RES().push(m); AU.se('ok'); await message(`${stat(m).name}を 酒場に あずけた。`);
+        }
+      }
+    } finally { rmUI(pw); }
+  };
   // クエスト: すすめている ものを 上に。えらぶと せつめい
   const questMenu = async () => {
     for (;;) {
@@ -290,12 +321,13 @@ const ENG = (() => {
   };
   const itemList = filt => Object.entries(st.items).filter(([id, n]) => n > 0 && IT(id) && (!filt || filt(IT(id)))).map(([id, n]) => ({ id, t: IT(id).name, r: '×' + n, h: IT(id).desc }));
   const menu = async () => {
-    busy = true; AU.se('ok'); const pw = partyWin(), gw = goldWin(); UI.push(pw, gw);
+    busy = true; AU.se('ok'); let pw = partyWin(); const gw = goldWin(); UI.push(pw, gw);
     try {
       for (;;) {
-        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'クエスト', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82 });
-        if (k0 === 4) { await questMenu(); continue; }
-        const k = k0 > 4 ? k0 - 1 : k0;
+        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'ならびかえ', 'クエスト', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82 });
+        if (k0 === 4) { await orderMenu(); rmUI(pw); UI.push(pw = partyWin()); continue; }
+        if (k0 === 5) { await questMenu(); continue; }
+        const k = k0 > 5 ? k0 - 2 : k0;
         if (k < 0) break;
         if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m); if (!L.length) { await message('つかえる わざが ない。'); continue; } const j = await choose(L.map(s => ({ t: s.name, r: s.mp + 'MP', dis: !(s.kind === 'heal' || s.kind === 'healall') || m.mp < s.mp || m.hp <= 0, h: s.desc })), { x: 4, y: 4, w: 150, help: true }); if (j < 0) continue; const s = L[j]; const tg = s.kind === 'heal' ? await pickMember(`${s.name}を だれに？`, { alive: true }) : 0; if (tg < 0) continue; m.mp -= s.mp; (s.kind === 'heal' ? [st.party[tg]] : st.party.filter(x => x.hp > 0)).forEach(x => { x.hp = Math.min(stat(x).hp, x.hp + s.power); }); AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
@@ -326,7 +358,7 @@ const ENG = (() => {
     try {
       if (!(await askYN(`たびの やどやへ ようこそ。ひとばん ${price}ゴールドです。とまりますか？`))) return message('また どうぞ。');
       if (st.gold < price) { AU.se('buzz'); return message('お金が たりないようです…'); }
-      st.gold -= price; await fadeTo(1, 500); AU.se('inn'); st.party.forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); await sleep(1600); await fadeTo(0, 500); await message('おはようございます。いってらっしゃい！');
+      st.gold -= price; await fadeTo(1, 500); AU.se('inn'); [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); await sleep(1600); await fadeTo(0, 500); await message('おはようございます。いってらっしゃい！');
     } finally { rmUI(gw); }
   };
 
@@ -511,7 +543,7 @@ const ENG = (() => {
   const SAVE = () => 'rpgatelier-save:' + P.id + (opts.test ? ':test' : '');
   const save = () => { try { localStorage.setItem(SAVE(), JSON.stringify(st)); } catch {} };
   const hasSave = () => { try { return !!localStorage.getItem(SAVE()); } catch { return false; } };
-  const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, v: {}, steps: 0 });
+  const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).slice(0, PMAX(P)).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, v: {}, steps: 0 });
   const title = async () => {
     mode = 'title'; busy = true; UI = []; fadeA = 0; B = null; AU.bgm(P.title.bgm || 'title');
     for (;;) {

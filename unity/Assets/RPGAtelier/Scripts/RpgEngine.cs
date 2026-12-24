@@ -39,7 +39,7 @@ namespace RPGAtelier
         {
             var s = JV.Obj();
             s["map"] = P["start"]["map"]; s["x"] = P["start"]["x"].I; s["y"] = P["start"]["y"].I; s["dir"] = 0;
-            s["party"] = JV.Arr(P["party"].Items.Select(id => NewMember(id.S, 0)).Where(m => m != null));
+            s["party"] = JV.Arr(P["party"].Items.Take(PMax).Select(id => NewMember(id.S, 0)).Where(m => m != null));
             s["items"] = JV.Obj(); s["gold"] = P["gold"].I; s["sw"] = JV.Obj(); s["self"] = JV.Obj(); s["v"] = JV.Obj(); s["steps"] = 0;
             return s;
         }

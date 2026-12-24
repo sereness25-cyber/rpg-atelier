@@ -149,6 +149,9 @@ const MONS = [["m_flowerslime", "花スライム", 0], ["m_mushroom", "おばけ
 const MONW = MONS.filter(a => a[2]).map(a => [a[0], a[1]]);
 const MONB = new Set(MONS.map(a => a[0]));
 const PCN = Object.fromEntries([...PCHARS, ...PFONLY, ...MONS.map(a => [a[0], a[1]])]);
+// パーティの 人数 (1〜6) と 酒場に あずけられる 人数 (0〜99)
+const PMAX = P => Math.max(1, Math.min(6, (P && P.pmax) || 4));
+const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 99;
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
 const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ'];

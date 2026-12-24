@@ -109,6 +109,10 @@ namespace RPGAtelier
         JV IT(string id) => Find(P["items"], id);
         JV SK(string id) => Find(P["skills"], id);
         List<JV> Party => st["party"].Items;
+        // 酒場に あずけた なかま、パーティの 人数 (1〜6)、あずけられる 人数 (0〜99)  (data.js の RES / PMAX / RMAX と おなじ)
+        List<JV> Res { get { if (!st["reserve"].IsArr) st["reserve"] = JV.Arr(); return st["reserve"].Items; } }
+        int PMax => Math.Max(1, Math.Min(6, P["pmax"].I > 0 ? P["pmax"].I : 4));
+        int RMax => P["rmax"].IsNull ? 99 : Math.Max(0, Math.Min(99, P["rmax"].I));
         int ExpFor(int lv, JV m) => GameData.ExpNeed(m != null ? A(m["a"].S) : null, lv);
         Stat StatOf(JV m)
         {
@@ -520,18 +524,25 @@ namespace RPGAtelier
                 case "self": if (e != null) st["self"][SelfKey(e, c["k"].S)] = c["on"].B; Refresh(); return null;
                 case "join":
                     {
-                        var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S)) return null;
-                        if (Party.Count >= 4) { await Message("なかまが いっぱいで くわわれなかった…"); return null; }
+                        var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S) || Res.Any(m => m["a"].S == c["a"].S)) return null;
+                        if (Party.Count >= PMax)
+                        {
+                            if (Res.Count >= RMax) { await Message("なかまが いっぱいで くわわれなかった…"); return null; }
+                            st["reserve"].Add(NewMember(c["a"].S, c["lv"].I)); AU.SE("lvup"); await Message($"{a["name"].S}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)"); return null;
+                        }
                         st["party"].Add(NewMember(c["a"].S, c["lv"].I)); AU.SE("lvup"); await Message($"{a["name"].S}が なかまに くわわった！");
                         return null;
                     }
                 case "leave":
                     {
+                        int ri = Res.FindIndex(m => m["a"].S == c["a"].S);
+                        if (ri >= 0) { var rn = StatOf(Res[ri]).name; st["reserve"].RemoveAt(ri); await Message($"{rn}が パーティから はなれた"); return null; }
                         int i = Party.FindIndex(m => m["a"].S == c["a"].S);
                         if (i > 0 || (i == 0 && Party.Count > 1)) { var n = StatOf(Party[i]).name; st["party"].RemoveAt(i); await Message($"{n}が パーティから はなれた"); }
                         return null;
                     }
-                case "heal": foreach (var m in Party) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; } AU.SE("heal"); flashA = 0.5f; return null;
+                case "tavern": await Tavern(); return null;
+                case "heal": foreach (var m in Party.Concat(Res).ToList()) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; } AU.SE("heal"); flashA = 0.5f; return null;
                 case "if":
                     {
                         bool ok; string k = c["k"].S;
@@ -546,7 +557,7 @@ namespace RPGAtelier
                         else if (k == "rand") ok = Rand() * 100 < c["pct"].I;
                         else if (k == "dir") ok = pl.dir == c["dir"].I;
                         else if (k == "gold") ok = st["gold"].D >= c["n"].D;
-                        else if (k == "party") ok = Party.Any(m => m["a"].S == c["a"].S);
+                        else if (k == "party") ok = Party.Any(m => m["a"].S == c["a"].S) || Res.Any(m => m["a"].S == c["a"].S);
                         else if (k == "quest")
                         {
                             var q = st["quests"].IsArr ? st["quests"].Items.FirstOrDefault(x => x["n"].S == c["qn"].S.Trim()) : null; string qs = c["qs"].Or("done");
