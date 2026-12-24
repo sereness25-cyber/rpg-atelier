@@ -49,6 +49,8 @@ const ENG = (() => {
     const has = new Set(eqOf(m).filter(Boolean)); (P.sets || []).forEach(S => { const its = S.items || [], need = S.need || its.length; if (need > 0 && its.filter(id => has.has(id)).length >= need) L.push(trOf(S, S.name)); });
     const fm = B && B.form && B.form.get(m); if (fm) L.push(trOf(fm.sk, fm.sk.name));
     return L; };
+  // 素手: ぶき (しゅるい weapon) を ひとつも そうびして いない
+  const isBare = m => !eqOf(m).some(id => { const it = IT(id); return it && it.kind === 'weapon'; });
   const tsum = (m, k) => traitsOf(m).reduce((n, t) => n + (+t[k] || 0), 0);
   const stat = m => {
     const a = A(m.a) || { hp: 10, mp: 0, atk: 5, def: 5, spd: 5, name: '?' };
@@ -56,6 +58,7 @@ const ENG = (() => {
     const s = { name: a.name, spr: a.spr, face: a.face, mon: a.mon, hp: growVal(a, 'hp', m.lv) + (bn.hp | 0), mp: growVal(a, 'mp', m.lv) + (bn.mp | 0), atk: growVal(a, 'atk', m.lv) + (bn.atk | 0), def: growVal(a, 'def', m.lv) + (bn.def | 0), spd: growVal(a, 'spd', m.lv) + (bn.spd | 0) };
     const cl = clsOf(m); if (cl) TR_ST.forEach(k => { const r = cl['cm_' + k]; if (r && r !== 100) s[k] = Math.round(s[k] * r / 100); });
     traitsOf(m).forEach(g => { if (g.kind === 'weapon') s.atk += g.val | 0; else if (DEF_TYPES.includes(g.kind) && !g.st) s.def += g.val | 0; else if (g.kind !== 'passive' && g.st && s[g.st] != null) s[g.st] += g.val | 0; TR_ST.forEach(k => { if (g['p_' + k]) s[k] += g['p_' + k] | 0; }); });
+    if (isBare(m)) { const bp = traitsOf(m).reduce((n, t) => n + (+t.bareA || 0), 0); if (bp) s.atk = Math.round(s.atk * (1 + bp / 100)); }
     TR_ST.forEach(k => { s[k] = Math.max(k === 'hp' ? 1 : 0, s[k]); });
     const fm = B && B.form && B.form.get(m); if (fm && fm.sk.tname) s.name = fm.sk.tname;
     return s;
@@ -928,11 +931,11 @@ const ENG = (() => {
     const s = stat(m);
     if (a.t === 'guard') { fx('x:guard1', ...memXY(m)); AU.se('shield'); await say(`${s.name}は みをまもっている。`, 500); return; }
     if (a.t === 'atk') {
-      await say(`${s.name}の こうげき！`, 380); const n = traitsOf(m).some(t => t.dbl) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA), gA = traitsOf(m).flatMap(t => t.adds || []);
+      await say(`${s.name}の こうげき！`, 380); const bare = isBare(m), n = traitsOf(m).some(t => t.dbl || (t.bareDbl && bare)) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA), gA = traitsOf(m).flatMap(t => t.adds || []);
       for (let h = 0; h < n; h++) {
         const b = alive1(B.en, a.tg); if (!b) return; if (h) await say(`${s.name}の 2かいめの こうげき！`, 300);
         if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 600); continue; }
-        const crit = Math.random() < 1 / 14 + tsum(m, 'crit') / 100, em = elMul(b.e, elw); const sa = s.atk * bm(m, 'atk');
+        const crit = Math.random() < 1 / 14 + (tsum(m, 'crit') + (bare ? tsum(m, 'bareC') : 0)) / 100, em = elMul(b.e, elw); const sa = s.atk * bm(m, 'atk');
         let d = P.atkF ? fdmg(P.atkF, 10, fcM(m), fcE(b)) : NaN; if (isNaN(d)) d = (sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15);
         if (em === 0) { fx('slash', b.x, b.cy); await say(`${b.name}には きかない！`, 450); continue; } const sm = slayMul(m, b);
         d = Math.max(1, Math.round(d * em * sm * envMul(elw))); if (crit) { d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em * sm)); await say('かいしんの いちげき！', 400); }

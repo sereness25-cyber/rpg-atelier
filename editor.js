@@ -9,6 +9,7 @@ const TR_F = w => [
   { k: 'p_hp', t: 'num', l: 'さいだいHP + (マイナスも)', min: -9999, max: 9999, when: w }, { k: 'p_mp', t: 'num', l: 'さいだいMP +', min: -999, max: 999, when: w },
   { k: 'p_atk', t: 'num', l: 'こうげき +', min: -999, max: 999, when: w }, { k: 'p_def', t: 'num', l: 'ぼうぎょ +', min: -999, max: 999, when: w }, { k: 'p_spd', t: 'num', l: 'すばやさ +', min: -999, max: 999, when: w },
   { k: 'crit', t: 'num', l: 'かいしんの 確率 + (%)', min: 0, max: 100, when: w }, { k: 'dbl', t: 'bool', l: 'ふつうの こうげきが 2かいに なる', when: w },
+  { k: 'bareA', t: 'num', l: '🥊 素手 (ぶきなし) の とき こうげき + (%)', min: -90, max: 1000, when: w }, { k: 'bareC', t: 'num', l: '🥊 素手の とき かいしんの 確率 + (%)', min: 0, max: 100, when: w }, { k: 'bareDbl', t: 'bool', l: '🥊 素手の とき ふつうの こうげきが 2かいに なる', when: w },
   { k: 'elw', t: 'sel', l: 'ふつうの こうげきの 属性', opts: elOpts, when: w },
   { k: 'adds', t: 'adds', l: 'ふつうの こうげきの 追加効果 (状態・バフ・デバフ)', when: w },
   { k: 'cnt', t: 'num', l: 'はんげき (こうげきされたら やりかえす %)', min: 0, max: 100, when: w }, { k: 'cover', t: 'num', l: 'かばう (仲間への こうげきを うける %)', min: 0, max: 100, when: w },

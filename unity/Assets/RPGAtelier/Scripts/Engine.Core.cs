@@ -168,6 +168,7 @@ namespace RPGAtelier
                 else if (kd != "passive") switch (g["st"].S) { case "atk": st0.atk += v; break; case "def": st0.def += v; break; case "spd": st0.spd += v; break; case "hp": st0.hp += v; break; case "mp": st0.mp += v; break; }
                 st0.hp += g["p_hp"].I; st0.mp += g["p_mp"].I; st0.atk += g["p_atk"].I; st0.def += g["p_def"].I; st0.spd += g["p_spd"].I;
             }
+            if (IsBare(m)) { double bp = TraitsOf(m).Sum(t => t["bareA"].D); if (bp != 0) st0.atk = (int)Round(st0.atk * (1 + bp / 100)); }
             st0.hp = Math.Max(1, st0.hp); st0.mp = Math.Max(0, st0.mp); st0.atk = Math.Max(0, st0.atk); st0.def = Math.Max(0, st0.def); st0.spd = Math.Max(0, st0.spd);
             var fm = FormOf(m); if (fm != null && fm.sk["tname"].S != "") st0.name = fm.sk["tname"].S;
             return st0;

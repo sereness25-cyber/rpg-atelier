@@ -443,12 +443,12 @@ namespace RPGAtelier
             if (a.t == "guard") { { var q = MemXY(m); AddFx("x:guard1", q.x, q.y); } AU.SE("shield"); await say($"{s.name}は みをまもっている。", 500); return; }
             if (a.t == "atk")
             {
-                await say($"{s.name}の こうげき！", 380); var TR = TraitsOf(m); int n = TR.Any(t => t["dbl"].B) ? 2 : 1; string elw = TR.Select(t => t["elw"].S).FirstOrDefault(x => x != "") ?? ""; var ailT = TR.FirstOrDefault(t => t["ailA"].S != ""); var gA = JV.Arr(); foreach (var t in TR) foreach (var q in t["adds"].Items) gA.Add(q);
+                await say($"{s.name}の こうげき！", 380); var TR = TraitsOf(m); bool bare = IsBare(m); int n = TR.Any(t => t["dbl"].B || (t["bareDbl"].B && bare)) ? 2 : 1; string elw = TR.Select(t => t["elw"].S).FirstOrDefault(x => x != "") ?? ""; var ailT = TR.FirstOrDefault(t => t["ailA"].S != ""); var gA = JV.Arr(); foreach (var t in TR) foreach (var q in t["adds"].Items) gA.Add(q);
                 for (int h = 0; h < n; h++)
                 {
                     var b = Alive1(B.en, a.tg, x => x.hp > 0); if (b == null) return; if (h > 0) await say($"{s.name}の 2かいめの こうげき！", 300);
                     if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); continue; }
-                    bool crit = Rand() < 1 / 14.0 + TSum(m, "crit") / 100; double em = ElMul(b.e, elw), sa = s.atk * Bm(m, "atk");
+                    bool crit = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em = ElMul(b.e, elw), sa = s.atk * Bm(m, "atk");
                     double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
                     if (em == 0) { AddFx("slash", b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
                     int d = Math.Max(1, (int)Round(dd * em * sm * EnvMul(elw))); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }

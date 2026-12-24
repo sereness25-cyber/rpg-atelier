@@ -96,6 +96,8 @@ namespace RPGAtelier
             var fm = FormOf(m); if (fm != null) L.Add(TrOf(fm.sk, fm.sk["name"].S));
             return L;
         }
+        // 素手: ぶき (しゅるい weapon) を ひとつも そうびして いない
+        bool IsBare(JV m) => !EqOf(m).Items.Any(id => { var it = IT(id.S); return it != null && it["kind"].S == "weapon"; });
         double TSum(JV m, string k) => TraitsOf(m).Sum(t => t[k].D);
         int MpCost(JV m, JV sk) => Math.Max(0, (int)Math.Ceiling(sk["mp"].I * (1 - Math.Min(90, TSum(m, "mpc")) / 100)));
         // 連携わざ (with): その キャラが パーティに いて たおれて いない ときだけ。wmp で あいても MPを つかう
