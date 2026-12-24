@@ -229,7 +229,7 @@ const PCS = new Set(PCHARS.map(a => a[0]));
 // ステータスの 名前 (「設定」で かえられる)
 const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ'], ['lv', 'レベル'], ['exp', 'けいけんち'], ['gold', 'G']];
 // コマンドの 名前 (「設定」で かえられる)
-const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['m_item', 'どうぐ'], ['m_skill', 'わざ'], ['m_equip', 'そうび'], ['m_status', 'つよさ'], ['m_order', 'ならびかえ'], ['m_tac', 'さくせん'], ['m_quest', 'クエスト'], ['m_rec', 'きろく'], ['m_save', 'セーブ'], ['m_title', 'タイトルへ'], ['t_new', 'はじめから'], ['t_cont', 'つづきから']];
+const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['m_item', 'どうぐ'], ['m_skill', 'わざ'], ['m_equip', 'そうび'], ['m_status', 'つよさ'], ['m_order', 'ならびかえ'], ['m_tac', 'さくせん'], ['m_quest', 'クエスト'], ['m_rec', 'きろく'], ['m_save', 'セーブ'], ['m_title', 'タイトルへ'], ['b_stance', 'かまえ'], ['t_new', 'はじめから'], ['t_cont', 'つづきから']];
 // まどの デザイン: [なかの 色 (r,g,b), ふちの 色]
 const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wood', '木'], ['pink', 'ピンク'], ['green', 'みどり'], ['sky', 'そら色'], ['gold', '金の ふち']];
 const WTC = { blue: ['8,12,40', '#ffffff'], black: ['12,12,14', '#d8d8d8'], wood: ['72,44,22', '#f0c890'], pink: ['96,32,74', '#ffc8e4'], green: ['14,52,32', '#b8f0c0'], sky: ['22,72,132', '#e6f6ff'], gold: ['22,16,42', '#ffd860'] };
@@ -335,14 +335,20 @@ const artFromImg = (img, cut, S = 256) => {
 /* ---------- はじめのデータ ---------- */
 // 成長曲線: Lv1 の値(a.hp など) → Lv99 の値(a.g.hp など, なければ じどう)を 成長タイプの カーブで つなぐ
 const GSHAPE = { early: 0.55, normal: 1, late: 1.8 };
-const GTYPES = [['early', '早熟', 'はやく つよくなる'], ['normal', 'ふつう', 'まっすぐ のびる'], ['late', '晩成', 'あとから ぐんと のびる']];
+const GTYPES = [['early', '早熟', 'はやく つよくなる'], ['normal', 'ふつう', 'まっすぐ のびる'], ['late', '晩成', 'あとから ぐんと のびる'], ['mid', '中盤型', 'まんなかで ぐんと のびる'], ['custom', 'じゆう', 'グラフの 点を うごかす']];
+// じゆうの 点: レベル 10,20,…,90 で「レベル1 → レベル99 の どこまで のびたか (%)」
+const GLV = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99];
 const EXPK = { fast: 0.7, normal: 1, slow: 1.4 };
-const ETYPES = [['fast', 'はやい'], ['normal', 'ふつう'], ['slow', 'おそい']];
+const ETYPES = [['fast', 'はやい'], ['normal', 'ふつう'], ['slow', 'おそい'], ['custom', 'じぶんで きめる']];
 const GKEYS = [['hp', 'HP', '#5ad06a'], ['mp', 'MP', '#4aa8ff'], ['atk', 'こうげき', '#ff6a5a'], ['def', 'ぼうぎょ', '#ffc23a'], ['spd', 'すばやさ', '#c07aff']];
 const growAuto = (a, k) => { const v = +a[k] || 0, L = 98; return { hp: Math.round(v * (1 + 0.14 * L) + 2 * L), mp: v ? Math.round(v * (1 + 0.12 * L) + L) : 0, atk: Math.round(v * (1 + 0.09 * L) + L), def: Math.round(v * (1 + 0.09 * L) + L * 0.6), spd: Math.round(v * (1 + 0.07 * L) + L * 0.5) }[k]; };
 const growMax = (a, k) => { const g = a.g || {}; return g[k] != null && g[k] !== '' ? +g[k] : growAuto(a, k); };
-const growVal = (a, k, lv) => { const v1 = +a[k] || 0, x = Math.max(0, Math.min(1, (lv - 1) / 98)), p = GSHAPE[(a.g || {}).type] || 1; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * x ** p)); };
-const expNeed = (a, lv) => lv <= 1 ? 0 : Math.round((8 * (lv - 1) ** 2 + 6 * (lv - 1)) * (EXPK[((a && a.g) || {}).exp] || 1));
+const gShape = (t, x) => t === 'mid' ? x * x * (3 - 2 * x) : x ** (GSHAPE[t] || 1);
+const gType = (a, k) => { const g = a.g || {}; return g['t_' + k] || g.type || 'normal'; };
+const gPts = (a, k) => { const g = a.g || {}, c = g['c_' + k]; if (Array.isArray(c) && c.length === 9) return c; const t0 = g.type && g.type !== 'custom' ? g.type : 'normal'; return GLV.slice(1, 10).map(l => Math.round(gShape(t0, (l - 1) / 98) * 100)); };
+const growFrac = (a, k, lv) => { lv = Math.max(1, Math.min(99, lv)); const t = gType(a, k); if (t !== 'custom') return gShape(t, (lv - 1) / 98); const Q = [0, ...gPts(a, k).map(v => +v || 0), 100]; let i = 0; while (i < 9 && lv > GLV[i + 1]) i++; return (Q[i] + (Q[i + 1] - Q[i]) * (lv - GLV[i]) / (GLV[i + 1] - GLV[i])) / 100; };
+const growVal = (a, k, lv) => { const v1 = +a[k] || 0; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * growFrac(a, k, lv))); };
+const expNeed = (a, lv) => { if (lv <= 1) return 0; const g = (a && a.g) || {}; if (g.exp === 'custom') return Math.round((g.e1 > 0 ? +g.e1 : 14) * (lv - 1) ** ((g.ep > 0 ? +g.ep : 188) / 100)); return Math.round((8 * (lv - 1) ** 2 + 6 * (lv - 1)) * (EXPK[g.exp] || 1)); };
 // 敵の レベル: 入力した つよさ = 敵の レベル(e.lv) の ときの つよさ。ほかの レベルでは 伸び方(e.gr)で 増減
 const ERATE = { low: 0.05, normal: 0.1, high: 0.18 };
 const EGR = [['low', 'ゆっくり'], ['normal', 'ふつう'], ['high', 'ぐんぐん']];

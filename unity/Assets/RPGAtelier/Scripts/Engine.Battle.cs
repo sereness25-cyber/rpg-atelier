@@ -64,7 +64,7 @@ namespace RPGAtelier
             flashA = 0;
             var cnt = new Dictionary<string, int>(); foreach (var id in ids) cnt[id] = (cnt.TryGetValue(id, out var c0) ? c0 : 0) + 1;
             var seen = new Dictionary<string, int>();
-            bfs.Clear(); forms.Clear(); transUsed.Clear(); sts.Clear(); B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss, join = !o.boss && !o.noJoin };
+            bfs.Clear(); forms.Clear(); transUsed.Clear(); sts.Clear(); foreach (var pm0 in Party) pm0["stance"] = ""; B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss, join = !o.boss && !o.noJoin };
             foreach (var e0 in ids.Select(EN).Where(x => x != null))
             {
                 var e = GameData.EnemyAt(e0, LvOf(e0), P["diff"].S); string id = e["id"].S;
@@ -147,9 +147,17 @@ namespace RPGAtelier
         {
             for (;;)
             {
-                var BL = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run" }.Select(CN).ToArray(); var cmds = Items(BL); cmds[4].dis = !canRun;
+                var SL = StcList(m); var BL = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run" }.Concat(SL.Count > 0 ? new[] { "b_stance" } : new string[0]).Select(CN).ToArray(); var cmds = Items(BL); cmds[4].dis = !canRun;
                 B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); int k = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
                 if (k == -1) return null;
+                if (k == 5)
+                {
+                    string cur = SL.Any(s => s["id"].S == m["stance"].S) ? m["stance"].S : "";
+                    var SI = new List<CI> { new CI { t = "かまえない", r = cur == "" ? "✓" : "", h = "ふつうの じょうたいに もどる" } }; SI.AddRange(SL.Select(sc => new CI { ic = sc["icon"].S, t = sc["name"].S, r = cur == sc["id"].S ? "✓" : "", h = StcTxt(sc) }));
+                    int j = await Choose(SI, new CO { x = 4, up = true, y = H - 4, w = 170, rows = 5, help = true }); if (j < 0) continue;
+                    m["stance"] = j > 0 ? SL[j - 1]["id"].S : ""; AU.SE("shield"); string nm0 = StatOf(m).name;
+                    B.text = j > 0 ? $"{nm0}は {SL[j - 1]["name"].S}の かまえを とった！" : $"{nm0}は かまえを といた。"; if (j > 0) { var q = MemXY(m); AddFx("x:up1", q.x, q.y); } await Sleep(700); B.text = $"{nm0}は どうする？"; continue;
+                }
                 if (k == 0) { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "atk", tg = tg }; }
                 if (k == 1)
                 {

@@ -253,7 +253,21 @@ namespace RPGAtelier
 
         // ---------- 計算 (data.js と おなじ) ----------
         public static double Rnd(double v) => Math.Floor(v + 0.5);   // Math.round
-        static double GShape(string t) => t == "early" ? 0.55 : t == "late" ? 1.8 : 1;
+        static double GShape(string t, double x) => t == "mid" ? x * x * (3 - 2 * x) : Math.Pow(x, t == "early" ? 0.55 : t == "late" ? 1.8 : 1);
+        // じゆうの 点: レベル 10,20,…,90 で「レベル1 → レベル99 の どこまで のびたか (%)」
+        public static readonly int[] GLV = { 1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99 };
+        public static string GType(JV a, string k) { var g = a["g"]; string t = g["t_" + k].S; if (t == "") t = g["type"].S; return t == "" ? "normal" : t; }
+        public static double[] GPts(JV a, string k)
+        {
+            var c = a["g"]["c_" + k]; if (c.IsArr && c.Count == 9) return c.Items.Select(x => x.D).ToArray();
+            string t0 = a["g"]["type"].S; if (t0 == "" || t0 == "custom") t0 = "normal"; return GLV.Skip(1).Take(9).Select(l => Rnd(GShape(t0, (l - 1) / 98.0) * 100)).ToArray();
+        }
+        public static double GrowFrac(JV a, string k, int lv)
+        {
+            lv = Math.Max(1, Math.Min(99, lv)); string t = GType(a, k); if (t != "custom") return GShape(t, (lv - 1) / 98.0);
+            var Q = new List<double> { 0 }; Q.AddRange(GPts(a, k)); Q.Add(100); int i = 0; while (i < 9 && lv > GLV[i + 1]) i++;
+            return (Q[i] + (Q[i + 1] - Q[i]) * (lv - GLV[i]) / (double)(GLV[i + 1] - GLV[i])) / 100;
+        }
         static double ExpK(string t) => t == "fast" ? 0.7 : t == "slow" ? 1.4 : 1;
         public static int GrowAuto(JV a, string k)
         {
@@ -270,10 +284,15 @@ namespace RPGAtelier
         public static double GrowMax(JV a, string k) { var g = a["g"][k]; return !g.IsNull && g.S != "" ? g.D : GrowAuto(a, k); }
         public static int GrowVal(JV a, string k, int lv)
         {
-            double v1 = a[k].D, x = Math.Max(0, Math.Min(1, (lv - 1) / 98.0)), p = GShape(a["g"]["type"].S);
-            return (int)Math.Max(0, Rnd(v1 + (GrowMax(a, k) - v1) * Math.Pow(x, p)));
+            double v1 = a[k].D;
+            return (int)Math.Max(0, Rnd(v1 + (GrowMax(a, k) - v1) * GrowFrac(a, k, lv)));
         }
-        public static int ExpNeed(JV a, int lv) => lv <= 1 ? 0 : (int)Rnd((8.0 * (lv - 1) * (lv - 1) + 6 * (lv - 1)) * ExpK(a == null ? "" : a["g"]["exp"].S));
+        public static int ExpNeed(JV a, int lv)
+        {
+            if (lv <= 1) return 0; var g = a == null ? JV.Obj() : a["g"];
+            if (g["exp"].S == "custom") return (int)Rnd((g["e1"].D > 0 ? g["e1"].D : 14) * Math.Pow(lv - 1, (g["ep"].D > 0 ? g["ep"].D : 188) / 100));
+            return (int)Rnd((8.0 * (lv - 1) * (lv - 1) + 6 * (lv - 1)) * ExpK(g["exp"].S));
+        }
 
         // バランスの 目安 (Web 版 mapBal と おなじ 計算): 敵2体と 戦って HPの 35%いかの へりで かてる いちばん ひくい レベル
         public struct Bal { public int lv, exp, gold, from1, next; }

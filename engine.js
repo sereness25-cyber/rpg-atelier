@@ -48,7 +48,11 @@ const ENG = (() => {
   const wNeed = sk => (sk.needW || []).map(id => ((P.wtypes || []).find(w => w.id === id) || { name: '?' }).name).join('・');
   const passOf = m => skillsAll(m).filter(s => s.kind === 'passive' && wOk(m, s));
   // 効果の もと: 装備 + パッシブスキル + キャラの 特殊効果
-  const traitsOf = m => { const a = A(m.a) || {}, L = [...gearOf(m), ...passOf(m)]; if (a.trOn) L.push(trOf(a, a.name + 'の ちから'));
+  // 構え: キャラ・職業の stc で つかえる 構えを きめ、戦闘中だけ m.stance の 構えが きく (つよさの % と 特殊効果)
+  const STC = id => (P.stances || []).find(s => s.id === id), stcOf = m => (B && m.stance ? STC(m.stance) : null);
+  const stcList = m => { const L = [...((A(m.a) || {}).stc || []), ...(((P.classes || []).find(c => c.id === m.cls) || {}).stc || [])].map(STC).filter(Boolean); return L.filter((s, i) => L.indexOf(s) === i); };
+  const stcTxt = o => o.desc || [['s_atk', TM('atk')], ['s_def', TM('def')], ['s_spd', TM('spd')]].filter(([k]) => o[k] && o[k] !== 100).map(([k, n]) => `${n}${o[k]}%`).join(' ');
+  const traitsOf = m => { const a = A(m.a) || {}, L = [...gearOf(m), ...passOf(m)]; { const sc = stcOf(m); if (sc) L.push(trOf(sc, sc.name + 'の かまえ')); } if (a.trOn) L.push(trOf(a, a.name + 'の ちから'));
     const c = clsOf(m); if (c && c.trOn) L.push(trOf(c, c.name));
     const has = new Set(eqOf(m).filter(Boolean)); (P.sets || []).forEach(S => { const its = S.items || [], need = S.need || its.length; if (need > 0 && its.filter(id => has.has(id)).length >= need) L.push(trOf(S, S.name)); });
     const fm = B && B.form && B.form.get(m); if (fm) L.push(trOf(fm.sk, fm.sk.name));
@@ -62,6 +66,7 @@ const ENG = (() => {
     const s = { name: a.name, spr: a.spr, face: a.face, mon: a.mon, hp: growVal(a, 'hp', m.lv) + (bn.hp | 0), mp: growVal(a, 'mp', m.lv) + (bn.mp | 0), atk: growVal(a, 'atk', m.lv) + (bn.atk | 0), def: growVal(a, 'def', m.lv) + (bn.def | 0), spd: growVal(a, 'spd', m.lv) + (bn.spd | 0) };
     const cl = clsOf(m); if (cl) TR_ST.forEach(k => { const r = cl['cm_' + k]; if (r && r !== 100) s[k] = Math.round(s[k] * r / 100); });
     traitsOf(m).forEach(g => { if (g.kind === 'weapon') s.atk += g.val | 0; else if (DEF_TYPES.includes(g.kind) && !g.st) s.def += g.val | 0; else if (g.kind !== 'passive' && g.st && s[g.st] != null) s[g.st] += g.val | 0; TR_ST.forEach(k => { if (g['p_' + k]) s[k] += g['p_' + k] | 0; }); });
+    { const sc = stcOf(m); if (sc) ['atk', 'def', 'spd'].forEach(k => { const r = sc['s_' + k]; if (r && r !== 100) s[k] = Math.round(s[k] * r / 100); }); }
     if (isBare(m)) { const bp = traitsOf(m).reduce((n, t) => n + (+t.bareA || 0), 0); if (bp) s.atk = Math.round(s.atk * (1 + bp / 100)); }
     TR_ST.forEach(k => { s[k] = Math.max(k === 'hp' ? 1 : 0, s[k]); });
     const fm = B && B.form && B.form.get(m); if (fm && fm.sk.tname) s.name = fm.sk.tname;
@@ -717,7 +722,7 @@ const ENG = (() => {
     const prev = AU.cur(); AU.se('enc');
     for (let i = 0; i < 6; i++) { flashA = i % 2 ? 0 : 0.8; await sleep(70); } flashA = 0;
     const cnt = {}; ids.forEach(id => (cnt[id] = (cnt[id] || 0) + 1)); const seen = {};
-    B = { form: new Map(), used: new Set(), sts: new Map(), join: !o.boss && !o.noJoin, en: ids.map(id => EN(id)).filter(Boolean).map(e0 => { const e = enemyAt(e0, lvOf(e0), P.diff); seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], fx: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1, it0: performance.now(), itD: o.boss ? 900 : 350, boss: !!o.boss };
+    st.party.forEach(m => { m.stance = ""; }); B = { form: new Map(), used: new Set(), sts: new Map(), join: !o.boss && !o.noJoin, en: ids.map(id => EN(id)).filter(Boolean).map(e0 => { const e = enemyAt(e0, lvOf(e0), P.diff); seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], fx: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1, it0: performance.now(), itD: o.boss ? 900 : 350, boss: !!o.boss };
     if (!B.en.length) { B = null; return 'win'; }
     const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; b.bk = b.e.brk | 0; });
     B.pre = o.pre || nextPre; nextPre = null;
@@ -775,10 +780,12 @@ const ENG = (() => {
   };
   const partyCmd = async (m, canRun) => {
     for (;;) {
-      const BL = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run'].map(CN);
+      const SL = stcList(m), BL = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run', ...(SL.length ? ['b_stance'] : [])].map(CN);
       B.cw = Math.min(W - 70, Math.max(140, ...BL.map(s => (mw(s) + 24) * 2)));
-      const k = await choose([BL[0], BL[1], BL[2], BL[3], { t: BL[4], dis: !canRun }], { x: 4, up: true, y: H - 4, w: B.cw, cols: 2, cancel: true });
+      const k = await choose([BL[0], BL[1], BL[2], BL[3], { t: BL[4], dis: !canRun }, ...BL.slice(5)], { x: 4, up: true, y: H - 4, w: B.cw, cols: 2, cancel: true });
       if (k === -1) return 'back';
+      if (k === 5) { const cur = m.stance && SL.some(s => s.id === m.stance) ? m.stance : ''; const j = await choose([{ t: 'かまえない', r: cur ? '' : '✓', h: 'ふつうの じょうたいに もどる' }, ...SL.map(sc => ({ ic: sc.icon, t: sc.name, r: cur === sc.id ? '✓' : '', h: stcTxt(sc) }))], { x: 4, up: true, y: H - 4, w: 170, rows: 5, help: true });
+        if (j < 0) continue; m.stance = j ? SL[j - 1].id : ''; AU.se('shield'); const nm0 = stat(m).name; B.text = j ? `${nm0}は ${SL[j - 1].name}の かまえを とった！` : `${nm0}は かまえを といた。`; if (j) fx('x:up1', ...memXY(m)); await sleep(700); B.text = `${nm0}は どうする？`; continue; }
       if (k === 0) { const tg = await pickEnemy(); if (tg >= 0) return { t: 'atk', tg }; }
       if (k === 1) {
         const L = skillsOf(m); if (!L.length || sealed(m)) { AU.se('buzz'); if (sealed(m)) await say(`${stat(m).name}は わざを ふうじられている！`, 500); continue; }
@@ -861,7 +868,7 @@ const ENG = (() => {
   const badOf = x => !!x.ail || stsOf(x).some(s => stDef(s.k) && !stDef(s.k).good);
   const cureX = x => { x.ail = null; if (B && B.sts && B.sts.has(x)) B.sts.set(x, stsOf(x).filter(s => stDef(s.k) && stDef(s.k).good)); };
   // 状態の アイコン: [名前, 色] の ならび
-  const stIcons = x => { const o = []; if (x.ail && AILN[x.ail.k]) o.push(AILN[x.ail.k]); stsOf(x).forEach(s => { const d = AILN[s.k]; if (d && !o.includes(d)) o.push(d); }); return o; };
+  const stIcons = x => { const o = []; if (!x.e) { const sc = stcOf(x); if (sc) o.push(['', sc.name, '#d08a30']); } if (x.ail && AILN[x.ail.k]) o.push(AILN[x.ail.k]); stsOf(x).forEach(s => { const d = AILN[s.k]; if (d && !o.includes(d)) o.push(d); }); return o; };
   const drawIcons = (c, L, x, y, al) => { const n = Math.min(L.length, 5), wd = n * 10 - 1; let xx = al === 'right' ? x - wd : al === 'center' ? x - wd / 2 : x; for (let i = 0; i < n; i++) { const [, nm, col] = L[i]; c.fillStyle = '#18161f'; rr(c, xx - 0.5, y - 0.5, 10, 10, 2); c.fill(); c.fillStyle = col || '#ff8a8a'; rr(c, xx, y, 9, 9, 2); c.fill(); tx(c, [...String(nm)][0] || '?', xx + 4.5, y + 1, '#ffffff', 7, 'center'); xx += 10; } };
   const ailTag = x => { if (x.ail && AILN[x.ail.k]) return AILN[x.ail.k]; const s = stsOf(x)[0]; return s && AILN[s.k]; };
   const addAil = async (x, k, pc, say) => {

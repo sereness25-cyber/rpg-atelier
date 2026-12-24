@@ -185,7 +185,7 @@ namespace RPGAtelier
         static readonly Dictionary<string, string> TDEF = new Dictionary<string, string> { ["hp"] = "HP", ["mp"] = "MP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ", ["lv"] = "レベル", ["exp"] = "けいけんち", ["gold"] = "G" };
         string TM(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c : TDEF[k]; }
         string TS1(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c.Substring(0, 1) : k == "atk" ? "攻" : k == "def" ? "守" : k == "spd" ? "速" : "L"; }
-        static readonly Dictionary<string, string> CDEF = new Dictionary<string, string> { ["b_fight"] = "たたかう", ["b_skill"] = "わざ", ["b_item"] = "どうぐ", ["b_guard"] = "ぼうぎょ", ["b_run"] = "にげる", ["m_item"] = "どうぐ", ["m_skill"] = "わざ", ["m_equip"] = "そうび", ["m_status"] = "つよさ", ["m_order"] = "ならびかえ", ["m_tac"] = "さくせん", ["m_quest"] = "クエスト", ["m_rec"] = "きろく", ["m_save"] = "セーブ", ["m_title"] = "タイトルへ", ["t_new"] = "はじめから", ["t_cont"] = "つづきから" };
+        static readonly Dictionary<string, string> CDEF = new Dictionary<string, string> { ["b_fight"] = "たたかう", ["b_skill"] = "わざ", ["b_item"] = "どうぐ", ["b_guard"] = "ぼうぎょ", ["b_run"] = "にげる", ["m_item"] = "どうぐ", ["m_skill"] = "わざ", ["m_equip"] = "そうび", ["m_status"] = "つよさ", ["m_order"] = "ならびかえ", ["m_tac"] = "さくせん", ["m_quest"] = "クエスト", ["m_rec"] = "きろく", ["m_save"] = "セーブ", ["m_title"] = "タイトルへ", ["b_stance"] = "かまえ", ["t_new"] = "はじめから", ["t_cont"] = "つづきから" };
         string CN(string k) { var c = P["cmdN"][k].S.Trim(); return c != "" ? c : CDEF[k]; }
         float CW(IEnumerable<string> L, float pad) => L.Max(s => Gfx.Measure(s, 10)) + pad;
         string GN() { var c = P["terms"]["gold"].S.Trim(); return c != "" ? c : "ゴールド"; }

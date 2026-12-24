@@ -64,7 +64,7 @@ namespace RPGAtelier
         // 状態の アイコン
         List<(string n, string col)> StIcons(object x)
         {
-            var o = new List<(string n, string col)>(); var a = B != null ? GetAil(x) : null; if (a != null && AILN.TryGetValue(a.k, out var an)) o.Add(an);
+            var o = new List<(string n, string col)>(); if (x is JV xm) { var sc = StcOf(xm); if (sc != null) o.Add((sc["name"].S, "#d08a30")); } var a = B != null ? GetAil(x) : null; if (a != null && AILN.TryGetValue(a.k, out var an)) o.Add(an);
             foreach (var s in StsOf(x)) if (AILN.TryGetValue(s.k, out var bn) && !o.Contains(bn)) o.Add(bn);
             return o;
         }
@@ -90,9 +90,15 @@ namespace RPGAtelier
         bool WOk(JV m, JV sk) => sk["needW"].Count == 0 || GearOf(m).Any(g => sk["needW"].Items.Any(x => x.S == g["wtype"].S && x.S != ""));
         string WNeed(JV sk) => string.Join("・", sk["needW"].Items.Select(id => P["wtypes"].Items.FirstOrDefault(w => w["id"].S == id.S)?["name"].S ?? "?"));
         List<JV> PassOf(JV m) => SkillsAll(m).Where(s => s["kind"].S == "passive" && WOk(m, s)).ToList();
+        // 構え: キャラ・職業の stc で つかえる 構えを きめ、戦闘中だけ m.stance の 構えが きく (つよさの % と 特殊効果)
+        JV STC(string id) => id == "" ? null : P["stances"].Items.FirstOrDefault(s => s["id"].S == id);
+        JV StcOf(JV m) => B != null && m["stance"].S != "" ? STC(m["stance"].S) : null;
+        List<JV> StcList(JV m) { var cl = ClsOf(m); var a = A(m["a"].S); var ids = (a != null ? a["stc"].Items : new List<JV>()).Concat(cl != null ? cl["stc"].Items : new List<JV>()).Select(x => x.S).Distinct(); return ids.Select(STC).Where(x => x != null).ToList(); }
+        string StcTxt(JV o) { if (o["desc"].S != "") return o["desc"].S; return string.Join(" ", new[] { ("s_atk", TM("atk")), ("s_def", TM("def")), ("s_spd", TM("spd")) }.Where(q => o[q.Item1].I > 0 && o[q.Item1].I != 100).Select(q => q.Item2 + o[q.Item1].I + "%")); }
         List<JV> TraitsOf(JV m)
         {
             var L = GearOf(m); L.AddRange(PassOf(m)); var a = A(m["a"].S);
+            var sc0 = StcOf(m); if (sc0 != null) L.Add(TrOf(sc0, sc0["name"].S + "の かまえ"));
             if (a != null && a["trOn"].B) L.Add(TrOf(a, a["name"].S + "の ちから"));
             var cl = ClsOf(m); if (cl != null && cl["trOn"].B) L.Add(TrOf(cl, cl["name"].S));
             var has = new HashSet<string>(EqOf(m).Items.Select(x => x.S).Where(x => x != ""));
