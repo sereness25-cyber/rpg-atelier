@@ -140,6 +140,7 @@ namespace RPGAtelier.Tools
             MultiF("つかう わざ", e, "skills", "skills");
             PopupJV("弱点 (ダメージ 2ばい)", e, "weak", Pairs(L("els"))); PopupJV("つよい 属性 (ダメージ はんぶん)", e, "res", Pairs(L("els")));
             PopupJV("こうげきに つく 状態異常", e, "ail", Pairs(L("ails"))); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
+            IntF("たおしたあと 仲間に なりたがる 確率 (%)", e, "jr", 0, 100);
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("レベルと バランス", EditorStyles.boldLabel);
             IntF("この敵の レベル", e, "lv", 1, 99);

@@ -14,7 +14,7 @@ namespace RPGAtelier
     public class Pl : Mover { public bool noArr; }
     public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone, paraRun; public int ri, rt; }
     public class UIEl { public Action draw; public int hi = -1; }
-    public class Stat { public string name = "?", spr = "", face = ""; public int hp, mp, atk, def, spd; }
+    public class Stat { public string name = "?", spr = "", face = ""; public JV mon; public int hp, mp, atk, def, spd; }
 
     public partial class RpgEngine : MonoBehaviour
     {
@@ -104,7 +104,26 @@ namespace RPGAtelier
 
         /* ---------- データの計算 ---------- */
         static JV Find(JV list, string id) { if (string.IsNullOrEmpty(id)) return null; foreach (var x in list.Items) if (x["id"].S == id) return x; return null; }
-        JV A(string id) => Find(P["actors"], id);
+        JV A(string id) => id != null && id.StartsWith("@") ? MonActor(id) : Find(P["actors"], id);
+        // 仲間に なった モンスター: actor id '@<敵の id>' → 敵の つよさから つくる 仲間 (engine.js の monActor と おなじ)
+        JV MonActor(string id)
+        {
+            var e = EN(id.Substring(1)); if (e == null) return null; string art = e["art"].S;
+            var a = JV.Obj(); a["id"] = id; a["name"] = e["name"].S; a["mon"] = e;
+            a["spr"] = art.StartsWith("pc:") && G != null && G.PC(art.Substring(3)) != null ? art : ""; a["face"] = ""; a["lv"] = 1;
+            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = JV.Obj();
+            var sk = JV.Arr(); foreach (var s in e["skills"].Items) { var o = JV.Obj(); o["s"] = s.S; o["lv"] = 1; sk.Add(o); } a["skills"] = sk; return a;
+        }
+        // 仲間を くわえる (いっぱいなら 酒場へ)
+        async Task AddMember(string aid, int lv, string name)
+        {
+            if (Party.Count >= PMax)
+            {
+                if (Res.Count >= RMax) { await Message("なかまが いっぱいで くわわれなかった…"); return; }
+                st["reserve"].Add(NewMember(aid, lv)); AU.SE("lvup"); await Message($"{name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)"); return;
+            }
+            st["party"].Add(NewMember(aid, lv)); AU.SE("lvup"); await Message($"{name}が なかまに くわわった！");
+        }
         JV EN(string id) => Find(P["enemies"], id);
         JV IT(string id) => Find(P["items"], id);
         JV SK(string id) => Find(P["skills"], id);
@@ -120,7 +139,7 @@ namespace RPGAtelier
             if (a == null) return new Stat { name = "?", hp = 10, mp = 0, atk = 5, def = 5, spd = 5 };
             var st0 = new Stat
             {
-                name = a["name"].S, spr = a["spr"].S, face = a["face"].S,
+                name = a["name"].S, spr = a["spr"].S, face = a["face"].S, mon = a["mon"].IsObj ? a["mon"] : null,
                 hp = Math.Max(1, GameData.GrowVal(a, "hp", lv) + m["bn"]["hp"].I), mp = Math.Max(0, GameData.GrowVal(a, "mp", lv) + m["bn"]["mp"].I),
                 atk = Math.Max(0, GameData.GrowVal(a, "atk", lv) + m["bn"]["atk"].I) + (w != null ? w["val"].I : 0),
                 def = Math.Max(0, GameData.GrowVal(a, "def", lv) + m["bn"]["def"].I) + (r != null ? r["val"].I : 0),
@@ -520,7 +539,7 @@ namespace RPGAtelier
                 case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;
                 case "battle":
                     {
-                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, bg = c["bg"].Or(map["bbg"].S), lv = c["lv"].I, fixedLv = true });
+                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), lv = c["lv"].I, fixedLv = true });
                         if (r == "lose")
                         {
                             if (c["cont"].B) { foreach (var m in Party) m["hp"] = Math.Max(1, m["hp"].I); return null; }
@@ -535,13 +554,7 @@ namespace RPGAtelier
                 case "join":
                     {
                         var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S) || Res.Any(m => m["a"].S == c["a"].S)) return null;
-                        if (Party.Count >= PMax)
-                        {
-                            if (Res.Count >= RMax) { await Message("なかまが いっぱいで くわわれなかった…"); return null; }
-                            st["reserve"].Add(NewMember(c["a"].S, c["lv"].I)); AU.SE("lvup"); await Message($"{a["name"].S}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)"); return null;
-                        }
-                        st["party"].Add(NewMember(c["a"].S, c["lv"].I)); AU.SE("lvup"); await Message($"{a["name"].S}が なかまに くわわった！");
-                        return null;
+                        await AddMember(c["a"].S, c["lv"].I, a["name"].S); return null;
                     }
                 case "leave":
                     {

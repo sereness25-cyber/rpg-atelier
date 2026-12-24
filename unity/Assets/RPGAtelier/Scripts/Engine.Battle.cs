@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace RPGAtelier
 {
-    public class BO { public bool esc = true, boss, fixedLv; public string bg; public int lv; }
+    public class BO { public bool esc = true, boss, fixedLv, noJoin; public string bg; public int lv; }
 
     public partial class RpgEngine
     {
@@ -15,7 +15,7 @@ namespace RPGAtelier
         class Ail { public string k; public int t; }
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
         class Pop { public float x, y; public string s, col; public double t0; }
-        class BattleState { public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
+        class BattleState { public bool join; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -57,7 +57,7 @@ namespace RPGAtelier
             flashA = 0;
             var cnt = new Dictionary<string, int>(); foreach (var id in ids) cnt[id] = (cnt.TryGetValue(id, out var c0) ? c0 : 0) + 1;
             var seen = new Dictionary<string, int>();
-            bfs.Clear(); B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss };
+            bfs.Clear(); B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss, join = !o.boss && !o.noJoin };
             foreach (var e0 in ids.Select(EN).Where(x => x != null))
             {
                 var e = GameData.EnemyAt(e0, LvOf(e0), P["diff"].S); string id = e["id"].S;
@@ -407,6 +407,22 @@ namespace RPGAtelier
             { var q = MemXY(mm); AddFx("claw", q.x, q.y); } await Sleep(180);
             await HitMember(mm, Math.Max(1, (int)Round((e["atk"].D * Bm(b, "atk") - StatOf(mm).def * Bm(mm, "def") * 0.5) * Rnd(0.85, 1.15))), say); await AddAil(mm, e["ail"].S, e["ailP"].D, say);
         }
+        // 敵が 仲間に なりたがる (敵の jr = 確率%。1回の 戦闘で 1体まで、おなじ しゅるいは 1体まで)
+        async Task Recruit()
+        {
+            if (!B.join) return; var done = new HashSet<string>();
+            foreach (var b in B.en)
+            {
+                var e = b.e; string id = e["id"].S, aid = "@" + id;
+                if (done.Contains(id) || e["jr"].D <= 0 || Party.Any(m => m["a"].S == aid) || Res.Any(m => m["a"].S == aid)) continue; done.Add(id);
+                if (Rand() * 100 >= e["jr"].D) continue;
+                AU.SE("heal"); await Message($"{e["name"].S}は ゆっくり おきあがると、\nなにか いいたそうに こちらを みている…");
+                var w = ShowMsg($"{e["name"].S}を なかまに しますか？", "", true, null);
+                int i = await Choose(new List<CI> { new CI { t = "はい" }, new CI { t = "いいえ" } }, new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true }); RmUI(w);
+                if (i == 0) await AddMember(aid, 1, e["name"].S); else await Message($"{e["name"].S}は すこし さみしそうに さっていった。");
+                return;
+            }
+        }
         async Task Victory()
         {
             AU.BGM("victory"); B.text = "";
@@ -430,6 +446,7 @@ namespace RPGAtelier
                     var it = IT(b.e["drop"].S);
                     if (it != null) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; AU.SE("item"); await Message($"{b.name}は {it["name"].S}を おとしていった！"); }
                 }
+            await Recruit();
         }
     }
 }

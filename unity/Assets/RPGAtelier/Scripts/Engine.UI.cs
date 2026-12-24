@@ -336,7 +336,7 @@ namespace RPGAtelier
                         u.draw = () =>
                         {
                             Gfx.Box(20, 14, W - 40, H - 66);
-                            var fi = G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
+                            var fi = s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
                             if (fi != null) { Gfx.Img(fi, 28, 18, 26, 26, 1, false); Gfx.Frame(28, 18, 26, 26, WHITE, 1); }
                             else G.DrawSprite(s.spr, 33, 23, 0, Mathf.FloorToInt(t * 2));
                             Tx(s.name, 60, 26, "#ffe680", 11); Tx($"レベル {m["lv"].I}", 140, 26);
