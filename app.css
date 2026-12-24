@@ -315,3 +315,13 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 #pcats.dim { opacity: .4; }
 /* イベント: ページの タブ */
 .evtabs { margin: 4px 0 8px; }
+
+/* かんたん作成 */
+.evmode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bg); border-radius: 12px; padding: 4px; margin: 8px 0; }
+.evmode button { border: 0; background: transparent; border-radius: 9px; padding: 9px 4px; font-weight: 800; font-size: 14px; color: var(--tx2); }
+.evmode button.on { background: var(--pri); color: #fff; }
+.ezgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+.ezgrid button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid var(--line, #333a55); background: var(--bg2); border-radius: 12px; padding: 10px; color: var(--tx); }
+.ezgrid button span { font-size: 22px; } .ezgrid button b { font-size: 14px; } .ezgrid button small { font-size: 11px; color: var(--tx2); line-height: 1.35; }
+.ezhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--bg2); border-radius: 12px; padding: 8px 10px; margin: 4px 0 8px; }
+.ezhead span { font-size: 22px; } .ezhead b { font-size: 15px; } .ezhead small { flex: 1 1 100%; color: var(--tx2); font-size: 11px; order: 3; } .ezhead .btn { margin-left: auto; }

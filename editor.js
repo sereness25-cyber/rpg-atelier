@@ -566,10 +566,61 @@ const TEMPLATES = {
   blank: { n: 'からっぽ', i: '⬜', make: () => ({ name: 'イベント', pages: [pg({ spr: 'none' })] }) },
 };
 
+/* ---------- かんたん作成 ---------- */
+// しゅるいを えらんで 項目を うめるだけで イベントの ページを つくる。w.easy = { k: しゅるい, ...項目 }。項目が かわるたびに ページを 作りなおす
+const ezMsgs = p => ((p || {}).cmds || []).filter(c => c.c === 'msg'), ezTxt = p => ezMsgs(p).map(c => c.text || '').join('\n\n'), ezCmd = (p, c) => ((p || {}).cmds || []).find(x => x.c === c);
+const ezSplit = (t, who) => String(t || '').split(/\n[ \t\u3000]*\n/).map(s => s.replace(/^\n+|\n+$/g, '')).filter(Boolean).map(text => ({ c: 'msg', name: who || '', text }));
+const ezSpr = (p, d) => (p && p.spr && p.spr !== 'none' ? p.spr : d);
+const EASY = {
+  talk: { n: '話す人', i: '💬', d: '話しかけると しゃべる',
+    f: () => [{ k: 'spr', t: 'spr', l: '見た目' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS.slice(1), numv: 1 }, { k: 'walk', t: 'bool', l: 'うろうろ 歩く' }, { k: 'who', t: 'text', l: '名前 (まどに 出る。からで なし)' },
+      { k: 'text', t: 'area', l: 'セリフ (からの 行を いれると つぎの まどに なる)', rows: 4 }, { k: 'again', t: 'area', l: '2回目からの セリフ (からで いつも おなじ)', rows: 3 }],
+    def: (P, e) => { const p0 = e.pages[0] || {}, p1 = e.pages[1]; return { spr: ezSpr(p0, 'c:man'), dir: p0.dir | 0, walk: p0.mt === 'rand' || !!p0.walk, who: (ezMsgs(p0)[0] || {}).name || '', text: ezTxt(p0) || 'こんにちは！', again: p1 && p1.cond && p1.cond.self ? ezTxt(p1) : '' }; },
+    build: (P, o) => { const base = { spr: o.spr || 'c:man', dir: o.dir | 0, mt: o.walk ? 'rand' : '' }, ag = ezSplit(o.again, o.who); return [pg({ ...base, cmds: [...ezSplit(o.text, o.who), ...(ag.length ? [{ c: 'self', on: true }] : [])] }), ...(ag.length ? [pg({ ...base, cond: { sw: 0, self: true, item: '' }, cmds: ag })] : [])]; } },
+  sign: { n: 'しらべる もの', i: '🪧', d: '看板・本だな など。しらべると 文が 出る',
+    f: () => [{ k: 'spr', t: 'spr', l: '見た目' }, { k: 'text', t: 'area', l: '書いてある こと (からの 行で つぎの まど)', rows: 4 }],
+    def: (P, e) => ({ spr: ezSpr(e.pages[0], 'o:sign'), text: ezTxt(e.pages[0]) || '← はじまりの村' }),
+    build: (P, o) => [pg({ spr: o.spr || 'none', cmds: ezSplit(o.text) })] },
+  chest: { n: '宝箱', i: '🎁', d: 'あけると アイテムか お金が 手に はいる (1回だけ)',
+    f: () => [{ k: 'what', t: 'sel', l: '中身', opts: [['item', 'アイテム'], ['gold', 'お金']] }, { k: 'id', t: 'item', l: 'アイテム', when: o => o.what !== 'gold' }, { k: 'n', t: 'num', l: '数', min: 1, max: 99, when: o => o.what !== 'gold' }, { k: 'gold', t: 'num', l: 'お金', min: 1, max: 999999, when: o => o.what === 'gold' }, { k: 'empty', t: 'text', l: 'あけた あとに しらべた ときの ことば (からで なにも 出ない)' }],
+    def: (P, e) => { const p0 = e.pages[0] || {}, it = ezCmd(p0, 'item'), gd = ezCmd(p0, 'gold'); return { what: gd && !it ? 'gold' : 'item', id: (it || {}).id || (P.items[0] || {}).id || '', n: (it || {}).n || 1, gold: (gd || {}).n || 100, empty: e.pages[1] ? ezTxt(e.pages[1]) : 'からっぽだ。' }; },
+    build: (P, o) => [pg({ spr: 'o:chest', cmds: [{ c: 'se', s: 'chest' }, o.what === 'gold' ? { c: 'gold', n: Math.max(1, o.gold | 0) } : { c: 'item', id: o.id, n: Math.max(1, o.n | 0) }, { c: 'self', on: true }] }), pg({ spr: 'o:chest_open', cond: { sw: 0, self: true, item: '' }, cmds: ezSplit(o.empty) })] },
+  door: { n: '場所移動', i: '🚪', d: 'ふむと べつの 場所へ いどう',
+    f: () => [{ k: 'look', t: 'sel', l: '見た目', opts: [['none', 'なし (見えない)'], ['o:stairs_down', 'くだり 階段'], ['o:stairs_up', 'のぼり 階段']] }, { k: '_pos', t: 'pos', l: '行き先' }, { k: 'dir', t: 'sel', l: 'ついた ときの むき', opts: [['', 'そのまま'], ...DIRS.slice(1)] }],
+    def: (P, e) => { const p0 = e.pages[0] || {}, mv = ezCmd(p0, 'move') || {}; return { look: ['o:stairs_down', 'o:stairs_up'].includes(p0.spr) ? p0.spr : 'none', map: mv.map || (P.maps[0] || {}).id, x: mv.x | 0, y: mv.y | 0, dir: mv.dir == null ? '' : mv.dir }; },
+    build: (P, o) => [pg({ spr: o.look || 'none', trig: 'touch', cmds: [{ c: 'move', map: o.map, x: o.x | 0, y: o.y | 0, dir: o.dir === '' || o.dir == null ? '' : +o.dir }] })] },
+  shop: { n: 'お店', i: '🏪', d: 'アイテムを 売る',
+    f: () => [{ k: 'spr', t: 'spr', l: '店の人の 見た目' }, { k: 'hello', t: 'text', l: 'あいさつ (からで なし)' }, { k: 'items', t: 'itemsM', l: '売る もの' }],
+    def: (P, e) => { const p0 = e.pages[0] || {}; return { spr: ezSpr(p0, 'c:merchant'), hello: ezTxt(p0), items: ((ezCmd(p0, 'shop') || {}).items || P.items.filter(i => i.kind !== 'key').slice(0, 5).map(i => i.id)).slice() }; },
+    build: (P, o) => [pg({ spr: o.spr || 'c:merchant', cmds: [...ezSplit(o.hello), { c: 'shop', items: (o.items || []).slice() }] })] },
+  inn: { n: '宿屋', i: '🛏', d: 'お金を はらうと HP・MPが かいふく',
+    f: () => [{ k: 'spr', t: 'spr', l: '宿屋の人の 見た目' }, { k: 'price', t: 'num', l: '1泊の ねだん', min: 0, max: 99999 }],
+    def: (P, e) => ({ spr: ezSpr(e.pages[0], 'c:innkeeper'), price: (ezCmd(e.pages[0], 'inn') || {}).price ?? 10 }),
+    build: (P, o) => [pg({ spr: o.spr || 'c:innkeeper', cmds: [{ c: 'inn', price: o.price | 0 }] })] },
+  ally: { n: '仲間に なる人', i: '🤝', d: '話しかけると 仲間に くわわる (1回だけ)',
+    f: () => [{ k: 'a', t: 'actor', l: '仲間に なる キャラ' }, { k: 'text', t: 'area', l: 'ことば (からの 行で つぎの まど)', rows: 3 }, { k: 'lv', t: 'num', l: 'レベル (0で キャラの 設定の まま)', min: 0, max: 99 }],
+    def: (P, e) => { const p0 = e.pages[0] || {}, j = ezCmd(p0, 'join') || {}; return { a: j.a || (P.actors[1] || P.actors[0] || {}).id || '', text: ezTxt(p0) || 'わたしも つれていって！', lv: j.lv | 0 }; },
+    build: (P, o) => { const a = P.actors.find(x => x.id === o.a) || {}; return [pg({ spr: a.spr || 'c:mage', cmds: [...ezSplit(o.text, a.name), { c: 'join', a: o.a, lv: o.lv | 0 }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })]; } },
+  boss: { n: 'ボス', i: '🐉', d: '話しかけると 戦闘。たおすと きえる',
+    f: P => [{ k: 'spr', t: 'spr', l: '見た目' }, { k: 'en', t: 'sel', l: 'たたかう 敵', opts: [['', '(えらぶ)'], ...P.enemies.map(e => [e.id, e.name])] }, { k: 'before', t: 'area', l: '戦闘の まえの ことば', rows: 2 }, { k: 'after', t: 'area', l: 'たおした あとの ことば', rows: 2 }],
+    def: (P, e) => { const p0 = e.pages[0] || {}, cs = p0.cmds || [], bi = cs.findIndex(c => c.c === 'battle'), bt = cs[bi] || {}, txt = L => L.filter(c => c.c === 'msg').map(c => c.text).join('\n\n'); return { spr: ezSpr(p0, 'o:crystal'), en: (bt.en || [])[0] || ((P.enemies.find(x => x.big) || P.enemies[P.enemies.length - 1] || {}).id || ''), before: bi >= 0 ? txt(cs.slice(0, bi)) : 'グオオオオ…！', after: bi >= 0 ? txt(cs.slice(bi + 1)) : 'ボスを たおした！' }; },
+    build: (P, o) => [pg({ spr: o.spr || 'o:crystal', cmds: [...ezSplit(o.before), { c: 'battle', en: [o.en].filter(Boolean), boss: true }, ...ezSplit(o.after), { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] },
+  save: { n: 'セーブ地点', i: '📒', d: 'しらべると セーブできる',
+    f: () => [{ k: 'spr', t: 'spr', l: '見た目' }, { k: 'heal', t: 'bool', l: 'HPと MPも かいふく する' }],
+    def: (P, e) => ({ spr: ezSpr(e.pages[0], 'o:crystal'), heal: !e.pages[0] || !!ezCmd(e.pages[0], 'heal') }),
+    build: (P, o) => [pg({ spr: o.spr || 'o:crystal', cmds: [...(o.heal ? [{ c: 'heal' }] : []), { c: 'save' }] })] },
+};
+// 置くときの テンプレートと かんたん作成の しゅるい
+const EZ_OF = { npc: 'talk', sign: 'sign', chest: 'chest', door: 'door', stairs: 'door', shop: 'shop', inn: 'inn', ally: 'ally', boss: 'boss', save: 'save' };
+const ezBuild = (P, w) => { const E = EASY[w.easy.k]; w.pages = E.build(P, w.easy); };
+// くらべる ための かたち (編集画面が たす いつもの 値を のぞく)
+const ezNorm = pages => JSON.stringify((pages || []).map(q => { const o = { ...q }, c = { ...(o.cond || {}) }; if (o.spd === 3) delete o.spd; if (o.freq === 3) delete o.freq; if (o.pri === 'same') delete o.pri; if (!o.mt) delete o.mt; delete o.walk;
+  ['sw', 'sw2', 'v', 'vc', 'vv'].forEach(k => { if (!c[k]) delete c[k]; }); if (!(c.swc || []).length) delete c.swc; if (!(c.vrc || []).length) delete c.vrc; if (!c.self) delete c.self; if (!c.item) delete c.item; if (!c.selfK) delete c.selfK; o.cond = c; return Object.keys(o).sort().map(k => [k, o[k]]); }));
+
 /* ---------- イベントエディター ---------- */
 const editEvent = (P, m, ev, onDone) => {
   const w = clone(ev); let pi = 0, done = false;
-  const body = h(`<div class="evE"><div class="evTop"><input class="inp" id="evName" placeholder="イベントの名前"><span class="note">${w.mev ? '🎬 マップのイベント (場所なし)' : `場所 (${w.x}, ${w.y})`}</span></div><div class="ptabs" id="ptabs"></div><div id="pbody"></div></div>`);
+  const body = h(`<div class="evE"><div class="evTop"><input class="inp" id="evName" placeholder="イベントの名前"><span class="note">${w.mev ? '🎬 マップのイベント (場所なし)' : `場所 (${w.x}, ${w.y})`}</span></div>${w.mev ? '' : '<div class="evmode"><button data-m="easy">✨ かんたん作成</button><button data-m="full">🛠 イベント作成</button></div>'}<div id="ezbody"></div><div class="ptabs" id="ptabs"></div><div id="pbody"></div></div>`);
   const s = sheet({ title: 'イベント', body, full: true, foot: `<button class="btn danger sm" id="evDel">🗑 けす</button><button class="btn sm" id="evCopy">⧉ コピー</button><button class="btn sm" id="evPart">📦 部品に</button><button class="btn pri" id="evOk">OK</button>`, onClose: () => { if (!done) onDone(null); } });
   if (w.mev) ['#evCopy', '#evPart'].forEach(q => { const x = $(q, s); if (x) x.style.display = 'none'; });
   $('#evName', body).value = w.name || ''; $('#evName', body).oninput = e => (w.name = e.target.value);
@@ -634,8 +685,33 @@ const editEvent = (P, m, ev, onDone) => {
     pb('🧽 ページを クリア', async () => { if (await ask('このページを まっさらに しますか？', 'クリア', 'やめる', true)) { w.pages[pi] = pg({ spr: 'none' }); tabs(); page(); } });
     if (w.pages.length > 1) pb('このページを けす', () => { w.pages.splice(pi, 1); pi = Math.max(0, pi - 1); tabs(); page(); }, 'danger');
   };
-  tabs(); page();
-  $('#evOk', s).onclick = () => { done = true; onDone(w); s.close(); };
+  // かんたん作成 / イベント作成
+  let mode = !w.mev && w.easy && EASY[w.easy.k] ? 'easy' : 'full';
+  const ezSame = () => w.easy && EASY[w.easy.k] && ezNorm(EASY[w.easy.k].build(P, w.easy)) === ezNorm(w.pages);
+  const easyView = () => {
+    const eb = $('#ezbody', body); eb.innerHTML = '';
+    if (!w.easy || !EASY[w.easy.k]) {
+      eb.append(h('<p class="note">どんな イベントに する？ えらんで 項目を うめるだけで できます。こまかく つくるときは「🛠 イベント作成」へ。</p>'));
+      const g = h(`<div class="ezgrid">${Object.entries(EASY).map(([k, E]) => `<button data-k="${k}"><span>${E.i}</span><b>${E.n}</b><small>${E.d}</small></button>`).join('')}</div>`); eb.append(g);
+      $$('[data-k]', g).forEach(x => (x.onclick = async () => { const used = w.pages.some(q => (q.cmds || []).length); if (used && !(await ask('いまの ページは かんたん作成の 形に 作りなおされます。よいですか？', 'つくる', 'やめる'))) return; w.easy = { k: x.dataset.k, ...EASY[x.dataset.k].def(P, w) }; if (!w.name || Object.values(TEMPLATES).some(t => t.n === w.name) || w.name === 'イベント') w.name = EASY[x.dataset.k].n; $('#evName', body).value = w.name; ezBuild(P, w); easyView(); }));
+      return;
+    }
+    const E = EASY[w.easy.k];
+    const hd = h(`<div class="ezhead"><span>${E.i}</span><b>${E.n}</b><small>${E.d}</small><button class="btn sm">しゅるいを かえる</button></div>`); eb.append(hd);
+    $('button', hd).onclick = () => { w.easy = null; easyView(); };
+    const nt = h('<p class="note"></p>'), upN = () => { nt.textContent = `できた ページ: ${w.pages.length}まい・コマンド ${w.pages.reduce((a, q) => a + (q.cmds || []).length, 0)}こ。くわしく 見る・かえるときは「🛠 イベント作成」へ。`; };
+    eb.append(Form(w.easy, E.f(P), P, () => { ezBuild(P, w); upN(); }), nt); upN();
+  };
+  const setMode = async m2 => {
+    if (m2 === 'easy' && mode === 'full' && w.easy && EASY[w.easy.k] && !ezSame() && !(await ask('「イベント作成」で かえた ところは なくなり、かんたん作成の 形に もどります。よいですか？', 'もどす', 'やめる'))) return;
+    mode = m2; if (mode === 'easy' && w.easy && EASY[w.easy.k]) ezBuild(P, w);
+    $$('.evmode button', body).forEach(x => x.classList.toggle('on', x.dataset.m === mode));
+    $('#ezbody', body).style.display = mode === 'easy' ? '' : 'none'; $('#ptabs', body).style.display = $('#pbody', body).style.display = mode === 'easy' ? 'none' : '';
+    if (mode === 'easy') easyView(); else { pi = Math.min(pi, w.pages.length - 1); tabs(); page(); }
+  };
+  $$('.evmode button', body).forEach(x => (x.onclick = () => setMode(x.dataset.m)));
+  setMode(mode);
+  $('#evOk', s).onclick = () => { if (w.easy && !ezSame()) w.easy = null; done = true; onDone(w); s.close(); };
   $('#evDel', s).onclick = async () => { if (await ask('このイベントを けしますか？', 'けす', 'やめる', true)) { done = true; onDone('delete'); s.close(); } };
   $('#evPart', s).onclick = async () => { const n = await prompt2('部品の 名前 (部品箱に いれて ほかの 場所でも つかえる)', w.name || 'イベント'); if (n == null) return; const ev = clone(w); delete ev.x; delete ev.y; (P.parts || (P.parts = [])).push({ id: uid(), name: n || 'イベント', ev }); Editor.save(); toast(`「${n}」を 部品箱に いれました`); };
   $('#evCopy', s).onclick = () => { Editor.clip = clone(w); toast('コピーしました。イベントの道具で あいている所を タップすると はりつけられます'); };
@@ -807,6 +883,7 @@ const Editor = {
       if (TEMPLATES[k] && TEMPLATES[k].pick === 'enemy') { if (!Editor.P.enemies.length) return toast('さきに 敵を 作ってね'); pick = await pickEnemy(Editor.P); if (!pick) return; await loadImgs(Editor.P); }
       if (k === 'start') { Editor.P.start = { map: m.id, x: c.x, y: c.y }; Editor.save(); Editor.draw(); toast('スタート地点を ここにしました'); return; }
       const e = k === 'paste' ? clone(Editor.clip) : TEMPLATES[k].make(Editor.P, pick); e.id = uid(); e.x = c.x; e.y = c.y;
+      if (EZ_OF[k] && k !== 'paste') { e.easy = { k: EZ_OF[k], ...EASY[EZ_OF[k]].def(Editor.P, e) }; ezBuild(Editor.P, e); }
       Editor.snap(); m.events.push(e); Editor.save(); Editor.draw();
       editEvent(Editor.P, m, e, r => { if (!r) return; if (r === 'delete') m.events.splice(m.events.indexOf(e), 1); else Object.assign(e, r); Editor.save(); Editor.draw(); });
     }));

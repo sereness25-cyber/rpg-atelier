@@ -12,6 +12,7 @@ namespace RPGAtelier.Tools
         [NonSerialized] public string backup;
         [NonSerialized] public bool isNew;
         [NonSerialized] public Vector2 scL, scR;
+        [NonSerialized] public int ezMode = -1;   // 1 = かんたん作成 / 0 = イベント作成
 
         void OnGUI()
         {

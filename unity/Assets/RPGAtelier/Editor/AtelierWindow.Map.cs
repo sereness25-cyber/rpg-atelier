@@ -404,7 +404,7 @@ namespace RPGAtelier.Tools
                 {
                     var tt = t;
                     if (t[0].S == "enemy") { foreach (var en in P["enemies"].Items) { var ee = en; m.AddItem(new GUIContent("かんたん作成/" + t[1].S + "/" + ee["name"].S + (MonWalk(ee) == "" ? " (歩く絵なし)" : "")), false, () => Do(() => NewEventAt(map, c, SymbolEvent(ee)))); } continue; }
-                    m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2])));
+                    m.AddItem(new GUIContent("かんたん作成/" + t[1].S), false, () => Do(() => NewEventAt(map, c, tt[2], tt[0].S)));
                 }
             // 部品箱 (Web 版と おなじ P.parts = [{ id, name, ev }])
             if (ev == null && P["parts"].IsArr) foreach (var q in P["parts"].Items) { var qq = q; m.AddItem(new GUIContent("部品箱/" + q["name"].S), false, () => Do(() => { var ne = AddEvent(map, c, qq["ev"]); ne["name"] = qq["ev"]["name"].S; })); }
@@ -434,12 +434,13 @@ namespace RPGAtelier.Tools
             return ev;
         }
         /// <summary>マスに イベントを 作って すぐ ひらく (tmpl が null なら からっぽ)</summary>
-        void NewEventAt(JV map, Vector2Int c, JV tmpl)
+        void NewEventAt(JV map, Vector2Int c, JV tmpl, string tk = null)
         {
             if (EventAt(map, c) != null) return;
             bool blank = tmpl == null;
             if (blank) { var pg = NewPage(); pg["spr"] = "none"; tmpl = JV.Obj(); tmpl["name"] = "イベント" + (map["events"].Count + 1); tmpl["pages"] = JV.Arr(); tmpl["pages"].Add(pg); }
             var ev = AddEvent(map, c, tmpl);
+            if (tk != null && EZ_OF.TryGetValue(tk, out var ek)) { ev["easy"] = EzDef(ek, ev); ev["pages"] = EzBuild(ev["easy"]); }
             OpenEvent(map, ev, true);
         }
         void AddPart(JV ev)
@@ -494,6 +495,7 @@ namespace RPGAtelier.Tools
             if (!e["pages"].IsArr || e["pages"].Count == 0) { e["pages"] = JV.Arr(); e["pages"].Add(NewPage()); }
             if (!ReferenceEquals(selEv, e)) { selEv = e; selPage = 0; selCmd = null; }
             selPage = Mathf.Clamp(selPage, 0, e["pages"].Count - 1);
+            if (w.ezMode < 0) w.ezMode = !mev && EzOk(e) ? 1 : 0; bool easy = w.ezMode == 1 && !mev;
 
             // ---- 上: 名前・ページ ----
             EditorGUILayout.BeginHorizontal();
@@ -502,6 +504,8 @@ namespace RPGAtelier.Tools
             GUILayout.Space(12);
             EditorGUILayout.LabelField(mev ? "🎬 マップのイベント (場所なし)" : $"場所 ({e["x"].I}, {e["y"].I})", GUILayout.Width(mev ? 200 : 110));
             GUILayout.FlexibleSpace();
+            if (!easy)
+            {
             if (GUILayout.Button("新しいページ", EditorStyles.miniButtonLeft)) Do(() => { var pg = NewPage(); pg["spr"] = e["pages"][selPage]["spr"]; e["pages"].Add(pg); selPage = e["pages"].Count - 1; selCmd = null; });
             if (GUILayout.Button("ページを コピー", EditorStyles.miniButtonMid)) { pageClip = e["pages"][selPage].Clone(); ShowNotification(new GUIContent("ページを コピーしました")); }
             GUI.enabled = pageClip != null;
@@ -510,7 +514,22 @@ namespace RPGAtelier.Tools
             if (GUILayout.Button("ページを けす", EditorStyles.miniButtonMid)) Do(() => { e["pages"].RemoveAt(selPage); selPage = Mathf.Max(0, selPage - 1); selCmd = null; });
             GUI.enabled = true;
             if (GUILayout.Button("ページを クリア", EditorStyles.miniButtonRight)) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", "このページを まっさらに しますか？", "クリア", "やめる")) { e["pages"][selPage] = NewPage(); selCmd = null; } });
+            }
             EditorGUILayout.EndHorizontal();
+            if (!mev)
+            {
+                int mi0 = easy ? 0 : 1, mi1 = GUILayout.Toolbar(mi0, new[] { "✨ かんたん作成", "🛠 イベント作成" }, GUILayout.Height(24));
+                if (mi1 != mi0)
+                {
+                    if (mi1 == 1) Do(() => w.ezMode = 0);
+                    else if (!EzOk(e) || EzSame(e) || EditorUtility.DisplayDialog("RPGアトリエ", "「イベント作成」で かえた ところは なくなり、かんたん作成の 形に もどります。よいですか？", "もどす", "やめる"))
+                        Do(() => { w.ezMode = 1; if (EzOk(e)) { e["pages"] = EzBuild(e["easy"]); selPage = 0; selCmd = null; dirty = true; } });
+                    GUI.FocusControl(null);
+                }
+            }
+            if (easy) EasyGUI(w);
+            else
+            {
             var labels = Enumerable.Range(1, e["pages"].Count).Select(i => " " + i + " ").ToArray();
             int np = GUILayout.Toolbar(selPage, labels, GUILayout.Height(22)); if (np != selPage) Do(() => { selPage = np; selCmd = null; });
             var p = e["pages"][selPage];
@@ -625,12 +644,13 @@ namespace RPGAtelier.Tools
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
+            }
 
             // ---- 下: OK / キャンセル ----
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("▶ ここから テストプレイ", GUILayout.Width(170), GUILayout.Height(26))) { int x = e["x"].I, y = Math.Min(map["h"].I - 1, e["y"].I + 1); Do(() => TestPlay(map["id"].S, x, y)); }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("OK", GUILayout.Width(90), GUILayout.Height(26))) Do(() => { dirty = true; w.Close(); });
+            if (GUILayout.Button("OK", GUILayout.Width(90), GUILayout.Height(26))) Do(() => { if (EzOk(e) && !EzSame(e)) e.Remove("easy"); dirty = true; w.Close(); });
             if (GUILayout.Button("キャンセル", GUILayout.Width(90), GUILayout.Height(26))) Do(() => CancelEdit(w));
             if (GUILayout.Button("適用", GUILayout.Width(70), GUILayout.Height(26))) Do(() => { w.backup = e.ToJson(); w.isNew = false; dirty = true; ShowNotification(new GUIContent("適用しました")); });
             EditorGUILayout.EndHorizontal();
