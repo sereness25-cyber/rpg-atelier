@@ -384,3 +384,13 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 #setBody .checks { gap: 2px 8px; font-size: 13px; }
 #setBody .note { font-size: 11px; margin: 2px 0; }
 #setBody .btn { padding-top: 7px; padding-bottom: 7px; }
+
+/* スイッチ・変数の 名前 */
+.svtop { display: grid; grid-template-columns: 1fr 120px; gap: 6px; margin-bottom: 6px; }
+.svl { grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.svl .sklr .inp { padding: 5px 7px; }
+.svl .sklr.used .swn { color: var(--pri); font-weight: 800; }
+.svl .note { grid-column: 1 / -1; }
+.svpg { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 6px 0; }
+.svpg select { width: auto; flex: 0 1 150px; padding: 5px 8px; }
+.svft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }

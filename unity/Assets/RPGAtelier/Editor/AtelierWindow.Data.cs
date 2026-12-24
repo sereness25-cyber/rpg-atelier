@@ -768,21 +768,41 @@ namespace RPGAtelier.Tools
             }
             if (stab == 4)
             {
-                EditorGUILayout.LabelField("スイッチの 名前", EditorStyles.boldLabel);
-                NameTable(P["swNames"], "スイッチ");
-                EditorGUILayout.LabelField("変数の 名前", EditorStyles.boldLabel);
-                NameTable(P["varNames"], "変数");
+                svKind = GUILayout.Toolbar(svKind, new[] { "🔘 スイッチ", "🔢 変数" }, GUILayout.Height(22));
+                if (svKind == 0) { if (!P["swNames"].IsObj) P["swNames"] = JV.Obj(); NameTable(P["swNames"], "スイッチ"); }
+                else { if (!P["varNames"].IsObj) P["varNames"] = JV.Obj(); NameTable(P["varNames"], "変数"); }
             }
             EditorGUILayout.EndScrollView();
         }
-        bool showAllNames;
+        int svKind; readonly int[] svPage = new int[2], svFilt = new int[2]; readonly string[] svQ = { "", "" };
+        /// <summary>スイッチ・変数の 名前: さがす・しぼりこみ・20こずつの ページ</summary>
         void NameTable(JV names, string def)
         {
-            bool sw = def == "スイッチ"; int all = sw ? System.Math.Max(50, GameData.SwN(P)) : System.Math.Max(50, GameData.VarN(P));
-            int n = showAllNames ? all : 10;
-            for (int i = 1; i <= n; i++) { var k = i.ToString(); string cur = names[k].S, nv = EditorGUILayout.TextField($"{i}", cur, GUILayout.MaxWidth(420)); if (nv != cur) Set(names, k, nv); }
-            if (!showAllNames && GUILayout.Button("ぜんぶ 出す", GUILayout.Width(100))) Do(() => showAllNames = true);
-            if (showAllNames && GUILayout.Button($"＋ 10こ ふやす (いま {all}こ)", GUILayout.Width(180))) Do(() => P[sw ? "swN" : "varN"] = System.Math.Min(500, all + 10));
+            bool sw = def == "スイッチ"; int ki = sw ? 0 : 1, all = sw ? GameData.SwN(P) : GameData.VarN(P);
+            var used = new HashSet<int>();
+            void Scan(IEnumerable<JV> L) { foreach (var c in L) { if (sw && (c["c"].S == "sw" || (c["c"].S == "if" && c["k"].S == "sw")) && c["n"].I > 0) used.Add(c["n"].I); if (!sw && c["vn"].I > 0) used.Add(c["vn"].I); Scan(c["br"].Items.SelectMany(b => b.IsArr ? b.Items : new List<JV> { b })); } }
+            foreach (var m in P["maps"].Items) foreach (var e in m["events"].Items.Concat(m["mevs"].Items)) foreach (var pg in e["pages"].Items) { Scan(pg["cmds"].Items); var cd = pg["cond"]; if (sw) { if (cd["sw"].I > 0) used.Add(cd["sw"].I); if (cd["sw2"].I > 0) used.Add(cd["sw2"].I); } else if (cd["v"].I > 0) used.Add(cd["v"].I); }
+            foreach (var c in P["commons"].Items) Scan(c["cmds"].Items);
+            EditorGUILayout.BeginHorizontal();
+            var q = EditorGUILayout.TextField("🔍 さがす", svQ[ki]); if (q != svQ[ki]) { svQ[ki] = q; svPage[ki] = 0; }
+            int f = EditorGUILayout.Popup(svFilt[ki], new[] { "ぜんぶ", "名前が ある", "つかっている" }, GUILayout.Width(110)); if (f != svFilt[ki]) { svFilt[ki] = f; svPage[ki] = 0; }
+            EditorGUILayout.EndHorizontal();
+            string ql = svQ[ki].Trim().ToLowerInvariant();
+            var ids = Enumerable.Range(1, all).Where(i => (svFilt[ki] == 0 || (svFilt[ki] == 1 ? names[i.ToString()].S != "" : used.Contains(i))) && (ql == "" || i.ToString() == ql || names[i.ToString()].S.ToLowerInvariant().Contains(ql))).ToList();
+            const int PS = 20; int pages = Mathf.Max(1, (ids.Count + PS - 1) / PS); svPage[ki] = Mathf.Clamp(svPage[ki], 0, pages - 1);
+            foreach (var i in ids.Skip(svPage[ki] * PS).Take(PS)) { var k = i.ToString(); string cur = names[k].S, nv = EditorGUILayout.TextField(used.Contains(i) ? $"● {i}" : $"{i}", cur, GUILayout.MaxWidth(420)); if (nv != cur) { if (nv == "") names.Remove(k); else Set(names, k, nv); dirty = true; } }
+            if (ids.Count == 0) EditorGUILayout.HelpBox("あてはまる ものが ありません", MessageType.None);
+            EditorGUILayout.BeginHorizontal();
+            if (pages > 1)
+            {
+                GUI.enabled = svPage[ki] > 0; if (GUILayout.Button("◀", GUILayout.Width(28))) svPage[ki]--; GUI.enabled = true;
+                var labs = Enumerable.Range(0, pages).Select(p => $"{ids[p * PS]} 〜 {ids[Mathf.Min(ids.Count, p * PS + PS) - 1]}").ToArray(); svPage[ki] = EditorGUILayout.Popup(svPage[ki], labs, GUILayout.Width(120));
+                GUI.enabled = svPage[ki] < pages - 1; if (GUILayout.Button("▶", GUILayout.Width(28))) svPage[ki]++; GUI.enabled = true;
+            }
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button($"＋ 10こ ふやす (いま {all}こ)", GUILayout.Width(180))) { int nn = System.Math.Min(500, all + 10); Do(() => { P[sw ? "swN" : "varN"] = nn; svFilt[ki] = 0; svQ[ki] = ""; svPage[ki] = (nn - 1) / PS; dirty = true; }); }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.LabelField("● = イベントで つかっています", EditorStyles.miniLabel);
         }
     }
 }
