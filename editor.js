@@ -962,9 +962,10 @@ const Editor = {
   /* --- テスト --- */
   testSheet() {
     const c = Editor.cell && Editor.cell.map === Editor.m.id ? Editor.cell : null;
-    const body = h(`<div class="list"><button class="li" data-k="title">🎬 タイトル画面から</button><button class="li" data-k="start">🚩 スタート地点から</button>${c ? `<button class="li" data-k="here">📍 えらんだ場所から <small>${esc(Editor.m.name)} (${c.x}, ${c.y})</small></button>` : `<p class="note">マップを タップしておくと、その場所から テストできます。</p>`}</div>`);
+    let rs = null; try { rs = sessionStorage.getItem('rpgResume:' + Editor.P.id); } catch (e) { }
+    const body = h(`<div class="list">${rs ? '<button class="li" data-k="resume">⏯ さっきの つづきから <small>テストを やめた 場所・じょうたいから</small></button>' : ''}<button class="li" data-k="title">🎬 タイトル画面から</button><button class="li" data-k="start">🚩 スタート地点から</button>${c ? `<button class="li" data-k="here">📍 えらんだ場所から <small>${esc(Editor.m.name)} (${c.x}, ${c.y})</small></button>` : `<p class="note">マップを タップしておくと、その場所から テストできます。</p>`}</div>`);
     const s = sheet({ title: 'テストプレイ', body });
-    $$('[data-k]', body).forEach(b => (b.onclick = async () => { s.close(); clearTimeout(saveT); await DB.put(Editor.P); const k = b.dataset.k; Play.open(Editor.P, { test: true, at: k === 'start' ? Editor.P.start : k === 'here' ? c : null, back: () => Editor.show() }); }));
+    $$('[data-k]', body).forEach(b => (b.onclick = async () => { s.close(); clearTimeout(saveT); await DB.put(Editor.P); const k = b.dataset.k; Play.open(Editor.P, { test: true, resume: k === 'resume' ? rs : null, at: k === 'start' ? Editor.P.start : k === 'here' ? c : null, back: () => Editor.show() }); }));
   },
   /* --- データ --- */
   data() {
@@ -1033,6 +1034,10 @@ const Editor = {
     if (TG) spec = TABS(spec, TG);
     const body = h('<div class="dform"></div>'); if (k === 'commons') { body.append(Form(w, [{ k: 'name', t: 'text', l: '名前', wide: true }], P)); body.append(h('<p class="note">いろいろな イベントから 「コモンイベント」コマンドで よびだせます。おなじ 処理を 何回も 書かなくて すみます。</p>')); body.append(h('<div class="sgrp">すること</div>')); w.cmds = w.cmds || []; body.append(CmdList(P, w.cmds)); } else body.append(Form(w, spec, P));
     if (k === 'actors') { const c = h(`<label class="frow chk"><input type="checkbox" ${P.party.includes(o.id) ? 'checked' : ''}><span class="fl">さいしょから 仲間</span></label>`); $('input', c).onchange = e => { const i = P.party.indexOf(o.id); if (e.target.checked && i < 0 && P.party.length < PMAX(P)) P.party.push(o.id); else if (e.target.checked && i < 0) toast(`はじめの 仲間は ${PMAX(P)}人まで (せってい で かえられる)`); if (!e.target.checked && i >= 0 && P.party.length > 1) P.party.splice(i, 1); e.target.checked = P.party.includes(o.id); }; const fm = body.querySelector('.form'); if (fm && fm.querySelector('.ftabs')) { const upd = () => { const t = fm.querySelector('.ftabs button.on'); c.style.display = !t || t.dataset.i === '0' ? '' : 'none'; }; upd(); new MutationObserver(upd).observe(fm, { childList: true }); } body.append(c); }
+    if (k === 'enemies') { const lv0 = Math.max(1, ...P.party.map(id => ((P.actors.find(a => a.id === id) || {}).lv) | 0 || 1));
+      const bt = h(`<div class="btest"><b>⚔ 戦闘だけ テストする</b><label>数 <select class="inp" data-n><option>1</option><option>2</option><option>3</option></select></label><label>なかまの Lv <input class="inp" type="number" min="1" max="99" value="${lv0}" data-lv></label><button class="btn pri sm">▶ たたかう</button></div>`); body.append(bt);
+      $('button', bt).onclick = async () => { Object.assign(o, w); SC.clear(); EC.clear(); clearTimeout(saveT); await DB.put(P); done = true; s.close(); const n = +$('[data-n]', bt).value || 1, lv = +$('[data-lv]', bt).value || lv0;
+        Play.open(P, { test: true, battle: { en: Array(n).fill(o.id), boss: !!o.big, lv }, back: () => { Editor.show(); Editor.setTab('Data'); } }); }; }
     const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ', commons: 'コモンイベント', classes: '職業', sets: 'セット', ails: '状態 (バフ・デバフ・状態異常)', recipes: '合成の レシピ', achs: 'じっせき', stances: '構え' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
     $('#dOk', s).onclick = () => { Object.assign(o, w); SC.clear(); EC.clear(); Editor.save(); done = true; s.close(); Editor.data(); };
     $('#dDup', s).onclick = () => { const c = clone(w); c.id = o.id[0] + uid(); c.name += '2'; P[k].push(c); Editor.save(); done = true; s.close(); Editor.data(); toast('コピーしました'); };

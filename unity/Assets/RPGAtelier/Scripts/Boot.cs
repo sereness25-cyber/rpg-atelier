@@ -63,7 +63,7 @@ namespace RPGAtelier
             try
             {
                 error = null; var g = GameData.Load(dir); var p = at.Split(',');
-                if (p.Length == 3) eng.StartGame(g, p[0], int.Parse(p[1]), int.Parse(p[2])); else eng.StartGame(g);
+                if (at == "resume") eng.StartGame(g, "resume"); else if (p.Length == 3) eng.StartGame(g, p[0], int.Parse(p[1]), int.Parse(p[2])); else eng.StartGame(g);
             }
             catch (System.Exception e) { Debug.LogException(e); error = "読みこめませんでした: " + Path.GetFileName(dir) + "\n" + e.Message; }
         }

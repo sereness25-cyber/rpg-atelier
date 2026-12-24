@@ -162,6 +162,8 @@ namespace RPGAtelier.Tools
             GUI.enabled = P != null;
             if (GUILayout.Button(dirty ? "💾 保存 *" : "💾 保存", EditorStyles.toolbarButton, GUILayout.Width(70))) Do(Save);
             if (GUILayout.Button("▶ テストプレイ", EditorStyles.toolbarButton, GUILayout.Width(100))) Do(() => TestPlay(null, 0, 0));
+            bool canRes = P != null && PlayerPrefs.GetString("RPGAtelier.resume", "").StartsWith(G.dir + "\n");
+            using (new EditorGUI.DisabledScope(!canRes)) if (GUILayout.Button(new GUIContent("⏯ つづきから", "さいごに テストを とめた 場所・じょうたいから"), EditorStyles.toolbarButton, GUILayout.Width(90))) Do(() => TestPlayAt("resume"));
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("ゲーム ▾", EditorStyles.toolbarDropDown, GUILayout.Width(80)))
@@ -182,7 +184,14 @@ namespace RPGAtelier.Tools
             if (P == null) return;
             if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGアトリエ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
             Save();
-            PlayerPrefs.SetString("RPGAtelier.play", G.dir); PlayerPrefs.SetString("RPGAtelier.at", map != null ? $"{map},{x},{y}" : ""); PlayerPrefs.Save();
+            TestPlayAt(map != null ? $"{map},{x},{y}" : "");
+        }
+        void TestPlayAt(string at)
+        {
+            if (P == null) return;
+            if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGアトリエ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
+            Save();
+            PlayerPrefs.SetString("RPGAtelier.play", G.dir); PlayerPrefs.SetString("RPGAtelier.at", at); PlayerPrefs.Save();
             EditorApplication.isPlaying = true;
             EditorApplication.ExecuteMenuItem("Window/General/Game");
         }

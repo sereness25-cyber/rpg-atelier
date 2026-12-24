@@ -93,6 +93,7 @@ namespace RPGAtelier
                 while (res == null)
                 {
                     // コマンドをえらぶ
+                    if (dbgWin) { foreach (var b0 in B.en) b0.hp = 0; await Say("テスト: 敵を ぜんぶ たおした！", 500); res = "win"; break; }
                     var acts = new Act[Party.Count]; int i = 0; bool ran = false, amb = B.pre == "e" && B.turn == 0;
                     while (!amb && i < Party.Count)
                     {
@@ -104,7 +105,7 @@ namespace RPGAtelier
                         if (a.t == "run")
                         {
                             B.act = -1; await Say($"{Leader()}たちは にげだした！", 500);
-                            if (Rand() < 0.6) { AU.SE("run"); await Say("うまく にげきれた！", 700); res = "run"; }
+                            if (dbgRun || Rand() < 0.6) { AU.SE("run"); await Say("うまく にげきれた！", 700); res = "run"; }
                             else await Say("しかし まわりこまれてしまった！", 800);
                             ran = true; break;
                         }
@@ -126,6 +127,7 @@ namespace RPGAtelier
                         if (await AilBefore(who, Say)) { if (x.p) await DoAct(pm[x.k], x.a, Say); else await EnemyAct(B.en[x.k], Say); }
                         await AilAfter(who, Say);
                         if (B.en.All(b => b.hp <= 0)) { res = "win"; break; }
+                        if (dbgGod) foreach (var m0 in Party) if (m0["hp"].I <= 0) m0["hp"] = 1;
                         if (Party.All(m => m["hp"].I <= 0)) { if (B.sum != null) await EndSum(Say); if (Party.All(m => m["hp"].I <= 0)) { res = "lose"; break; } }
                     }
                     if (res == null && B.sum != null && B.turn > B.sum.tn && --B.sum.t <= 0) await EndSum(Say);
@@ -348,7 +350,7 @@ namespace RPGAtelier
         async Task HitMember(JV m, int dmg, Func<string, double, Task> say)
         {
             if (m["guard"].B) dmg = Math.Max(1, (int)Round(dmg / 2.0));
-            m["hp"] = Math.Max(0, m["hp"].I - dmg); shakeT = 0.3f; AU.SE("damage"); B.hurt = Party.IndexOf(m); Guard(ClearHurt());
+            m["hp"] = Math.Max(dbgGod ? 1 : 0, m["hp"].I - dmg); shakeT = 0.3f; AU.SE("damage"); B.hurt = Party.IndexOf(m); Guard(ClearHurt());
             await say($"{StatOf(m).name}は {dmg}の ダメージを うけた！", 650); await WakeHit(m, say);
             if (m["hp"].I <= 0) await say($"{StatOf(m).name}は たおれた…", 700);
         }

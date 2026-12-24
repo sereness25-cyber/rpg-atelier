@@ -268,9 +268,17 @@ namespace RPGAtelier.Tools
             if (GUILayout.Button("＋ わざを 追加", GUILayout.Width(120)) && P["skills"].Count > 0) Do(() => { var s = JV.Obj(); s["lv"] = 1; s["s"] = P["skills"][0]["id"]; sk.Add(s); });
         }
 
+        int btN = 1, btLv = 1;
         void EnemyForm(JV e)
         {
             TextF("名前", e, "name");
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label("⚔ 戦闘だけ テスト", EditorStyles.boldLabel, GUILayout.Width(120));
+                GUILayout.Label("数", GUILayout.Width(18)); btN = EditorGUILayout.IntPopup(btN, new[] { "1", "2", "3" }, new[] { 1, 2, 3 }, GUILayout.Width(40));
+                GUILayout.Label("なかまの Lv", GUILayout.Width(70)); btLv = Mathf.Clamp(EditorGUILayout.IntField(btLv, GUILayout.Width(40)), 1, 99);
+                if (GUILayout.Button("▶ たたかう", GUILayout.Width(90))) { var id = e["id"].S; int n = e["big"].B ? 1 : btN, lv = btLv; Do(() => TestPlayAt($"battle:{id},{n},{lv}")); }
+            }
             int tb = TabBar("enemies", new[] { "👾 きほん", "⚔ たたかい", "🔥 属性", "🎁 おとす", "🤝 仲間に なる" });
             if (tb == 0)
             {

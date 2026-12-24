@@ -15,17 +15,23 @@ namespace RPGAtelier
         public void StartGame(GameData g, string atMap = null, int ax = 0, int ay = 0)
         {
             G = g; icG = g; P = g.P; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
-            if (atMap != null) { st = NewGame(); fadeA = 1; Begin(atMap, ax, ay); Guard(FadeTo(0, 300)); }
+            battleOnly = false;
+            if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
+            else if (atMap != null && atMap.StartsWith("battle:")) { var q = atMap.Substring(7).Split('|'); var en = EN(q[0]); battleOnly = true; Guard(BattleTest(Enumerable.Repeat(q[0], Math.Max(1, ax)).ToList(), en != null && en["big"].B, ay)); }
+            else if (atMap != null) { st = NewGame(); fadeA = 1; Begin(atMap, ax, ay); Guard(FadeTo(0, 300)); }
             else Guard(Title());
         }
+        bool battleOnly;
         public void StopGame()
         {
+            if (Application.isEditor && alive && !battleOnly && st != null && map != null && (mode == "map" || mode == "battle")) { try { var q = st.Clone(); q["map"] = map["id"].S; q["x"] = pl.x; q["y"] = pl.y; q["dir"] = pl.dir; PlayerPrefs.SetString("RPGAtelier.resume", G.dir + "\n" + q.ToJson()); PlayerPrefs.Save(); } catch { } }
             alive = false;
             var w = waiters.ToList(); waiters.Clear(); foreach (var x in w) x.tcs.TrySetException(new QuitException());
             var tm = timers.ToList(); timers.Clear(); foreach (var x in tm) x.Value.TrySetException(new QuitException());
             if (AU != null) AU.Stop(); repKey = null;
         }
         public bool Running => alive;
+        void OnApplicationQuit() { if (alive) StopGame(); }
 
         /* ---------- タイトル・おわり ---------- */
         // セーブは 3つ まで (0ばんは まえからの ファイル = いままでの セーブも そのまま つかえる)
@@ -140,7 +146,7 @@ namespace RPGAtelier
             if (mode != "map" || map == null) return;
             if (pl.moving)
             {
-                pl.mv += dt * SPD;
+                pl.mv += dt * SPD * (dbgWalk2 ? 2 : 1);
                 if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st["x"] = pl.x; st["y"] = pl.y; } else Arrive(); }
             }
             if (!pl.moving && !busy && UI.Count == 0 && waiters.Count == 0)
@@ -301,6 +307,7 @@ namespace RPGAtelier
             else if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
             else ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
             foreach (var o in ch.OrderBy(c => c.y)) o.f();
+            if (dbgShowEv && Application.isEditor) foreach (var e in evs) { if (e.gone || e.ev["mev"].B) continue; var col = e.pg == null ? new Color(.6f, .6f, .6f, .7f) : (Mathf.FloorToInt(t * 3) % 2 == 1 ? new Color(1, .88f, .29f) : new Color(1, .6f, .16f)); float ex = Mathf.Round(e.x * TS - camX), ey = Mathf.Round(e.y * TS - camY); Gfx.Rect(ex, ey, TS, 1, col); Gfx.Rect(ex, ey + TS - 1, TS, 1, col); Gfx.Rect(ex, ey, 1, TS, col); Gfx.Rect(ex + TS - 1, ey, 1, TS, col); }
             // マップの エフェクト (コマンド「エフェクト」)
             double nw = Now; mapFx.RemoveAll(f => nw - f.t0 >= 900);
             foreach (var f in mapFx) { var g = f.tg; float gx = (g.x - DX[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS, gy = (g.y - DY[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS; fxDraw.Add(() => DrawFxImg(f.im, (float)((nw - f.t0) / 900), gx - camX + 8, gy - camY + 2, f.sz)); }

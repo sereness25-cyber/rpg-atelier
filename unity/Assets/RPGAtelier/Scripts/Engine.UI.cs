@@ -629,20 +629,100 @@ namespace RPGAtelier
             }
         }
         // テストの べんり画面 (Unity の エディタで あそぶ ときだけ。F9 で ひらく / engine.js の debugMenu と おなじ)
-        bool dbgThru, dbgNoEnc;
+        bool dbgThru, dbgNoEnc, dbgGod, dbgWin, dbgRun, dbgWalk2, dbgShowEv; Action dbgAfter; string dbgSnap;
         void OpenDebug()
         {
             if (!Application.isEditor || mode != "map" || busy || UI.Count > 0 || waiters.Count > 0) return;
             Guard(DebugJob());
         }
-        async Task DebugJob() { busy = true; try { await DebugMenu(); } finally { busy = false; } }
-        async Task DebugMenu()
+        async Task DebugJob() { busy = true; dbgAfter = null; try { await DebugMenu(); } finally { busy = false; } var f = dbgAfter; dbgAfter = null; f?.Invoke(); }
+        static string OnOff(bool b) => b ? "ON" : "OFF";
+        CO DBox(string title, int sel = 0, int w = 210) => new CO { title = title, x = 12, y = 30, w = w, rows = 9, sel = sel };
+        async Task WarpTo(JV mm, int x, int y)
         {
-            AU.SE("ok"); int sel = 0;
+            UI.Clear(); await FadeTo(1, 200); LoadMap(mm["id"].S, x, y, st["dir"].I);
+            if (!Pass(x, y, null)) { bool found = false; for (int r = 1; r < Math.Max(mm["w"].I, mm["h"].I) && !found; r++) for (int yy = y - r; yy <= y + r && !found; yy++) for (int xx = x - r; xx <= x + r; xx++) if (Pass(xx, yy, null)) { pl.x = xx; pl.y = yy; found = true; break; } }
+            st["map"] = mm["id"].S; st["x"] = pl.x; st["y"] = pl.y; await FadeTo(0, 200);
+        }
+        async Task<bool> DbgWarp()
+        {
+            int i = await Choose(P["maps"].Items.Select(x => new CI { t = x["name"].S }).ToList(), DBox("どの マップへ？")); if (i < 0) return false;
+            var mm = P["maps"][i]; var L = new List<(string t, int x, int y)> { ("まんなか", mm["w"].I / 2, mm["h"].I / 2) };
+            if (mm["id"].S == P["start"]["map"].S) L.Insert(0, ("🚩 スタート地点", P["start"]["x"].I, P["start"]["y"].I));
+            foreach (var e in mm["events"].Items) L.Add(($"{e["name"].Or("イベント")} ({e["x"].I},{e["y"].I})", e["x"].I, e["y"].I + 1));
+            int j = await Choose(L.Select(q => new CI { t = q.t }).ToList(), DBox($"{mm["name"].S} の どこへ？", 0, W - 24)); if (j < 0) return false;
+            await WarpTo(mm, L[j].x, L[j].y); return true;
+        }
+        async Task<bool> DbgMove()
+        {
+            int s = 0;
             for (; ; )
             {
-                var L = Items("スイッチ", "変数", $"かべ すりぬけ: {(dbgThru ? "ON" : "OFF")}", $"敵が でない: {(dbgNoEnc ? "ON" : "OFF")}", "お金 +1000", "アイテムを ぜんぶ +10", "ぜんいん 全回復", "ぜんいん レベル +5", "ほかの マップへ");
-                int k = await Choose(L, new CO { title = "テストの べんり画面", x = 12, y = 30, w = 190, rows = 9, sel = sel }); if (k < 0) return; sel = k;
+                int k = await Choose(Items("ほかの マップ・場所へ", $"かべ すりぬけ: {OnOff(dbgThru)}", $"歩く はやさ 2ばい: {OnOff(dbgWalk2)}", $"イベントの 場所を 光らせる: {OnOff(dbgShowEv)}", "イベントを うごかす"), DBox("いどう・マップ", s)); if (k < 0) return false; s = k;
+                if (k == 0 && await DbgWarp()) return true;
+                if (k == 1) dbgThru = !dbgThru; if (k == 2) dbgWalk2 = !dbgWalk2; if (k == 3) dbgShowEv = !dbgShowEv;
+                if (k == 4)
+                {
+                    var L = evs.Where(e => e.pg != null && !e.gone && e.pg["cmds"].Count > 0).ToList(); if (L.Count == 0) { AU.SE("buzz"); continue; }
+                    int j = await Choose(L.Select(e => new CI { t = e.ev["name"].Or("イベント"), r = e.ev["mev"].B ? "🎬" : $"{e.x},{e.y}" }).ToList(), DBox("どの イベントを うごかす？", 0, W - 24)); if (j < 0) continue;
+                    var ev = L[j]; dbgAfter = () => RunEv(ev, false); return true;
+                }
+            }
+        }
+        async Task<bool> DbgBattle()
+        {
+            int s = 0;
+            for (; ; )
+            {
+                int k = await Choose(Items("敵と たたかう", $"敵が でない: {OnOff(dbgNoEnc)}", $"負けない (HPが 0に ならない): {OnOff(dbgGod)}", $"すぐ かつ (敵を ぜんぶ たおす): {OnOff(dbgWin)}", $"ぜったい にげられる: {OnOff(dbgRun)}"), DBox("戦闘", s, 240)); if (k < 0) return false; s = k;
+                if (k == 0)
+                {
+                    var EL = P["enemies"].Items.ToList(); if (EL.Count == 0) { AU.SE("buzz"); continue; }
+                    int j = await Choose(EL.Select(e => new CI { t = e["name"].S, r = e["big"].B ? "ボス" : "" }).ToList(), DBox("どの 敵と たたかう？", 0, W - 24)); if (j < 0) continue;
+                    var e0 = EL[j]; int nn = e0["big"].B ? 0 : await Choose(Items("1たい", "2たい", "3たい"), new CO { title = "なんたい？", x = W - 100, y = 60, w = 86 }); if (nn < 0) continue;
+                    var ids = Enumerable.Repeat(e0["id"].S, nn + 1).ToList(); bool boss = e0["big"].B;
+                    dbgAfter = () => Guard(DbgFight(ids, boss)); return true;
+                }
+                if (k == 1) dbgNoEnc = !dbgNoEnc; if (k == 2) dbgGod = !dbgGod; if (k == 3) dbgWin = !dbgWin; if (k == 4) dbgRun = !dbgRun;
+            }
+        }
+        async Task DbgFight(List<string> ids, bool boss) { busy = true; await Battle(ids, new BO { esc = true, boss = boss, bg = map["bbg"].S }); busy = false; }
+        async Task DbgParty()
+        {
+            int s = 0;
+            for (; ; )
+            {
+                int k = await Choose(Items("ぜんいん 全回復", "ぜんいん レベル +5", "仲間を いれかえる", "お金 +1000", "アイテムを ぜんぶ +10"), DBox("なかま・もちもの", s)); if (k < 0) return; s = k;
+                if (k == 0) { foreach (var m in Party.Concat(Res)) { var t2 = StatOf(m); m["hp"] = t2.hp; m["mp"] = t2.mp; } AU.SE("heal"); }
+                if (k == 1) { foreach (var m in Party) { var a = StatOf(m); m["lv"] = Math.Min(99, m["lv"].I + 5); m["exp"] = Math.Max(m["exp"].I, ExpFor(m["lv"].I, m)); var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; } AU.SE("lvup"); }
+                if (k == 2)
+                {
+                    int s2 = 0;
+                    for (; ; )
+                    {
+                        var AL = P["actors"].Items.ToList();
+                        int j = await Choose(AL.Select(a => new CI { t = a["name"].S, r = Party.Any(m => m["a"].S == a["id"].S) ? "✓ なかま" : "" }).ToList(), DBox("Aで くわえる / はずす", s2, W - 24)); if (j < 0) break; s2 = j;
+                        var aid = AL[j]["id"].S; int pi = -1; for (int q = 0; q < Party.Count; q++) if (Party[q]["a"].S == aid) pi = q;
+                        if (pi >= 0) { if (Party.Count <= 1) { AU.SE("buzz"); continue; } st["party"].RemoveAt(pi); AU.SE("cancel"); }
+                        else
+                        {
+                            if (Party.Count >= PMax) { AU.SE("buzz"); continue; }
+                            int ri = -1; for (int q = 0; q < Res.Count; q++) if (Res[q]["a"].S == aid) ri = q;
+                            if (ri >= 0) { var r = Res[ri]; st["reserve"].RemoveAt(ri); st["party"].Add(r); } else { var nm = NewMember(aid, 0); if (nm != null) st["party"].Add(nm); }
+                            AU.SE("ok");
+                        }
+                    }
+                }
+                if (k == 3) { st["gold"] = st["gold"].I + 1000; AU.SE("item"); }
+                if (k == 4) { foreach (var it in P["items"].Items) st["items"][it["id"].S] = st["items"][it["id"].S].I + 10; AU.SE("item"); }
+            }
+        }
+        async Task DbgFlags()
+        {
+            int s = 0;
+            for (; ; )
+            {
+                int k = await Choose(Items("スイッチ", "変数", "いまの じょうたいを 見る"), DBox("スイッチ・変数", s)); if (k < 0) return; s = k;
                 if (k == 0) { int s0 = 0; for (; ; ) { var SL = Enumerable.Range(1, GameData.SwN(P)).Select(j => new CI { t = $"{j}: {(P["swNames"][j.ToString()].S != "" ? P["swNames"][j.ToString()].S : "スイッチ" + j)}", r = st["sw"][j.ToString()].B ? "ON" : "OFF" }).ToList(); int i = await Choose(SL, new CO { title = "スイッチ (Aで きりかえ)", x = 12, y = 30, w = W - 24, rows = 9, sel = s0 }); if (i < 0) break; s0 = i; st["sw"][(i + 1).ToString()] = !st["sw"][(i + 1).ToString()].B; AU.SE("ok"); Refresh(); } }
                 if (k == 1)
                 {
@@ -654,20 +734,52 @@ namespace RPGAtelier
                         for (; ; ) { int d = await Choose(Items("+1", "-1", "+10", "-10", "0に する"), new CO { title = $"変数{i + 1} = {st["v"][vk].I}", x = W - 110, y = 60, w = 96, sel = s1 }); if (d < 0) break; s1 = d; st["v"][vk] = d == 4 ? 0 : st["v"][vk].I + new[] { 1, -1, 10, -10 }[d]; AU.SE("ok"); Refresh(); }
                     }
                 }
-                if (k == 2) dbgThru = !dbgThru;
-                if (k == 3) dbgNoEnc = !dbgNoEnc;
-                if (k == 4) { st["gold"] = st["gold"].I + 1000; AU.SE("item"); }
-                if (k == 5) { foreach (var it in P["items"].Items) st["items"][it["id"].S] = st["items"][it["id"].S].I + 10; AU.SE("item"); }
-                if (k == 6) { foreach (var m in Party.Concat(Res)) { var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; } AU.SE("heal"); }
-                if (k == 7) { foreach (var m in Party) { var a = StatOf(m); m["lv"] = Math.Min(99, m["lv"].I + 5); m["exp"] = Math.Max(m["exp"].I, ExpFor(m["lv"].I, m)); var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; } AU.SE("lvup"); }
-                if (k == 8)
+                if (k == 2)
                 {
-                    int i = await Choose(P["maps"].Items.Select(x => new CI { t = x["name"].S }).ToList(), new CO { title = "どの マップへ？", x = 12, y = 30, w = 200, rows = 9 }); if (i < 0) continue;
-                    var mm = P["maps"][i]; bool isStart = mm["id"].S == P["start"]["map"].S; int x = isStart ? P["start"]["x"].I : mm["w"].I / 2, y = isStart ? P["start"]["y"].I : mm["h"].I / 2;
-                    UI.Clear(); await FadeTo(1, 200); LoadMap(mm["id"].S, x, y, st["dir"].I);
-                    if (!Pass(x, y, null)) { bool found = false; for (int r = 1; r < Math.Max(mm["w"].I, mm["h"].I) && !found; r++) for (int yy = y - r; yy <= y + r && !found; yy++) for (int xx = x - r; xx <= x + r; xx++) if (Pass(xx, yy, null)) { pl.x = xx; pl.y = yy; found = true; break; } }
-                    st["map"] = mm["id"].S; st["x"] = pl.x; st["y"] = pl.y; await FadeTo(0, 200); return;
+                    var L = new List<CI>();
+                    foreach (var n in st["sw"].Pairs.Select(q0 => q0.Key).ToList()) if (st["sw"][n].B) L.Add(new CI { t = $"🔘 {n}: {(P["swNames"][n].S != "" ? P["swNames"][n].S : "スイッチ" + n)}", r = "ON" });
+                    foreach (var n in st["v"].Pairs.Select(q0 => q0.Key).ToList()) if (st["v"][n].I != 0) L.Add(new CI { t = $"🔢 {n}: {(P["varNames"][n].S != "" ? P["varNames"][n].S : "変数" + n)}", r = st["v"][n].I.ToString() });
+                    foreach (var n in st["self"].Pairs.Select(q0 => q0.Key).ToList()) if (st["self"][n].B)
+                    {
+                        var q = n.Split(':'); var mm = P["maps"].Items.FirstOrDefault(x => x["id"].S == q[0]); var ev = mm == null ? null : mm["events"].Items.Concat(mm["mevs"].Items).FirstOrDefault(x => q.Length > 1 && x["id"].S == q[1]);
+                        L.Add(new CI { t = $"🔑 {(mm != null ? mm["name"].S : "?")} {(ev != null ? ev["name"].Or("イベント") : "?")}", r = q.Length > 2 ? q[2] : "A" });
+                    }
+                    if (L.Count == 0) L.Add(new CI { t = "ON の ものは ありません" });
+                    await Choose(L, new CO { title = $"いまの じょうたい ({L.Count})", x = 12, y = 30, w = W - 24, rows = 9 });
                 }
+            }
+        }
+        async Task<bool> DbgSave()
+        {
+            for (; ; )
+            {
+                int k = await Choose(new List<CI> { new CI { t = "いまの じょうたいを おぼえる", r = dbgSnap != null ? "✓" : "" }, new CI { t = "おぼえた ところから やりなおす" } }, DBox("テストセーブ", 0, 240)); if (k < 0) return false;
+                if (k == 0) { st["map"] = map["id"].S; st["x"] = pl.x; st["y"] = pl.y; st["dir"] = pl.dir; dbgSnap = st.ToJson(); AU.SE("save"); await Message("いまの じょうたいを おぼえました。"); }
+                if (k == 1) { if (dbgSnap == null) { AU.SE("buzz"); continue; } st = JV.Parse(dbgSnap); UI.Clear(); await FadeTo(1, 200); LoadMap(st["map"].S, st["x"].I, st["y"].I, st["dir"].I); await FadeTo(0, 200); return true; }
+            }
+        }
+        async Task DebugMenu()
+        {
+            AU.SE("ok"); int sel = 0;
+            for (; ; )
+            {
+                int k = await Choose(Items("🗺 いどう・マップ", "⚔ 戦闘", "🧑 なかま・もちもの", "🔍 スイッチ・変数", "💾 テストセーブ"), DBox("テストの べんり画面", sel)); if (k < 0) return; sel = k;
+                bool close = false;
+                if (k == 0) close = await DbgMove(); if (k == 1) close = await DbgBattle(); if (k == 2) await DbgParty(); if (k == 3) await DbgFlags(); if (k == 4) close = await DbgSave();
+                if (close) return;
+            }
+        }
+        // 戦闘だけの テスト (エディタの 敵から)
+        async Task BattleTest(List<string> ids, bool boss, int lv)
+        {
+            st = NewGame(); if (lv > 0) foreach (var m in Party) { m["lv"] = Math.Max(1, Math.Min(99, lv)); m["exp"] = ExpFor(m["lv"].I, m); }
+            LoadMap(P["start"]["map"].S, P["start"]["x"].I, P["start"]["y"].I, 0); mode = "map"; busy = true;
+            for (; ; )
+            {
+                foreach (var m in Party) { var t2 = StatOf(m); m["hp"] = t2.hp; m["mp"] = t2.mp; }
+                var r = await Battle(ids, new BO { esc = true, boss = boss, bg = map["bbg"].S }); mode = "map"; busy = true; UI.Clear();
+                int k = await Choose(Items("もういちど たたかう", "テストを おわる"), new CO { title = r == "win" ? "🏆 かった！" : r == "lose" ? "💀 まけた…" : "🏃 にげた", x = W / 2 - 80, y = H / 2 - 30, w = 160 });
+                if (k != 0) { busy = false; battleOnly = false; await Message("テストおわり。▶ を おして とめてね。"); return; }
             }
         }
         async Task Menu()

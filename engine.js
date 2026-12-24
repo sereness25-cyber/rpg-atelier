@@ -171,22 +171,57 @@ const ENG = (() => {
     if (k === 'b') guard(menu());
   };
   // テストの べんり画面 (テストプレイの ときだけ。🛠 ボタン か F9)
-  const dbg = { thru: false, noenc: false };
-  const debug = () => { if (!opts.test || mode !== 'map' || busy || UI.length || waiters.length) return; guard((async () => { busy = true; try { await debugMenu(); } finally { busy = false; } })()); };
+  const dbg = { thru: false, noenc: false, god: false, win: false, run: false, walk2: false, showEv: false }; let dbgAfter = null, dbgSnap = null;
+  const debug = () => { if (!opts.test || mode !== 'map' || busy || UI.length || waiters.length) return; guard((async () => { busy = true; dbgAfter = null; try { await debugMenu(); } finally { busy = false; } const f = dbgAfter; dbgAfter = null; if (f) f(); })()); };
   const debugMenu = async () => {
-    AU.se('ok'); let sel = 0;
+    AU.se('ok'); const OF = b => (b ? 'ON' : 'OFF'), box = { x: 12, y: 30, w: 210, rows: 9 };
+    // ワープ: マップと 場所を えらぶ
+    const warpTo = async (m, x, y) => {
+      UI = []; await fadeTo(1, 200); loadMap(m.id, x, y, st.dir);
+      if (!pass(x, y, null)) { let best = null; for (let r = 1; r < Math.max(m.w, m.h) && !best; r++) for (let yy = y - r; yy <= y + r && !best; yy++) for (let xx = x - r; xx <= x + r; xx++) if (pass(xx, yy, null)) { best = [xx, yy]; break; } if (best) { pl.x = best[0]; pl.y = best[1]; } }
+      st.map = m.id; st.x = pl.x; st.y = pl.y; await fadeTo(0, 200);
+    };
+    const warp = async () => {
+      const i = await choose(P.maps.map(m => m.name), { ...box, title: 'どの マップへ？' }); if (i < 0) return false; const m = P.maps[i];
+      const L = [{ t: 'まんなか', x: m.w >> 1, y: m.h >> 1 }]; if (P.start.map === m.id) L.unshift({ t: '🚩 スタート地点', x: P.start.x, y: P.start.y });
+      (m.events || []).forEach(e => L.push({ t: (e.name || 'イベント') + ` (${e.x},${e.y})`, x: e.x, y: e.y + 1 }));
+      const j = await choose(L.map(q => q.t), { ...box, w: W - 24, title: `${m.name} の どこへ？` }); if (j < 0) return false;
+      await warpTo(m, L[j].x, L[j].y); return true;
+    };
+    const sub = {
+      move: async () => { let s = 0; for (;;) { const k = await choose(['ほかの マップ・場所へ', `かべ すりぬけ: ${OF(dbg.thru)}`, `歩く はやさ 2ばい: ${OF(dbg.walk2)}`, `イベントの 場所を 光らせる: ${OF(dbg.showEv)}`, 'イベントを うごかす'], { ...box, title: '🗺 いどう・マップ', sel: s }); if (k < 0) return; s = k;
+        if (k === 0 && (await warp())) return 'close'; if (k === 1) dbg.thru = !dbg.thru; if (k === 2) dbg.walk2 = !dbg.walk2; if (k === 3) dbg.showEv = !dbg.showEv;
+        if (k === 4) { const L = evs.filter(e => e.pg && !e.gone && (e.pg.cmds || []).length); if (!L.length) { AU.se('buzz'); continue; } const j = await choose(L.map(e => ({ t: `${e.ev.name || 'イベント'}`, r: e.ev.mev ? '🎬' : `${e.x},${e.y}` })), { ...box, w: W - 24, title: 'どの イベントを うごかす？' }); if (j < 0) continue; dbgAfter = () => runEv(L[j], false); return 'close'; } } },
+      battle: async () => { let s = 0; for (;;) { const k = await choose(['敵と たたかう', `敵が でない: ${OF(dbg.noenc)}`, `負けない (HPが 0に ならない): ${OF(dbg.god)}`, `すぐ かつ (敵を ぜんぶ たおす): ${OF(dbg.win)}`, `ぜったい にげられる: ${OF(dbg.run)}`], { ...box, w: 240, title: '⚔ 戦闘', sel: s }); if (k < 0) return; s = k;
+        if (k === 0) { if (!P.enemies.length) { AU.se('buzz'); continue; }
+          const j = await choose(P.enemies.map(e => ({ t: e.name, r: e.big ? 'ボス' : '' })), { ...box, w: W - 24, title: 'どの 敵と たたかう？' }); if (j < 0) continue; const e0 = P.enemies[j];
+          const nn = e0.big ? 0 : await choose(['1たい', '2たい', '3たい'], { x: W - 100, y: 60, w: 86, title: 'なんたい？' }); if (nn < 0) continue; const q = { en: Array(nn + 1).fill(e0.id), boss: !!e0.big }; dbgAfter = () => guard((async () => { busy = true; await battle(q.en, { esc: true, boss: q.boss }); busy = false; })()); return 'close'; }
+        if (k === 1) dbg.noenc = !dbg.noenc; if (k === 2) dbg.god = !dbg.god; if (k === 3) dbg.win = !dbg.win; if (k === 4) dbg.run = !dbg.run; } },
+      party: async () => { let s = 0; for (;;) { const k = await choose(['ぜんいん 全回復', 'ぜんいん レベル +5', '仲間を いれかえる', 'お金 +1000', 'アイテムを ぜんぶ +10'], { ...box, title: '🧑 なかま・もちもの', sel: s }); if (k < 0) return; s = k;
+        if (k === 0) { [...st.party, ...RES()].forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; }); AU.se('heal'); }
+        if (k === 1) { for (const m of st.party) { const a = stat(m); m.lv = Math.min(99, m.lv + 5); m.exp = Math.max(m.exp, expFor(m.lv, m)); const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; } AU.se('lvup'); }
+        if (k === 2) { let s2 = 0; for (;;) { const inP = id => st.party.find(m => m.a === id); const j = await choose(P.actors.map(a => ({ t: a.name, r: inP(a.id) ? '✓ なかま' : '' })), { ...box, w: W - 24, title: 'Aで くわえる / はずす', sel: s2 }); if (j < 0) break; s2 = j; const a = P.actors[j], m = inP(a.id);
+            if (m) { if (st.party.length <= 1) { AU.se('buzz'); continue; } st.party.splice(st.party.indexOf(m), 1); AU.se('cancel'); }
+            else { if (st.party.length >= PMAX(P)) { AU.se('buzz'); continue; } const r = RES().find(x => x.a === a.id); if (r) { RES().splice(RES().indexOf(r), 1); st.party.push(r); } else { const nm = newMember(a.id); if (nm) st.party.push(nm); } AU.se('ok'); } } }
+        if (k === 3) { st.gold += 1000; AU.se('item'); }
+        if (k === 4) { P.items.forEach(it => { st.items[it.id] = (st.items[it.id] || 0) + 10; }); AU.se('item'); } } },
+      flags: async () => { let s = 0; for (;;) { const k = await choose(['スイッチ', '変数', 'いまの じょうたいを 見る'], { ...box, title: '🔍 スイッチ・変数', sel: s }); if (k < 0) return; s = k;
+        if (k === 0) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: SWN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.swNames || {})[j + 1] || 'スイッチ' + (j + 1)}`, r: st.sw[j + 1] ? 'ON' : 'OFF' })), { title: 'スイッチ (Aで きりかえ)', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; st.sw[i + 1] = !st.sw[i + 1]; AU.se('ok'); refresh(); } }
+        if (k === 1) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: VARN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.varNames || {})[j + 1] || '変数' + (j + 1)}`, r: String(st.v[j + 1] | 0) })), { title: '変数', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; let s1 = 0; for (;;) { const d = await choose(['+1', '-1', '+10', '-10', '0に する'], { title: `変数${i + 1} = ${st.v[i + 1] | 0}`, x: W - 110, y: 60, w: 96, sel: s1 }); if (d < 0) break; s1 = d; st.v[i + 1] = d === 4 ? 0 : (st.v[i + 1] | 0) + [1, -1, 10, -10][d]; AU.se('ok'); refresh(); } } }
+        if (k === 2) { const L = [];
+          Object.keys(st.sw).filter(n => st.sw[n]).forEach(n => L.push({ t: `🔘 ${n}: ${(P.swNames || {})[n] || 'スイッチ' + n}`, r: 'ON' }));
+          Object.keys(st.v).filter(n => st.v[n] | 0).forEach(n => L.push({ t: `🔢 ${n}: ${(P.varNames || {})[n] || '変数' + n}`, r: String(st.v[n] | 0) }));
+          Object.keys(st.self).filter(n => st.self[n]).forEach(n => { const [mid, eid, kk] = n.split(':'); const m = P.maps.find(x => x.id === mid), e = m && [...(m.events || []), ...(m.mevs || [])].find(x => x.id === eid); L.push({ t: `🔑 ${m ? m.name : '?'} ${e ? e.name || 'イベント' : '?'}`, r: kk || 'A' }); });
+          if (!L.length) L.push({ t: 'ON の ものは ありません', dis: true });
+          await choose(L, { title: `いまの じょうたい (${L.length})`, x: 12, y: 30, w: W - 24, rows: 9 }); } } },
+      save: async () => { for (;;) { const k = await choose([{ t: 'いまの じょうたいを おぼえる', r: dbgSnap ? '✓' : '' }, { t: 'おぼえた ところから やりなおす', dis: !dbgSnap }], { ...box, w: 240, title: '💾 テストセーブ' }); if (k < 0) return;
+        if (k === 0) { st.map = map.id; st.x = pl.x; st.y = pl.y; st.dir = pl.dir; dbgSnap = JSON.stringify(st); try { sessionStorage.setItem('rpgDbgSnap:' + P.id, dbgSnap); } catch (e) { } AU.se('save'); await message('いまの じょうたいを おぼえました。'); }
+        if (k === 1 && dbgSnap) { st = JSON.parse(dbgSnap); const m = P.maps.find(x => x.id === st.map) || P.maps[0]; UI = []; await fadeTo(1, 200); ranAuto.clear(); loadMap(m.id, st.x, st.y, st.dir); await fadeTo(0, 200); return 'close'; } } },
+    };
+    let sel = 0;
     for (;;) {
-      const L = ['スイッチ', '変数', `かべ すりぬけ: ${dbg.thru ? 'ON' : 'OFF'}`, `敵が でない: ${dbg.noenc ? 'ON' : 'OFF'}`, 'お金 +1000', 'アイテムを ぜんぶ +10', 'ぜんいん 全回復', 'ぜんいん レベル +5', 'ほかの マップへ'];
-      const k = await choose(L, { title: '🛠 テストの べんり画面', x: 12, y: 30, w: 190, rows: 9, sel }); if (k < 0) return; sel = k;
-      if (k === 0) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: SWN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.swNames || {})[j + 1] || 'スイッチ' + (j + 1)}`, r: st.sw[j + 1] ? 'ON' : 'OFF' })), { title: 'スイッチ (Aで きりかえ)', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; st.sw[i + 1] = !st.sw[i + 1]; AU.se('ok'); refresh(); } }
-      if (k === 1) { let s0 = 0; for (;;) { const i = await choose(Array.from({ length: VARN(P) }, (_, j) => ({ t: `${j + 1}: ${(P.varNames || {})[j + 1] || '変数' + (j + 1)}`, r: String(st.v[j + 1] | 0) })), { title: '変数', x: 12, y: 30, w: W - 24, rows: 9, sel: s0 }); if (i < 0) break; s0 = i; let s1 = 0; for (;;) { const d = await choose(['+1', '-1', '+10', '-10', '0に する'], { title: `変数${i + 1} = ${st.v[i + 1] | 0}`, x: W - 110, y: 60, w: 96, sel: s1 }); if (d < 0) break; s1 = d; st.v[i + 1] = d === 4 ? 0 : (st.v[i + 1] | 0) + [1, -1, 10, -10][d]; AU.se('ok'); refresh(); } } }
-      if (k === 2) dbg.thru = !dbg.thru;
-      if (k === 3) dbg.noenc = !dbg.noenc;
-      if (k === 4) { st.gold += 1000; AU.se('item'); }
-      if (k === 5) { P.items.forEach(it => { st.items[it.id] = (st.items[it.id] || 0) + 10; }); AU.se('item'); }
-      if (k === 6) { [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); }
-      if (k === 7) { for (const m of st.party) { const a = stat(m); m.lv = Math.min(99, m.lv + 5); m.exp = Math.max(m.exp, expFor(m.lv, m)); const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; } AU.se('lvup'); }
-      if (k === 8) { const i = await choose(P.maps.map(m => m.name), { title: 'どの マップへ？', x: 12, y: 30, w: 200, rows: 9 }); if (i < 0) continue; const m = P.maps[i]; let x = m.id === P.start.map ? P.start.x : m.w >> 1, y = m.id === P.start.map ? P.start.y : m.h >> 1; UI = []; await fadeTo(1, 200); loadMap(m.id, x, y, st.dir); if (!pass(x, y, null)) { let best = null; for (let r = 1; r < Math.max(m.w, m.h) && !best; r++) for (let yy = y - r; yy <= y + r && !best; yy++) for (let xx = x - r; xx <= x + r; xx++) if (pass(xx, yy, null)) { best = [xx, yy]; break; } if (best) { pl.x = best[0]; pl.y = best[1]; } } st.map = m.id; st.x = pl.x; st.y = pl.y; await fadeTo(0, 200); return; }
+      const k = await choose(['🗺 いどう・マップ', '⚔ 戦闘', '🧑 なかま・もちもの', '🔍 スイッチ・変数', '💾 テストセーブ'], { ...box, title: '🛠 テストの べんり画面', sel }); if (k < 0) return; sel = k;
+      const r = await sub[['move', 'battle', 'party', 'flags', 'save'][k]](); if (r === 'close') return;
     }
   };
   const tryMove = d => {
@@ -745,6 +780,7 @@ const ENG = (() => {
         if (up.length || dn.length) await say(`この ばしょでは ${[up.length ? up.join('・') + 'が つよく' : '', dn.length ? dn.join('・') + 'が よわく' : ''].filter(Boolean).join('、')} なる！`, 900); }
       while (!res) {
         // コマンドをえらぶ
+        if (dbg.win) { B.en.forEach(b => { b.hp = 0; }); await say('🛠 テスト: 敵を ぜんぶ たおした！', 500); res = 'win'; break; }
         const acts = []; let i = 0, ran = false; const amb = B.pre === 'e' && !B.turn;
         while (!amb && i < st.party.length) {
           const m = st.party[i]; if (m.hp <= 0) { acts[i] = null; i++; continue; }
@@ -752,7 +788,7 @@ const ENG = (() => {
           B.act = i; pw.hi = i; B.text = `${stat(m).name}は どうする？`;
           const a = await partyCmd(m, o.esc !== false && !o.boss);
           if (a === 'back') { let j = i - 1; while (j >= 0 && (st.party[j].hp <= 0 || (st.party[j].tac && st.party[j].tac !== 'manual'))) j--; if (j >= 0) i = j; continue; }
-          if (a.t === 'run') { B.act = -1; await say(`${leader()}たちは にげだした！`, 500); if (Math.random() < 0.6) { AU.se('run'); await say('うまく にげきれた！', 700); res = 'run'; } else await say('しかし まわりこまれてしまった！', 800); ran = true; break; }
+          if (a.t === 'run') { B.act = -1; await say(`${leader()}たちは にげだした！`, 500); if (dbg.run || Math.random() < 0.6) { AU.se('run'); await say('うまく にげきれた！', 700); res = 'run'; } else await say('しかし まわりこまれてしまった！', 800); ran = true; break; }
           acts[i] = a; i++;
         }
         B.act = -1; pw.hi = -1; if (res) break;
@@ -769,6 +805,7 @@ const ENG = (() => {
           if (await ailBefore(who, say)) { if (x.who === 'p') await doAct(who, x.a, say); else await enemyAct(who, say); }
           await ailAfter(who, say);
           if (B.en.every(b => b.hp <= 0)) { res = 'win'; break; }
+          if (dbg.god) st.party.forEach(m => { if (m.hp <= 0) m.hp = 1; });
           if (st.party.every(m => m.hp <= 0)) { if (B.sum) await endSum(say); if (st.party.every(m => m.hp <= 0)) { res = 'lose'; break; } }
         }
         if (!res && B.sum && B.turn > B.sum.tn && --B.sum.t <= 0) await endSum(say);
@@ -868,7 +905,7 @@ const ENG = (() => {
   // ブレイク: 弱点で 敵の 回数を へらし、0に なると つぎの ターンまで うごけず ダメージ 1.5ばい
   const brkHit = async (b, say) => { if (!(b.e.brk > 0) || b.brkT || b.hp <= 0) return; b.bk = Math.max(0, (b.bk | 0) - 1); if (b.bk > 0) return; b.brkT = (B.turn || 1) + 1; flashA = 0.5; shakeT = 0.3; AU.se('crit'); pop(b.x, b.cy - 18, 'BREAK!', '#ffa040', 'crit'); await say(`${b.name}は くずれた！ ブレイク！`, 750); };
   const hitEnemy = async (b, dmg, say, crit) => { if (b.brkT) dmg = Math.round(dmg * 1.5); b.hp = Math.max(0, b.hp - dmg); b.fl = b.sh = performance.now(); AU.se(crit ? 'crit' : 'hit'); if (crit) { flashA = 0.5; shakeT = 0.25; } pop(b.x, b.cy - 6, String(dmg), crit ? '#ffe040' : '#ffffff'); await say(`${b.name}に ${dmg}の ダメージ！`, 650); await wakeHit(b, say); if (b.hp <= 0) { b.dead = performance.now(); AU.se('cancel'); await say(`${b.name}を やっつけた！`, 600); } };
-  const hitMember = async (m, dmg, say) => { if (m.guard) dmg = Math.max(1, Math.round(dmg / 2)); m.hp = Math.max(0, m.hp - dmg); shakeT = 0.3; AU.se('damage'); B.hurt = st.party.indexOf(m); setTimeout(() => B && (B.hurt = -1), 300); await say(`${stat(m).name}は ${dmg}の ダメージを うけた！`, 650); await wakeHit(m, say); if (m.hp <= 0) await say(`${stat(m).name}は たおれた…`, 700); };
+  const hitMember = async (m, dmg, say) => { if (m.guard) dmg = Math.max(1, Math.round(dmg / 2)); m.hp = Math.max(dbg.god ? 1 : 0, m.hp - dmg); shakeT = 0.3; AU.se('damage'); B.hurt = st.party.indexOf(m); setTimeout(() => B && (B.hurt = -1), 300); await say(`${stat(m).name}は ${dmg}の ダメージを うけた！`, 650); await wakeHit(m, say); if (m.hp <= 0) await say(`${stat(m).name}は たおれた…`, 700); };
   // 状態異常 (Unity の Engine.Battle.cs と おなじ)
   // どく・ねむり・まひ は x.ail (1つだけ)。自分で つくった 状態 (バフ・デバフも) は B.sts に いくつでも
   const AILN = new Proxy({}, { get: (_, k) => allAils(P).find(a => a[0] === k) }), nmOf = x => (x.e ? x.name : stat(x).name);
@@ -1129,6 +1166,17 @@ const ENG = (() => {
     }
     await fadeTo(1, 400); start(st.map, st.x, st.y); await fadeTo(0, 400);
   };
+  // 戦闘だけの テスト (データの 敵から)
+  const battleTest = async bt => {
+    st = newGame(); if (bt.lv) st.party.forEach(m => { m.lv = Math.max(1, Math.min(99, bt.lv | 0)); m.exp = expFor(m.lv, m); });
+    const full = () => st.party.forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; });
+    loadMap(st.map, st.x, st.y, st.dir); mode = 'map'; busy = true;
+    for (;;) {
+      full(); const r = await battle(bt.en, { esc: true, boss: bt.boss, bg: bt.bg || map.bbg }); mode = 'map'; busy = true; UI = [];
+      const k = await choose(['もういちど たたかう', 'テストを おわる'], { title: r === 'win' ? '🏆 かった！' : r === 'lose' ? '💀 まけた…' : '🏃 にげた', x: (W >> 1) - 80, y: (H >> 1) - 30, w: 160 });
+      if (k !== 0) return opts.onQuit && opts.onQuit();
+    }
+  };
   const start = (id, x, y) => { mode = 'map'; busy = false; loadMap(id, x, y, st.dir); setTimeout(autoCheck, 50); };
   const gameOver = async () => { mode = 'gameover'; busy = true; UI = []; AU.bgm('sad'); await sleep(600); for (;;) { const k = await key(); if (k === 'a' || k === 'b') break; } return opts.test && opts.onQuit ? opts.onQuit() : title(); };
   const ending = async text => { await fadeTo(1, 800); mode = 'end'; busy = true; UI = []; endT = performance.now(); endText = fill(text || 'おわり'); fadeA = 0; AU.bgm('title'); await sleep(2500); for (;;) { const k = await key(); if (k === 'a' || k === 'b') break; } return opts.test && opts.onQuit ? opts.onQuit() : title(); };
@@ -1227,6 +1275,7 @@ const ENG = (() => {
       if (st.flying) { /* 上に かく */ } else if (st.riding) ch.push({ y: rpy, f: () => drawSprite(b, 'o:ship', rpx - camX, rpy - camY, pl.dir, Math.floor(t * 1.5), P) });
       else if (!st.flying) ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
       ch.sort((a, b2) => a.y - b2.y).forEach(o => o.f());
+      if (dbg.showEv && opts.test) { b.save(); b.lineWidth = 1; evs.forEach(e => { if (e.gone || e.ev.mev) return; const on = !!e.pg; b.strokeStyle = on ? (Math.floor(t * 3) % 2 ? '#ffe14a' : '#ff9a2a') : 'rgba(160,160,160,.7)'; b.strokeRect(Math.round(e.x * TS - camX) + 0.5, Math.round(e.y * TS - camY) + 0.5, TS - 1, TS - 1); }); b.restore(); }
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const u = map.L1[y * map.w + x]; if (u && TILES[u] && TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY)); }
       if (st.flying) { b.fillStyle = 'rgba(0,0,0,0.3)'; b.fillRect(Math.round(rpx - camX + 3), Math.round(rpy - camY + 12), 10, 3); drawSprite(b, 'o:air', rpx - camX, rpy - camY - 10 - Math.round(Math.sin(t * 3)), pl.dir, Math.floor(t * 3), P); }
       c.drawImage(buf, 0, 0, W * K, H * K, sx * S, sy * S, cv.width, cv.height);
@@ -1252,7 +1301,7 @@ const ENG = (() => {
     t += dt; if (shakeT > 0) shakeT -= dt; if (flashA > 0 && mode !== 'battle') flashA = Math.max(0, flashA - dt * 2); else if (flashA > 0) flashA = Math.max(0, flashA - dt * 2.5);
     if (st && st.items && (gotT += dt) > 0.5) { gotT = 0; markGot(); if (mode === 'map' && !busy) achCheck(); }
     if (mode !== 'map' || !map) return;
-    if (pl.moving) { pl.mv += dt * SPD; if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }
+    if (pl.moving) { pl.mv += dt * SPD * (dbg.walk2 ? 2 : 1); if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }
     if (!pl.moving && !busy && !UI.length && !waiters.length) { const d = ['down', 'left', 'right', 'up'].findIndex(k => held.has(k)); if (d >= 0) tryMove(d); }
     // 画面の色・タイマー・並列処理
     const tg = TINTS[st.tint] || TINTS.normal; for (let i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Math.min(1, dt * 4);
@@ -1314,10 +1363,12 @@ const ENG = (() => {
       SC.clear(); EC.clear(); await loadImgs(P); try { await document.fonts.load('10px "DotGothic16"', 'あア'); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
       last = performance.now(); raf = requestAnimationFrame(loop);
-      if (o.at) { st = newGame(); st.map = o.at.map; st.x = o.at.x; st.y = o.at.y; guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
+      if (o.resume) { try { st = JSON.parse(o.resume); } catch (e) { st = newGame(); } if (!P.maps.find(m => m.id === st.map)) { st.map = P.start.map; st.x = P.start.x; st.y = P.start.y; } guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
+      else if (o.battle) guard(battleTest(o.battle));
+      else if (o.at) { st = newGame(); st.map = o.at.map; st.x = o.at.x; st.y = o.at.y; guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
       else guard(title());
     },
-    stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
+    stop: () => { if (opts.test && !opts.battle && st && map && ['map', 'battle'].includes(mode)) { try { const q = { ...st, map: map.id, x: pl.x, y: pl.y, dir: pl.dir }; sessionStorage.setItem('rpgResume:' + P.id, JSON.stringify(q)); } catch (e) { } } alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
     fast: () => toggleFast(), isFast: () => fast,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
