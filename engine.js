@@ -738,27 +738,27 @@ const ENG = (() => {
         B.turn = (B.turn || 0) + 1;
         // じゅんばん
         const order = [];
-        if (!ran) st.party.forEach((m, k) => { if (acts[k]) order.push({ who: 'p', k, a: acts[k], sp: stat(m).spd * bm(m, 'spd') * rnd(0.8, 1.2) }); });
+        if (!ran) st.party.forEach((m, k) => { if (acts[k]) order.push({ who: 'p', k, m, a: acts[k], sp: stat(m).spd * bm(m, 'spd') * rnd(0.8, 1.2) }); });
         if (!(B.pre === 'p' && B.turn === 1)) B.en.forEach((b, k) => { if (b.hp > 0) order.push({ who: 'e', k, sp: b.e.spd * bm(b, 'spd') * rnd(0.8, 1.2) }); });
         order.sort((a, b) => b.sp - a.sp);
         st.party.forEach(m => (m.guard = false)); order.forEach(x => { if (x.who === 'p' && x.a.t === 'guard') st.party[x.k].guard = true; });
         for (const x of order) {
-          const who = x.who === 'p' ? st.party[x.k] : B.en[x.k]; if (who.hp <= 0) continue;
+          const who = x.who === 'p' ? x.m : B.en[x.k]; if (who.hp <= 0 || (x.who === 'p' && !st.party.includes(who))) continue;
           if (x.who === 'e' && who.brkT) { await say(`${who.name}は くずれて うごけない！`, 450); continue; }
           if (await ailBefore(who, say)) { if (x.who === 'p') await doAct(who, x.a, say); else await enemyAct(who, say); }
           await ailAfter(who, say);
           if (B.en.every(b => b.hp <= 0)) { res = 'win'; break; }
-          if (st.party.every(m => m.hp <= 0)) { res = 'lose'; break; }
+          if (st.party.every(m => m.hp <= 0)) { if (B.sum) await endSum(say); if (st.party.every(m => m.hp <= 0)) { res = 'lose'; break; } }
         }
-        if (!res) { await sumTick(say); if (B.en.every(b => b.hp <= 0)) res = 'win'; }
+        if (!res && B.sum && B.turn > B.sum.tn && --B.sum.t <= 0) await endSum(say);
         if (!res) for (const b of B.en) if (b.brkT && B.turn >= b.brkT && b.hp > 0) { b.brkT = 0; b.bk = b.e.brk | 0; await say(`${b.name}は たちなおった。`, 450); }
         if (!res) await buffTick(say);
         if (!res) await regenTick(say);
         if (!res) await formTick(say);
       }
-      if (res === 'win') await victory();
+      if (res === 'win') { if (B.sum) await endSum(say); await victory(); }
       if (res === 'lose') { AU.bgm('none'); AU.se('lose'); await say(`${leader()}たちは ぜんめつ してしまった…`, 1800); }
-    } finally { rmUI(pw); }
+    } finally { rmUI(pw); if (B && B.sum) { st.party = B.sum.saved; B.sum = null; } }
     st.party.forEach(m => { m.guard = false; delete m.ail; });
     B = null; mode = 'map'; if (res !== 'lose') AU.bgm(prev === 'battle' || prev === 'boss' ? map.bgm : prev);
     return res;
@@ -947,7 +947,9 @@ const ENG = (() => {
       const pt = partner(m, sk); if (pt && sk.wmp) pt.mp = Math.max(0, pt.mp - (sk.mp | 0));
       await say(pt ? `${s.name}と ${stat(pt).name}の ${sk.name}！` : `${s.name}は ${sk.name}を となえた！`, 450); const fk = fxKey(sk); AU.se(sk.phys ? 'crit' : fxSE(fk)); flashA = sk.phys ? 0 : 0.35;
       if (sk.kind === 'trans') { if (B.form.has(m)) return say('しかし なにも おこらなかった。', 500); B.form.set(m, { sk, t: sk.tt | 0 }); B.used.add(m.a + ':' + sk.id); fx(fk === 'none' ? 'x:up1' : fk, ...memXY(m)); AU.se('lvup'); if (sk.thp) { const s2 = stat(m); m.hp = Math.min(s2.hp, m.hp + Math.round(s2.hp * sk.thp / 100)); } return say(sk.tname ? `${s.name}は ${sk.tname}に なった！` : `${s.name}の ちからが みなぎった！`, 800); }
-      if (sk.kind === 'summon') { const e0 = EN(sk.sum); if (!e0) return say('しかし なにも おこらなかった。', 500); const e = enemyAt(e0, Math.max(e0.lv || 1, m.lv)); B.sum = { e, t: Math.max(1, sk.sumT || 3), name: e.name, t0: performance.now(), fl: 0 }; fx(fk === 'none' ? 'x:light2' : fk, 26, 96); AU.se('lvup'); return say(`${e.name}が あらわれた！ ${B.sum.t}ターン いっしょに たたかう！`, 850); }
+      if (sk.kind === 'summon') { const e0 = EN(sk.sum), sm = !B.sum && e0 && newMember('@' + e0.id, Math.max(e0.lv || 1, m.lv)); if (!sm) return say('しかし なにも おこらなかった。', 500); sm.tac = 'manual';
+        B.sum = { tn: B.turn, t: Math.max(1, sk.sumT || 3), name: stat(sm).name, saved: st.party, m: sm }; fx(fk === 'none' ? 'x:light2' : fk, W / 2, 60); AU.se('lvup'); flashA = 0.6; await say(`${s.name}は ${B.sum.name}を よびだした！`, 700);
+        st.party = [sm]; return say(`なかまは うしろに さがった。\n${B.sum.name}が ${B.sum.t}ターン たたかう！`, 1000); }
       if (sk.kind === 'steal') { const b = alive1(B.en, a.tg); if (!b) return; if (fk !== 'none') fx(fk, b.x, b.cy); await sleep(200); const it = IT(b.e.steal);
         if (!it || b.stolen) return say(`${b.name}は なにも もっていない。`, 500);
         if (Math.random() * 100 < (b.e.stealP || 50) + (sk.power | 0)) { b.stolen = true; st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); return say(`${b.name}から ${it.name}を ぬすんだ！`, 600); }
@@ -1012,18 +1014,8 @@ const ENG = (() => {
     let d = P.atkF ? fdmg(P.atkF, 10, fcE(b), fcM(m)) : NaN; if (isNaN(d)) d = (e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15);
     await hitMember(m, Math.max(1, Math.round(d)), say); if (e.ail) await addAil(m, e.ail, e.ailP, say); await addsHit(e.adds, m, say); await addsMe(e.adds, b, say); await counterM(m, b, say);
   };
-  // 召喚した モンスター: ターンの おわりに 敵を こうげきして、ターンが なくなると かえる
-  const sumTick = async say => {
-    const S = B.sum; if (!S) return; const tg = B.en.filter(b => b.hp > 0);
-    if (tg.length) {
-      const sks = (S.e.skills || []).map(SK).filter(s => s && (s.kind === 'atk' || s.kind === 'all') && (s.power > 0 || s.f)), sk = sks.length && Math.random() < 0.4 ? sks[Math.floor(Math.random() * sks.length)] : null;
-      S.fl = -performance.now();
-      if (sk) { await say(`${S.name}の ${sk.name}！`, 450); const fk = fxKey(sk); AU.se(fxSE(fk)); const L = sk.kind === 'all' ? tg : [tg[Math.floor(Math.random() * tg.length)]]; L.forEach(b => fx(fk, b.x, b.cy)); await sleep(260); const el = elOf(sk);
-        for (const b of L) { if (b.hp <= 0) continue; const em = elMul(b.e, el); if (em === 0) { await say(`${b.name}には きかない！`, 450); continue; } const d = Math.max(1, Math.round((sk.power + S.e.atk * 0.3 - b.e.def * bm(b, 'def') * 0.25) * rnd(0.9, 1.1) * em * envMul(el))); await hitEnemy(b, d, say, em > 1); if (em > 1) await brkHit(b, say); } }
-      else { const b = tg[Math.floor(Math.random() * tg.length)]; await say(`${S.name}の こうげき！`, 380); fx('claw', b.x, b.cy); await sleep(180); await hitEnemy(b, Math.max(1, Math.round((S.e.atk - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15))), say); }
-    }
-    if (--S.t <= 0) { B.sum = null; await say(`${S.name}は かえっていった。`, 600); }
-  };
+  // 召喚が おわる: よびだした モンスターは きえて、さがっていた なかまが そのままの 状態で もどる
+  const endSum = async say => { const S = B && B.sum; if (!S) return; st.party = S.saved; B.sum = null; B.sts.delete(S.m); B.form.delete(S.m); AU.se('door'); await say(`${S.name}は かえっていった。\nなかまが もどってきた！`, 900); };
   const victory = async () => {
     AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
@@ -1107,7 +1099,7 @@ const ENG = (() => {
       if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, 118, 'center'); }
       if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = 118 - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
     });
-    if (B.sum) { const S = B.sum, im = enemyCv(S.e, P), ik = Math.min(1, (now - S.t0) / 500), lg = S.fl < 0 && now + S.fl < 200 ? 5 : 0; c.save(); c.globalAlpha = ik; c.imageSmoothingEnabled = im.width > 64; c.drawImage(im, 4 + lg, 118 - 34 + Math.sin(t * 3) * 1.5, 34, 34); c.restore(); tx(c, `あと${S.t}`, 21, 119, '#a0ffa0', 7, 'center'); }
+    if (B.sum) { const sl = `🔮 ${B.sum.name} あと${B.sum.t}ターン`; c.font = FONT(8); winBox(c, 4, 45, Math.min(W - 8, c.measureText(sl).width + 16), 15); tx(c, sl, 9, 48, '#a0ffa0', 8); }
     if (B.ally != null && B.ally >= 0) { const n = st.party.length, w = (W - 8) / n; tx(c, '▲', 4 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }
     if (B.text) { winBox(c, 4, H - 50, W - 8, 46); const ox = B.act >= 0 ? (B.cw || 140) + 10 : 12; wrap(B.text, W - ox - 10).slice(0, 3).forEach((l, i) => tx(c, l, ox, H - 43 + i * 13, '#ffffff', 10)); }
     // 仲間の HP・MP の かわりを 数字で 出す

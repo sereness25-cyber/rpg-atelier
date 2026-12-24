@@ -352,7 +352,7 @@ namespace RPGAtelier
                 if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, 118, 1); }
                 if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = 118 - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
-            if (B.sum != null) { var S = B.sum; float ik = Mathf.Min(1, (float)((now - S.t0) / 500)), lg = S.fl < 0 && now + S.fl < 200 ? 5 : 0; Gfx.Img(G.Enemy(S.e), 4 + lg, 118 - 34 + Mathf.Sin(t * 3) * 1.5f, 34, 34, ik, false); Tx($"あと{S.t}", 21, 119, "#a0ffa0", 7, 1); }
+            if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
             if (!string.IsNullOrEmpty(B.text))
             {

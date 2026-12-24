@@ -16,7 +16,7 @@ namespace RPGAtelier
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
-        class Summon { public JV e; public int t; public string name; public double t0, fl; }
+        class Summon { public JV m, saved; public int t, tn; public string name; }
         class BattleState { public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
@@ -113,7 +113,7 @@ namespace RPGAtelier
                     B.act = -1; pw.hi = -1; if (res != null) break;
                     B.turn++;
                     // じゅんばん
-                    var order = new List<(bool p, int k, Act a, double sp)>();
+                    var order = new List<(bool p, int k, Act a, double sp)>(); var pm = Party.ToList();
                     if (!ran) for (int k = 0; k < Party.Count; k++) if (acts[k] != null) order.Add((true, k, acts[k], StatOf(Party[k]).spd * Bm(Party[k], "spd") * Rnd(0.8, 1.2)));
                     if (!(B.pre == "p" && B.turn == 1)) for (int k = 0; k < B.en.Count; k++) if (B.en[k].hp > 0) order.Add((false, k, null, B.en[k].e["spd"].D * Bm(B.en[k], "spd") * Rnd(0.8, 1.2)));
                     order.Sort((x, y) => y.sp.CompareTo(x.sp));
@@ -121,23 +121,23 @@ namespace RPGAtelier
                     foreach (var x in order) if (x.p && x.a.t == "guard") Party[x.k]["guard"] = true;
                     foreach (var x in order)
                     {
-                        object who = x.p ? (object)Party[x.k] : B.en[x.k]; if (HpOf(who) <= 0) continue;
+                        object who = x.p ? (object)pm[x.k] : B.en[x.k]; if (HpOf(who) <= 0 || (x.p && !Party.Contains(pm[x.k]))) continue;
                         if (!x.p && B.en[x.k].brkT > 0) { await Say($"{B.en[x.k].name}は くずれて うごけない！", 450); continue; }
-                        if (await AilBefore(who, Say)) { if (x.p) await DoAct(Party[x.k], x.a, Say); else await EnemyAct(B.en[x.k], Say); }
+                        if (await AilBefore(who, Say)) { if (x.p) await DoAct(pm[x.k], x.a, Say); else await EnemyAct(B.en[x.k], Say); }
                         await AilAfter(who, Say);
                         if (B.en.All(b => b.hp <= 0)) { res = "win"; break; }
-                        if (Party.All(m => m["hp"].I <= 0)) { res = "lose"; break; }
+                        if (Party.All(m => m["hp"].I <= 0)) { if (B.sum != null) await EndSum(Say); if (Party.All(m => m["hp"].I <= 0)) { res = "lose"; break; } }
                     }
-                    if (res == null) { await SumTick(Say); if (B.en.All(b => b.hp <= 0)) res = "win"; }
+                    if (res == null && B.sum != null && B.turn > B.sum.tn && --B.sum.t <= 0) await EndSum(Say);
                     if (res == null) foreach (var b in B.en) if (b.brkT > 0 && B.turn >= b.brkT && b.hp > 0) { b.brkT = 0; b.bk = b.e["brk"].I; await Say($"{b.name}は たちなおった。", 450); }
                     if (res == null) await BuffTick(Say);
                     if (res == null) await RegenTick(Say);
                     if (res == null) await FormTick(Say);
                 }
-                if (res == "win") await Victory();
+                if (res == "win") { if (B.sum != null) await EndSum(Say); await Victory(); }
                 if (res == "lose") { AU.BGM("none"); AU.SE("lose"); await Say($"{Leader()}たちは ぜんめつ してしまった…", 1800); }
             }
-            finally { RmUI(pw); }
+            finally { RmUI(pw); if (B != null && B.sum != null) { st["party"] = B.sum.saved; B.sum = null; } }
             foreach (var m in Party) m["guard"] = false;
             B = null; mode = "map"; if (res != "lose") AU.BGM(prev == "battle" || prev == "boss" ? map["bgm"].S : prev);
             return res;
@@ -267,22 +267,11 @@ namespace RPGAtelier
             if (b.e["brk"].I <= 0 || b.brkT > 0 || b.hp <= 0) return; b.bk = Math.Max(0, b.bk - 1); if (b.bk > 0) return;
             b.brkT = Math.Max(1, B.turn) + 1; flashA = 0.5f; shakeT = 0.3f; AU.SE("crit"); AddPop(b.x, b.cy - 18, "BREAK!", "#ffa040", "crit"); await say($"{b.name}は くずれた！ ブレイク！", 750);
         }
-        // 召喚した モンスター: ターンの おわりに 敵を こうげきして、ターンが なくなると かえる
-        async Task SumTick(Func<string, double, Task> say)
+        // 召喚が おわる: よびだした モンスターは きえて、さがっていた なかまが そのままの 状態で もどる
+        async Task EndSum(Func<string, double, Task> say)
         {
-            var S = B.sum; if (S == null) return; var tg = B.en.Where(b => b.hp > 0).ToList();
-            if (tg.Count > 0)
-            {
-                var sks = S.e["skills"].Items.Select(x => SK(x.S)).Where(s => s != null && (s["kind"].S == "atk" || s["kind"].S == "all") && (s["power"].D > 0 || s["f"].S != "")).ToList();
-                var sk = sks.Count > 0 && Rand() < 0.4 ? sks[(int)Math.Floor(Rand() * sks.Count)] : null; S.fl = -Now;
-                if (sk != null)
-                {
-                    await say($"{S.name}の {sk["name"].S}！", 450); string fk = FxKey(sk); AU.SE(FxSE(fk)); var L = sk["kind"].S == "all" ? tg : new List<BEn> { tg[(int)Math.Floor(Rand() * tg.Count)] }; foreach (var b in L) AddFx(fk, b.x, b.cy); await Sleep(260); string el = ElOf(sk);
-                    foreach (var b in L) { if (b.hp <= 0) continue; double em = ElMul(b.e, el); if (em == 0) { await say($"{b.name}には きかない！", 450); continue; } int d = Math.Max(1, (int)Round((sk["power"].D + S.e["atk"].D * 0.3 - b.e["def"].D * Bm(b, "def") * 0.25) * Rnd(0.9, 1.1) * em * EnvMul(el))); await HitEnemy(b, d, say, em > 1); if (em > 1) await BrkHit(b, say); }
-                }
-                else { var b = tg[(int)Math.Floor(Rand() * tg.Count)]; await say($"{S.name}の こうげき！", 380); AddFx("claw", b.x, b.cy); await Sleep(180); await HitEnemy(b, Math.Max(1, (int)Round((S.e["atk"].D - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15))), say); }
-            }
-            if (--S.t <= 0) { B.sum = null; await say($"{S.name}は かえっていった。", 600); }
+            var S = B?.sum; if (S == null) return; st["party"] = S.saved; B.sum = null; sts.Remove(S.m); forms.Remove(S.m); AU.SE("door");
+            await say($"{S.name}は かえっていった。\nなかまが もどってきた！", 900);
         }
         static double ElMul(JV e, string el) => el == "" ? 1 : e["nul"].S == el ? 0 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y, float sz = 0)
@@ -509,9 +498,11 @@ namespace RPGAtelier
                 }
                 if (kind == "summon")
                 {
-                    var e0 = EN(sk["sum"].S); if (e0 == null) { await say("しかし なにも おこらなかった。", 500); return; }
-                    var se = GameData.EnemyAt(e0, Math.Max((int)e0["lv"].Or(1), m["lv"].I), ""); B.sum = new Summon { e = se, t = Math.Max(1, sk["sumT"].I > 0 ? sk["sumT"].I : 3), name = se["name"].S, t0 = Now };
-                    AddFx(fk == "none" ? "x:light2" : fk, 26, 96); AU.SE("lvup"); await say($"{se["name"].S}が あらわれた！ {B.sum.t}ターン いっしょに たたかう！", 850); return;
+                    var e0 = EN(sk["sum"].S); var sm = B.sum == null && e0 != null ? NewMember("@" + e0["id"].S, Math.Max((int)e0["lv"].Or(1), m["lv"].I)) : null;
+                    if (sm == null) { await say("しかし なにも おこらなかった。", 500); return; }
+                    sm["tac"] = "manual"; B.sum = new Summon { tn = B.turn, m = sm, saved = st["party"], t = Math.Max(1, sk["sumT"].I > 0 ? sk["sumT"].I : 3), name = StatOf(sm).name };
+                    AddFx(fk == "none" ? "x:light2" : fk, W / 2, 60); AU.SE("lvup"); flashA = 0.6f; await say($"{s.name}は {B.sum.name}を よびだした！", 700);
+                    st["party"] = JV.Arr(new[] { sm }); await say($"なかまは うしろに さがった。\n{B.sum.name}が {B.sum.t}ターン たたかう！", 1000); return;
                 }
                 if (kind == "steal")
                 {
