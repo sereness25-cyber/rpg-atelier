@@ -198,7 +198,7 @@ const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
 // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
 // guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%
 const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd'];
-const TRK = ['p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
+const TRK = ['slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
 // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
 const calcF = (src, a, b, v) => {
   const s = String(src || ''); let i = 0; const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; }; const fail = () => { throw 0; };
@@ -381,6 +381,10 @@ const fxEl = k => /^(fire|sigil1$|blast1$|blast4$)/.test(k) ? 'fire' : /^(ice|si
 // エフェクトに あう 効果音
 const fxSE = k => { k = (k || '').replace(/^x:/, ''); return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
 const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], ['thunder', 'いなずま', '#ffe040']];
+// 自分で つくる 属性・状態異常 (P.els / P.ails)。状態異常の 4ばんめは せってい (type: dot / stop / half / seal / weak)
+const allEls = P => [...ELS, ...((P && P.els) || []).map(e => [e.id, e.name || '?', e.col || '#ffffff'])];
+const allAils = P => [...AILS, ...((P && P.ails) || []).map(a => [a.id, a.name || '?', a.col || '#ff8a8a', a])];
+const AIL_TYPES = [['none', 'つよさが かわるだけ (バフ・デバフ)'], ['dot', 'まいターン ダメージ (どく みたい)'], ['regen', 'まいターン かいふく'], ['stop', 'うごけない (ねむり みたい)'], ['half', 'ときどき うごけない (まひ みたい)'], ['seal', 'わざが つかえない']];
 // モンスターの 弱点 / にがてでない 属性 [weak, res]
 const MON_EL = { m_flowerslime: ['fire', ''], m_mushroom: ['fire', ''], m_firebat: ['ice', 'fire'], m_wolf: ['fire', ''], m_beetle: ['thunder', ''], m_pumpkin: ['fire', ''], m_mimic: ['thunder', ''], m_orc: ['ice', ''], m_scorpion: ['ice', ''], m_ghostbride: ['fire', 'ice'], m_golem: ['thunder', 'ice'], m_rosewitch: ['fire', ''], m_phoenix: ['ice', 'fire'], m_dragon: ['ice', 'fire'], m_demonqueen: ['', 'thunder'], m_radish: ['fire', ''], m_caverat: ['fire', ''], m_hornhare: ['fire', ''], m_oaknut: ['fire', ''], m_splashgel: ['thunder', 'fire'], m_milkgel: ['fire', ''], m_goldbee: ['fire', ''], m_dartfrog: ['ice', ''], m_tusklet: ['ice', ''], m_venomgel: ['fire', ''], m_clubgoblin: ['fire', ''], m_jelly: ['thunder', 'fire'], m_puffer: ['thunder', ''], m_shellback: ['thunder', 'fire'], m_foxfire: ['ice', 'fire'], m_fangflower: ['fire', ''], m_geodegel: ['thunder', 'ice'], m_rusthelm: ['thunder', ''], m_geodecrab: ['thunder', 'ice'], m_redhorn: ['ice', ''] };
 const monElOf = k => MON_EL[k] ? { ...(MON_EL[k][0] ? { weak: MON_EL[k][0] } : {}), ...(MON_EL[k][1] ? { res: MON_EL[k][1] } : {}) } : {};

@@ -278,3 +278,4 @@ body.solo #playDbg { display: none; }
 .swcb { display: flex; flex-wrap: wrap; gap: 6px; } .swcr > .btn { flex: none; } .swcr > select { flex: 1; min-width: 0; }
 .swc .swcr > select:nth-child(2) { flex: none; width: 92px; } .vrcr .swcr > select:nth-child(1) { flex: 2; }
 .swcr > .inp { flex: 1; min-width: 0; } .fml { display: flex; flex-direction: column; gap: 4px; } .fml .inp { font-family: ui-monospace, Menlo, monospace; } .fmlh { font-size: 12px; opacity: .85; } .fmlh p { margin: 6px 0; line-height: 1.6; }
+#dseg { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; } #dseg button { flex: none; white-space: nowrap; padding-left: 12px; padding-right: 12px; }

@@ -187,7 +187,7 @@ namespace RPGAtelier
                     Tx($"HP{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
                     Tx($"MP{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
                     if (!nar) Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
-                    if (B != null && !dead && B.mAil.TryGetValue(m, out var ai) && AILN.TryGetValue(ai.k, out var an)) Tx(an.n, x + w - 7, y0 + 4 + lh * 2, an.col, 8, 2);
+                    if (B != null && !dead && AilTag(m) is (string, string) an) Tx(an.n, x + w - 7, y0 + 4 + lh * 2, an.col, 8, 2);
                     if (B != null && !dead && bfs.TryGetValue(m, out var bo)) { float bx2 = x + w - 7; foreach (var bk in new[] { "spd", "def", "atk" }) if (bo.TryGetValue(bk, out var bv)) { bool up = bv.n > 0; Tx((bk == "atk" ? "攻" : bk == "def" ? "守" : "速") + (up ? "↑" : "↓"), bx2, y0 + 4 + lh, up ? "#ff9a7a" : "#7ab0ff", 8, 2); bx2 -= 17; } }
                 }
             };
@@ -409,10 +409,12 @@ namespace RPGAtelier
                             if (sl < 0) break;
                             string kind = S[sl].t;
                             var L = new List<CI> { new CI { id = "", t = "はずす" } };
-                            foreach (var ci in ItemList(it => it["kind"].S == kind)) { if (!GameData.CanEquip(A(m["a"].S), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
+                            foreach (var ci in ItemList(it => it["kind"].S == kind)) { if (!GameData.CanEquip(CatsOf(m), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
+                            var cur = IT(E[sl].S); if (cur != null && cur["curse"].B) { AU.SE("buzz"); await Message($"{cur["name"].S}は のろわれていて はずせない！"); continue; }
                             int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
                             if (E[sl].S != "") st["items"][E[sl].S] = st["items"][E[sl].S].I + 1;
-                            E[sl] = L[j].id; if (L[j].id != "") st["items"][L[j].id] = st["items"][L[j].id].I - 1; AU.SE("item");
+                            E[sl] = L[j].id; if (L[j].id != "") st["items"][L[j].id] = st["items"][L[j].id].I - 1;
+                            var ni = IT(L[j].id); if (ni != null && ni["curse"].B) { AU.SE("buzz"); await Message($"{s.name}は {ni["name"].S}に のろわれてしまった！"); } else AU.SE("item");
                         }
                     }
                     if (k == 3)
@@ -429,6 +431,7 @@ namespace RPGAtelier
                             Tx(s.name, 60, 26, "#ffe680", 11); Tx($"レベル {m["lv"].I}", 140, 26);
                             var rl = new List<(string, string)> { ("HP", $"{m["hp"].I} / {s.hp}"), ("MP", $"{m["mp"].I} / {s.mp}"), ("こうげき", s.atk.ToString()), ("ぼうぎょ", s.def.ToString()), ("すばやさ", s.spd.ToString()) };
                             var S2 = GameData.Slots(P, A(m["a"].S)); var E2 = EqOf(m); for (int q = 0; q < S2.Count; q++) { var gi = IT(E2[q].S); rl.Add((S2[q].n != "" ? S2[q].n : "?", gi != null ? gi["name"].S : "なし")); }
+                            var cl0 = ClsOf(m); if (cl0 != null) rl.Add(("職業", cl0["name"].S));
                             foreach (var ps in PassOf(m)) rl.Add(("パッシブ", ps["name"].S)); rl.Add(("つぎのレベルまで", nx.ToString())); var rows = rl.ToArray();
                             float lh = Math.Min(8.8f, (H - 66 - 34f) / rows.Length); int fs = lh < 8 ? 7 : 9;
                             for (int i = 0; i < rows.Length; i++) { Tx(rows[i].Item1, 30, 44 + i * lh, "#a8b0d8", fs); Tx(rows[i].Item2, W - 30, 44 + i * lh, "#ffffff", fs, 2); }

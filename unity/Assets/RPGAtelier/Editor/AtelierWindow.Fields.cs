@@ -325,7 +325,9 @@ namespace RPGAtelier.Tools
                     case "bool": s = v.B ? "✓" + Short(f["l"].S, 8) : null; break;
                     case "sel": case "fxsel":
                         s = v.S; if (f["opts"].IsArr) foreach (var o in f["opts"].Items) if (o[0].S == v.S) s = o[1].S;
-                        if (k == "common") s = NameOf(P["commons"], v.S); break;
+                        if (k == "common") s = NameOf(P["commons"], v.S);
+                        if (f["opts"].S == "DYN" && f["k"].S == "a") s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S);
+                        if (f["opts"].S == "DYN" && f["k"].S == "cls") s = v.S == "" ? "職業なし" : NameOf(P["classes"], v.S); break;
                     case "area": case "text": s = Short(v.S, 20); break;
                     default: s = v.IsArr || v.IsObj ? null : v.S; break;
                 }
@@ -477,6 +479,8 @@ namespace RPGAtelier.Tools
                         if (f["opts"].S == "DYN")
                         {
                             if (k == "id") PopupJV(l, c, k, IdList("commons"));
+                            else if (k == "a") { var o0 = new List<(JV, string)> { ("", "みんな") }; foreach (var a0 in P["actors"].Items) o0.Add((a0["id"].S, a0["name"].S)); PopupJV(l, c, k, o0); }
+                            else if (k == "cls") PopupJV(l, c, k, ClsOpts());
                             else if (k == "who")
                             {
                                 var o = new List<(JV, string)> { ("this", "このイベント"), ("player", "主人公") };

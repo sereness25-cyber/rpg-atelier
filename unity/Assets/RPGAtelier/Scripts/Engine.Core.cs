@@ -149,6 +149,7 @@ namespace RPGAtelier
                 hp = GameData.GrowVal(a, "hp", lv) + m["bn"]["hp"].I, mp = GameData.GrowVal(a, "mp", lv) + m["bn"]["mp"].I,
                 atk = GameData.GrowVal(a, "atk", lv) + m["bn"]["atk"].I, def = GameData.GrowVal(a, "def", lv) + m["bn"]["def"].I, spd = GameData.GrowVal(a, "spd", lv) + m["bn"]["spd"].I,
             };
+            var cl = ClsOf(m); if (cl != null) { double r(string k) => cl["cm_" + k].D > 0 ? cl["cm_" + k].D / 100 : 1; st0.hp = (int)Round(st0.hp * r("hp")); st0.mp = (int)Round(st0.mp * r("mp")); st0.atk = (int)Round(st0.atk * r("atk")); st0.def = (int)Round(st0.def * r("def")); st0.spd = (int)Round(st0.spd * r("spd")); }
             // 装備・パッシブ・特殊効果: ぶき = こうげき、よろい = ぼうぎょ、ほか = st の つよさ。p_xxx は どれでも のびる
             foreach (var g in TraitsOf(m))
             {
@@ -158,12 +159,13 @@ namespace RPGAtelier
                 st0.hp += g["p_hp"].I; st0.mp += g["p_mp"].I; st0.atk += g["p_atk"].I; st0.def += g["p_def"].I; st0.spd += g["p_spd"].I;
             }
             st0.hp = Math.Max(1, st0.hp); st0.mp = Math.Max(0, st0.mp); st0.atk = Math.Max(0, st0.atk); st0.def = Math.Max(0, st0.def); st0.spd = Math.Max(0, st0.spd);
+            var fm = FormOf(m); if (fm != null && fm.sk["tname"].S != "") st0.name = fm.sk["tname"].S;
             return st0;
         }
         JV NewMember(string aid, int lv)
         {
             var a = A(aid); if (a == null) return null;
-            var m = JV.Obj(); m["a"] = aid; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
+            var m = JV.Obj(); m["a"] = aid; m["cls"] = a["cls"].S; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
             m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
         }
         // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔
@@ -564,6 +566,20 @@ namespace RPGAtelier
                         int n = Party.Count(m => m["a"].S == aid) + Res.Count(m => m["a"].S == aid);
                         if (mon ? n >= Math.Max(1, a["mon"]["jmax"].I) : n > 0) return null;
                         await AddMember(aid, c["lv"].I > 0 ? c["lv"].I : mon ? a["lv"].I : 0, a["name"].S); return null;
+                    }
+                case "job":
+                    foreach (var m in Party.Concat(Res).Where(m => c["a"].S == "" || m["a"].S == c["a"].S).ToList())
+                    {
+                        m["cls"] = c["cls"].S; if (c["reset"].B) { m["lv"] = 1; m["exp"] = ExpFor(1, m); }
+                        var E = EqOf(m); for (int i = 0; i < E.Count; i++) { var it = IT(E[i].S); if (it != null && !it["curse"].B && !GameData.CanEquip(CatsOf(m), m["a"].S, it)) { st["items"][E[i].S] = st["items"][E[i].S].I + 1; E[i] = ""; } }
+                        var s = StatOf(m); m["hp"] = Math.Min(m["hp"].I, s.hp); m["mp"] = Math.Min(m["mp"].I, s.mp);
+                    }
+                    Refresh(); return null;
+                case "uncurse":
+                    {
+                        int n = 0;
+                        foreach (var m in Party.Concat(Res).Where(m => c["a"].S == "" || m["a"].S == c["a"].S).ToList()) { var E = EqOf(m); for (int i = 0; i < E.Count; i++) { var it = IT(E[i].S); if (it != null && it["curse"].B) { if (!c["lose"].B) st["items"][E[i].S] = st["items"][E[i].S].I + 1; E[i] = ""; n++; } } }
+                        if (n > 0) AU.SE("heal"); return null;
                     }
                 case "leave":
                     {

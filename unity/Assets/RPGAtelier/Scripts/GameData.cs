@@ -320,7 +320,7 @@ namespace RPGAtelier
         }
         public static bool IsEquip(JV P, JV it) => it != null && ETypes(P).Any(t => t.id == it["kind"].S);
         // 効果の 名前 (装備・パッシブスキル・キャラの 特殊効果で おなじ)
-        public static readonly string[] TRK = { "p_hp", "p_mp", "p_atk", "p_def", "p_spd", "crit", "dbl", "elw", "ailA", "ailAP", "guard", "elr", "regen", "mpr", "mpc", "expUp", "goldUp" };
+        public static readonly string[] TRK = { "slay", "slayM", "p_hp", "p_mp", "p_atk", "p_def", "p_spd", "crit", "dbl", "elw", "ailA", "ailAP", "guard", "elr", "regen", "mpr", "mpc", "expUp", "goldUp" };
 
         // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
         public static double CalcF(string src, Dictionary<string, double> a, Dictionary<string, double> b, JV v)

@@ -28,11 +28,45 @@ namespace RPGAtelier
             }
             return m["eq"];
         }
+        // 職業 (P.classes)
+        JV ClsOf(JV m) { var id = m["cls"].S; return id == "" ? null : P["classes"].Items.FirstOrDefault(c => c["id"].S == id); }
+        JV CatsOf(JV m) { var r = JV.Arr(); var a = A(m["a"].S); if (a != null) foreach (var c in a["cats"].Items) r.Add(c); var cl = ClsOf(m); if (cl != null) foreach (var c in cl["cats"].Items) r.Add(c); var o = JV.Obj(); o["cats"] = r; return o; }
+        static JV TrOf(JV o, string name) { var t = JV.Obj(); t["name"] = name; foreach (var k in GameData.TRK) if (o[k].B) t[k] = o[k]; return t; }
+        // へんしん・かくせい (戦闘の あいだ)
+        class Form { public JV sk; public int t; }
+        readonly Dictionary<object, Form> forms = new Dictionary<object, Form>();
+        readonly HashSet<string> transUsed = new HashSet<string>();
+        Form FormOf(object x) => B != null && forms.TryGetValue(x, out var f) ? f : null;
+        async Task FormTick(Func<string, double, Task> say)
+        {
+            foreach (var kv in forms.ToList()) if (kv.Value.t > 0 && --kv.Value.t <= 0) { forms.Remove(kv.Key); if (HpOf(kv.Key) > 0) await say($"{(kv.Key is BEn be ? be.name : StatOf((JV)kv.Key).name)}の {kv.Value.sk["name"].S}が とけた。", 500); }
+        }
+        // とっこう: 装備・パッシブ・わざの slay (種族) が あいての 種族と おなじなら slayM% (からで 200)
+        double SlayMul(JV m, BEn b, JV sk)
+        {
+            string r = b.e["race"].S; if (r == "") return 1; double x = 1;
+            var L = m != null ? TraitsOf(m) : new List<JV>(); if (sk != null) L.Add(sk);
+            foreach (var t in L) if (t["slay"].S == r) x = Math.Max(x, (t["slayM"].D > 0 ? t["slayM"].D : 200) / 100); return x;
+        }
+        // 状態異常 (自分で つくった ものも)
+        // 自分で つくった 状態 (バフ・デバフも) は いくつでも かかる。どく・ねむり・まひ は GetAil (1つだけ)
+        class St { public string k; public int t; }
+        readonly Dictionary<object, List<St>> sts = new Dictionary<object, List<St>>();
+        JV AilDef(string k) => k == null ? null : P["ails"].Items.FirstOrDefault(a => a["id"].S == k);
+        List<St> StsOf(object x) => B != null && sts.TryGetValue(x, out var l) ? l : new List<St>();
+        bool Sealed(object x) => StsOf(x).Any(s => AilDef(s.k)?["type"].S == "seal");
+        bool BadOf(object x) => GetAil(x) != null || StsOf(x).Any(s => { var d = AilDef(s.k); return d != null && !d["good"].B; });
+        void CureX(object x) { SetAil(x, null); if (sts.TryGetValue(x, out var l)) l.RemoveAll(s => { var d = AilDef(s.k); return d == null || !d["good"].B; }); }
+        (string n, string col)? AilTag(object x)
+        {
+            var a = GetAil(x); if (a != null && AILN.TryGetValue(a.k, out var an)) return an;
+            var s = StsOf(x).FirstOrDefault(); if (s != null && AILN.TryGetValue(s.k, out var bn)) return bn; return null;
+        }
         List<JV> GearOf(JV m) => EqOf(m).Items.Select(x => IT(x.S)).Where(x => GameData.IsEquip(P, x)).ToList();
         List<JV> SkillsAll(JV m)
         {
-            var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r;
-            foreach (var s in a["skills"].Items) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null) r.Add(k); }
+            var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r; var cl = ClsOf(m);
+            foreach (var s in a["skills"].Items.Concat(cl != null ? cl["skills"].Items : new List<JV>())) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null && !r.Contains(k)) r.Add(k); }
             return r;
         }
         List<JV> SkillsOf(JV m) => SkillsAll(m).Where(s => s["kind"].S != "passive").ToList();
@@ -40,12 +74,21 @@ namespace RPGAtelier
         List<JV> TraitsOf(JV m)
         {
             var L = GearOf(m); L.AddRange(PassOf(m)); var a = A(m["a"].S);
-            if (a != null && a["trOn"].B) { var t = JV.Obj(); t["name"] = a["name"].S + "の ちから"; foreach (var k in GameData.TRK) if (a[k].B) t[k] = a[k]; L.Add(t); }
+            if (a != null && a["trOn"].B) L.Add(TrOf(a, a["name"].S + "の ちから"));
+            var cl = ClsOf(m); if (cl != null && cl["trOn"].B) L.Add(TrOf(cl, cl["name"].S));
+            var has = new HashSet<string>(EqOf(m).Items.Select(x => x.S).Where(x => x != ""));
+            foreach (var S in P["sets"].Items) { int need = S["need"].I > 0 ? S["need"].I : S["items"].Count; if (need > 0 && S["items"].Items.Count(x => has.Contains(x.S)) >= need) L.Add(TrOf(S, S["name"].S)); }
+            var fm = FormOf(m); if (fm != null) L.Add(TrOf(fm.sk, fm.sk["name"].S));
             return L;
         }
         double TSum(JV m, string k) => TraitsOf(m).Sum(t => t[k].D);
         int MpCost(JV m, JV sk) => Math.Max(0, (int)Math.Ceiling(sk["mp"].I * (1 - Math.Min(90, TSum(m, "mpc")) / 100)));
-        bool CanUse(JV m, JV sk) => m["mp"].I >= MpCost(m, sk) && !(sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I);
+        bool CanUse(JV m, JV sk)
+        {
+            if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I)) return false;
+            if (sk["kind"].S == "trans") { if (B == null || FormOf(m) != null) return false; if (sk["hpU"].D > 0 && m["hp"].I > StatOf(m).hp * sk["hpU"].D / 100) return false; if (sk["once"].B && transUsed.Contains(m["a"].S + ":" + sk["id"].S)) return false; }
+            return true;
+        }
 
         // 計算式の ための つよさ (a. / b.)
         Dictionary<string, double> FcM(JV m)
