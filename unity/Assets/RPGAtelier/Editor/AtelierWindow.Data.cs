@@ -554,6 +554,9 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("ステータスの 名前 (からで いつもの 名前)", EditorStyles.miniBoldLabel);
             if (!P["terms"].IsObj) P["terms"] = JV.Obj();
             foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ"), ("lv", "レベル"), ("exp", "けいけんち"), ("gold", "お金の 単位 (G)") }) TextF(tn, P["terms"], tk);
+            EditorGUILayout.LabelField("コマンドの 名前 (からで いつもの 名前)", EditorStyles.miniBoldLabel);
+            if (!P["cmdN"].IsObj) P["cmdN"] = JV.Obj();
+            foreach (var (ck, cn) in new[] { ("b_fight", "戦闘: たたかう"), ("b_skill", "戦闘: わざ"), ("b_item", "戦闘: どうぐ"), ("b_guard", "戦闘: ぼうぎょ"), ("b_run", "戦闘: にげる"), ("m_item", "メニュー: どうぐ"), ("m_skill", "メニュー: わざ"), ("m_equip", "メニュー: そうび"), ("m_status", "メニュー: つよさ"), ("m_order", "メニュー: ならびかえ"), ("m_tac", "メニュー: さくせん"), ("m_quest", "メニュー: クエスト"), ("m_rec", "メニュー: きろく"), ("m_save", "メニュー: セーブ"), ("m_title", "メニュー: タイトルへ"), ("t_new", "タイトル: はじめから"), ("t_cont", "タイトル: つづきから") }) TextF(cn, P["cmdN"], ck);
             EditorGUILayout.LabelField("まどの デザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
             PopupJV("まどの 色", P, "winTheme", new List<(JV, string)> { ("", "こい青 (いつもの)"), ("black", "くろ"), ("wood", "木"), ("pink", "ピンク"), ("green", "みどり"), ("sky", "そら色"), ("gold", "金の ふち") });
             IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast");

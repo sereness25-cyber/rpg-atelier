@@ -16,7 +16,7 @@ namespace RPGAtelier
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
-        class BattleState { public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
+        class BattleState { public float cw; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -137,8 +137,8 @@ namespace RPGAtelier
         {
             for (;;)
             {
-                var cmds = Items("たたかう", "わざ", "どうぐ", "ぼうぎょ", "にげる"); cmds[4].dis = !canRun;
-                int k = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = 140, cols = 2, cancel = true });
+                var BL = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run" }.Select(CN).ToArray(); var cmds = Items(BL); cmds[4].dis = !canRun;
+                B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); int k = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
                 if (k == -1) return null;
                 if (k == 0) { int tg = await PickEnemy(); if (tg >= 0) return new Act { t = "atk", tg = tg }; }
                 if (k == 1)

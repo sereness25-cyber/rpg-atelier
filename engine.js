@@ -375,6 +375,7 @@ const ENG = (() => {
   // ステータスの 名前: TM('atk') → 「こうげき」 (「設定」で かえた 名前)。TS1 は 1文字の みじかい 名前
   const TDEF = Object.fromEntries(TERMS), TM = k => String((P.terms || {})[k] || '').trim() || TDEF[k];
   const TS1 = k => { const c = String((P.terms || {})[k] || '').trim(); return c ? [...c][0] : { atk: '攻', def: '守', spd: '速', lv: 'L' }[k]; };
+  const CDEF = Object.fromEntries(CMDN), CN = k => String((P.cmdN || {})[k] || '').trim() || CDEF[k];
   const GN = () => String((P.terms || {}).gold || '').trim() || 'ゴールド';
   const goldWin = () => ({ draw: c => { winBox(c, W - 84, 4, 80, 20); tx(c, `${st.gold} ${TM('gold')}`, W - 12, 9, '#ffe680', 10, 'right'); } });
   const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { const n = st.party.length, w = (W - 8) / Math.max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), x = 4 + i * w; winBox(c, x, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, x + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } const dead = m.hp <= 0, nar = n > 4; c.save(); c.beginPath(); c.rect(x + 2, y0, w - 6, hh); c.clip(); tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', nar ? 8 : 9); c.restore(); tx(c, `${TM('hp')}${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `${TM('mp')}${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); if (!nar) tx(c, `${TS1('lv')}${m.lv}`, x + w - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.hp > 0) { const L = B ? stIcons(m) : m.ail ? [allAils(P).find(z => z[0] === m.ail.k)].filter(Boolean) : []; if (L.length) drawIcons(c, L, x + w - 6, y0 + 3 + lh * 2, 'right'); } const bo = B && B.bf && B.bf.get(m); if (bo && m.hp > 0) { let bx2 = x + w - 7; for (const k of ['spd', 'def', 'atk']) if (bo[k]) { const up = bo[k].n > 0, t2 = TS1(k) + (up ? '↑' : '↓'); tx(c, t2, bx2, y0 + 4 + lh, up ? '#ff9a7a' : '#7ab0ff', 8, 'right'); bx2 -= 17; } } }); }; return o; };
@@ -629,7 +630,8 @@ const ENG = (() => {
     busy = true; AU.se('ok'); const pw = partyWin(), gw = goldWin(); UI.push(pw, gw);
     try {
       for (;;) {
-        const k0 = await choose(['どうぐ', 'わざ', 'そうび', 'つよさ', 'ならびかえ', 'さくせん', 'クエスト', 'きろく', 'セーブ', opts.test ? 'テストをおわる' : 'タイトルへ'], { x: 4, y: 4, w: 82, rows: 10 });
+        const ML = [...['m_item', 'm_skill', 'm_equip', 'm_status', 'm_order', 'm_tac', 'm_quest', 'm_rec', 'm_save'].map(CN), opts.test ? 'テストをおわる' : CN('m_title')];
+        const k0 = await choose(ML, { x: 4, y: 4, w: Math.min(W - 100, Math.max(82, ...ML.map(s => mw(s) + 26))), rows: 10 });
         if (k0 === 4) { await orderMenu(); continue; }
         if (k0 === 5) { await tacMenu(); continue; }
         if (k0 === 6) { await questMenu(); continue; }
@@ -740,7 +742,9 @@ const ENG = (() => {
   };
   const partyCmd = async (m, canRun) => {
     for (;;) {
-      const k = await choose(['たたかう', 'わざ', 'どうぐ', 'ぼうぎょ', { t: 'にげる', dis: !canRun }], { x: 4, up: true, y: H - 4, w: 140, cols: 2, cancel: true });
+      const BL = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run'].map(CN);
+      B.cw = Math.min(W - 70, Math.max(140, ...BL.map(s => (mw(s) + 24) * 2)));
+      const k = await choose([BL[0], BL[1], BL[2], BL[3], { t: BL[4], dis: !canRun }], { x: 4, up: true, y: H - 4, w: B.cw, cols: 2, cancel: true });
       if (k === -1) return 'back';
       if (k === 0) { const tg = await pickEnemy(); if (tg >= 0) return { t: 'atk', tg }; }
       if (k === 1) {
@@ -1028,7 +1032,8 @@ const ENG = (() => {
   const title = async () => {
     mode = 'title'; busy = true; UI = []; fadeA = 0; B = null; AU.bgm(P.title.bgm || 'title');
     for (;;) {
-      const k = await choose(['はじめから', { t: 'つづきから', dis: !hasSave() }], { x: W / 2 - 46, y: H - 50, w: 92, cancel: false, sel: hasSave() ? 1 : 0 });
+      const TL = [CN('t_new'), CN('t_cont')], tw = Math.min(W - 8, Math.max(92, ...TL.map(s => mw(s) + 26)));
+      const k = await choose([TL[0], { t: TL[1], dis: !hasSave() }], { x: W / 2 - tw / 2, y: H - 50, w: tw, cancel: false, sel: hasSave() ? 1 : 0 });
       if (k === 0) { st = newGame(); break; }
       if (k === 1) { const i = await slotPick('どれから はじめる？', true); const d = i >= 0 && readSlot(i); if (d) { st = d; st.slot = i === 3 ? 0 : i; break; } }
     }
@@ -1062,7 +1067,7 @@ const ENG = (() => {
       if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, 118, 'center'); }
     });
     if (B.ally != null && B.ally >= 0) { const n = st.party.length, w = (W - 8) / n; tx(c, '▲', 4 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }
-    if (B.text) { winBox(c, 4, H - 50, W - 8, 46); const ox = B.act >= 0 ? 150 : 12; wrap(B.text, W - ox - 10).slice(0, 3).forEach((l, i) => tx(c, l, ox, H - 43 + i * 13, '#ffffff', 10)); }
+    if (B.text) { winBox(c, 4, H - 50, W - 8, 46); const ox = B.act >= 0 ? (B.cw || 140) + 10 : 12; wrap(B.text, W - ox - 10).slice(0, 3).forEach((l, i) => tx(c, l, ox, H - 43 + i * 13, '#ffffff', 10)); }
     // 仲間の HP・MP の かわりを 数字で 出す
     const LH = B.lastHp || (B.lastHp = new Map()); st.party.forEach(m => { const o = LH.get(m); if (o) { const [mx] = memXY(m); if (m.hp !== o.hp) { const d = m.hp - o.hp; pop(mx, 52, d > 0 ? '+' + d : String(-d), '', d > 0 ? 'heal' : 'hurt'); } if (m.mp > o.mp) pop(mx + 10, 62, '+' + (m.mp - o.mp), '', 'mp'); } LH.set(m, { hp: m.hp, mp: m.mp }); });
     B.pop = B.pop.filter(p => now - p.t0 < 950); B.pop.forEach(p => {

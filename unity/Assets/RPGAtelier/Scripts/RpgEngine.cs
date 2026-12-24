@@ -85,8 +85,8 @@ namespace RPGAtelier
             for (;;)
             {
                 bool hs = HasSave();
-                var L = Items("はじめから", "つづきから"); L[1].dis = !hs;
-                int k = await Choose(L, new CO { x = W / 2 - 46, y = H - 50, w = 92, cancel = false, sel = hs ? 1 : 0 });
+                var TL = new[] { CN("t_new"), CN("t_cont") }; var L = Items(TL); L[1].dis = !hs;
+                float tw = Math.Min(W - 8, Math.Max(92, CW(TL, 26))); int k = await Choose(L, new CO { x = W / 2 - tw / 2, y = H - 50, w = tw, cancel = false, sel = hs ? 1 : 0 });
                 if (k == 0) { st = NewGame(); break; }
                 if (k == 1)
                 {
@@ -354,7 +354,7 @@ namespace RPGAtelier
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
             if (!string.IsNullOrEmpty(B.text))
             {
-                Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? 150 : 12;
+                Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? (B.cw > 0 ? B.cw : 140) + 10 : 12;
                 var L = Wrap(B.text, W - ox - 10); for (int i = 0; i < Math.Min(3, L.Count); i++) Tx(L[i], ox, H - 43 + i * 13, "#ffffff", 10);
             }
             // 仲間の HP・MP の かわりを 数字で 出す
