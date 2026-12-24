@@ -240,7 +240,7 @@ namespace RPGAtelier
                 return;
             }
             if (ev.type != EventType.Repaint || !alive || G == null) return;
-            Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1;
+            Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1; Gfx.SetTheme(P["winTheme"].S, P["winA"].I, P["winSq"].B);
             GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
             float bx = Gfx.OX, by = Gfx.OY;
             if (shakeT > 0) { Gfx.OX += Mathf.Round(((float)Rand() - 0.5f) * 6 * Gfx.S); Gfx.OY += Mathf.Round(((float)Rand() - 0.5f) * 4 * Gfx.S); }
@@ -349,7 +349,7 @@ namespace RPGAtelier
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
-                if (b.hp > 0 && AilTag(b) is (string, string) an) Tx(an.n, b.x, 120, an.col, 8, 1);
+                if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, 118, 1); }
             }
             if (B.ally >= 0) { int n = Party.Count; float w = (W - 8f) / n; Tx("▲", 4 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
             if (!string.IsNullOrEmpty(B.text))
@@ -357,8 +357,24 @@ namespace RPGAtelier
                 Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? 150 : 12;
                 var L = Wrap(B.text, W - ox - 10); for (int i = 0; i < Math.Min(3, L.Count); i++) Tx(L[i], ox, H - 43 + i * 13, "#ffffff", 10);
             }
-            B.pop.RemoveAll(p => now - p.t0 >= 800);
-            foreach (var p in B.pop) { float k = (float)(now - p.t0) / 800; Gfx.TextOutline(p.s, p.x, p.y - k * 14, p.col, 13, 1); }
+            // 仲間の HP・MP の かわりを 数字で 出す
+            foreach (var m in Party)
+            {
+                var mx = MemXY(m).x;
+                if (B.lastHp.TryGetValue(m, out var o)) { if (m["hp"].I != o.hp) { int d = m["hp"].I - o.hp; AddPop(mx, 52, d > 0 ? "+" + d : (-d).ToString(), "", d > 0 ? "heal" : "hurt"); } if (m["mp"].I > o.mp) AddPop(mx + 10, 62, "+" + (m["mp"].I - o.mp), "", "mp"); }
+                B.lastHp[m] = (m["hp"].I, m["mp"].I);
+            }
+            B.pop.RemoveAll(p => now - p.t0 >= 950);
+            foreach (var p in B.pop)
+            {
+                double age = now - p.t0; float k = (float)age / 950; bool crit = p.kind == "crit";
+                float yo = k < 0.35f ? -Mathf.Sin(k / 0.35f * Mathf.PI) * 12 : k < 0.55f ? -Mathf.Sin((k - 0.35f) / 0.2f * Mathf.PI) * 3 : 0;
+                float sz = (crit ? 18 : 13) * (age < 110 ? 1.35f - (float)age / 110 * 0.35f : 1), xo = crit && age < 220 ? (float)(Rand() - 0.5) * 2 : 0;
+                string col = POPC.TryGetValue(p.kind ?? "", out var pc) ? pc : p.col, s2 = p.kind == "mp" ? "MP" + p.s : p.s;
+                Gfx.Alpha = k > 0.75f ? (1 - k) / 0.25f : 1;
+                Gfx.TextOutline(s2, p.x + xo, p.y + yo, col, sz, 1); if (crit) Gfx.TextOutline("かいしん！", p.x, p.y + yo - 9, "#ffb030", 8, 1);
+                Gfx.Alpha = 1;
+            }
         }
         void DrawTitle()
         {

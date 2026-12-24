@@ -294,7 +294,7 @@ const ENG = (() => {
   /* ---------- 画面のまど ---------- */
   const rmUI = u => { const i = UI.indexOf(u); if (i >= 0) UI.splice(i, 1); };
   const FONT = s => `${s}px "DotGothic16", "Hiragino Maru Gothic ProN", monospace`;
-  const winBox = (c, x, y, w, h) => { c.fillStyle = 'rgba(8,12,40,.92)'; rr(c, x, y, w, h, 3); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.1; rr(c, x + 1.2, y + 1.2, w - 2.4, h - 2.4, 2.4); c.stroke(); };
+  const winBox = (c, x, y, w, h) => { const th = WTC[P.winTheme] || WTC.blue, a = P.winA > 0 ? Math.min(100, P.winA) / 100 : 0.92, sq = !!P.winSq; c.fillStyle = `rgba(${th[0]},${a})`; rr(c, x, y, w, h, sq ? 0.01 : 3); c.fill(); c.strokeStyle = th[1]; c.lineWidth = 1.1; rr(c, x + 1.2, y + 1.2, w - 2.4, h - 2.4, sq ? 0.01 : 2.4); c.stroke(); if (P.winTheme === 'gold' || P.winTheme === 'wood') { c.globalAlpha *= 0.5; c.lineWidth = 0.8; rr(c, x + 3.2, y + 3.2, w - 6.4, h - 6.4, sq ? 0.01 : 1.6); c.stroke(); c.globalAlpha /= 0.5; } };
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const tx0 = (c, s, x, y, col = '#ffffff', size = 10, al = 'left') => { c.font = FONT(size); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'top'; c.fillText(s, x, y); };
   // アイコン入りの 文字: アイコンは 文字の 高さ +1 の 四角で 描く
@@ -373,7 +373,7 @@ const ENG = (() => {
   };
   const askYN = async q => { const w = showMsg(q, '', true); const i = await choose(['はい', 'いいえ'], { alignR: true, x: W - 8, up: true, y: H - 58 }); rmUI(w); return i === 0; };
   const goldWin = () => ({ draw: c => { winBox(c, W - 84, 4, 80, 20); tx(c, `${st.gold} G`, W - 12, 9, '#ffe680', 10, 'right'); } });
-  const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { const n = st.party.length, w = (W - 8) / Math.max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), x = 4 + i * w; winBox(c, x, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, x + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } const dead = m.hp <= 0, nar = n > 4; c.save(); c.beginPath(); c.rect(x + 2, y0, w - 6, hh); c.clip(); tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', nar ? 8 : 9); c.restore(); tx(c, `HP${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `MP${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); if (!nar) tx(c, `L${m.lv}`, x + w - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.hp > 0) { const A = B ? ailTag(m) : m.ail && allAils(P).find(z => z[0] === m.ail.k); if (A) tx(c, A[1], x + w - 7, y0 + 4 + lh * 2, A[2], 8, 'right'); } const bo = B && B.bf && B.bf.get(m); if (bo && m.hp > 0) { let bx2 = x + w - 7; for (const k of ['spd', 'def', 'atk']) if (bo[k]) { const up = bo[k].n > 0, t2 = { atk: '攻', def: '守', spd: '速' }[k] + (up ? '↑' : '↓'); tx(c, t2, bx2, y0 + 4 + lh, up ? '#ff9a7a' : '#7ab0ff', 8, 'right'); bx2 -= 17; } } }); }; return o; };
+  const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { const n = st.party.length, w = (W - 8) / Math.max(1, n), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), x = 4 + i * w; winBox(c, x, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, x + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } const dead = m.hp <= 0, nar = n > 4; c.save(); c.beginPath(); c.rect(x + 2, y0, w - 6, hh); c.clip(); tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', nar ? 8 : 9); c.restore(); tx(c, `HP${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `MP${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); if (!nar) tx(c, `L${m.lv}`, x + w - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.hp > 0) { const L = B ? stIcons(m) : m.ail ? [allAils(P).find(z => z[0] === m.ail.k)].filter(Boolean) : []; if (L.length) drawIcons(c, L, x + w - 6, y0 + 3 + lh * 2, 'right'); } const bo = B && B.bf && B.bf.get(m); if (bo && m.hp > 0) { let bx2 = x + w - 7; for (const k of ['spd', 'def', 'atk']) if (bo[k]) { const up = bo[k].n > 0, t2 = { atk: '攻', def: '守', spd: '速' }[k] + (up ? '↑' : '↓'); tx(c, t2, bx2, y0 + 4 + lh, up ? '#ff9a7a' : '#7ab0ff', 8, 'right'); bx2 -= 17; } } }); }; return o; };
 
   const pickMember = async (title, o = {}) => { const i = await choose(st.party.map(m => { const s = stat(m); return { t: s.name, r: `HP${m.hp}/${s.hp}`, dis: o.alive && m.hp <= 0 }; }), { title, x: 4, y: 24, sel: o.sel }); return i; };
 
@@ -760,7 +760,8 @@ const ENG = (() => {
     let i = Math.max(0, B.act); B.ally = i;
     try { for (;;) { const k = await key(); if (k === 'left' || k === 'up') { i = (i + st.party.length - 1) % st.party.length; AU.se('cursor'); } if (k === 'right' || k === 'down') { i = (i + 1) % st.party.length; AU.se('cursor'); } B.ally = i; if (k === 'a') { AU.se('ok'); return i; } if (k === 'b') { AU.se('cancel'); return -1; } } } finally { B.ally = -1; }
   };
-  const pop = (x, y, s, col = '#ffffff') => B.pop.push({ x, y, s, col, t0: performance.now() });
+  const pop = (x, y, s, col = '#ffffff', kind) => B.pop.push({ x, y, s, col, kind: kind || (col === '#ffe040' ? 'crit' : col === '#7aff9a' ? 'heal' : col === '#c07aff' ? 'dot' : 'dmg'), t0: performance.now() });
+  const POPC = { dmg: '#ffffff', crit: '#ffe040', heal: '#6aff8a', mp: '#6ac8ff', hurt: '#ff9a8a', dot: '#c07aff' };
   // 戦闘エフェクト: slash claw fire ice thunder burst heal (Unity の Engine.Battle.cs と おなじ)
   // 属性: わざの el (なければ エフェクトから)。敵の weak は 2ばい、res は はんぶん
   const elOf = sk => { if (sk.el === 'none') return ''; if (sk.el) return sk.el; const f = fxOf(sk); return f.startsWith('x:') ? fxEl(f.slice(2)) : ['fire', 'ice', 'thunder'].includes(f) ? f : ''; };
@@ -814,6 +815,9 @@ const ENG = (() => {
   const sealed = x => stsOf(x).some(s => stDef(s.k) && stDef(s.k).type === 'seal');
   const badOf = x => !!x.ail || stsOf(x).some(s => stDef(s.k) && !stDef(s.k).good);
   const cureX = x => { x.ail = null; if (B && B.sts && B.sts.has(x)) B.sts.set(x, stsOf(x).filter(s => stDef(s.k) && stDef(s.k).good)); };
+  // 状態の アイコン: [名前, 色] の ならび
+  const stIcons = x => { const o = []; if (x.ail && AILN[x.ail.k]) o.push(AILN[x.ail.k]); stsOf(x).forEach(s => { const d = AILN[s.k]; if (d && !o.includes(d)) o.push(d); }); return o; };
+  const drawIcons = (c, L, x, y, al) => { const n = Math.min(L.length, 5), wd = n * 10 - 1; let xx = al === 'right' ? x - wd : al === 'center' ? x - wd / 2 : x; for (let i = 0; i < n; i++) { const [, nm, col] = L[i]; c.fillStyle = '#18161f'; rr(c, xx - 0.5, y - 0.5, 10, 10, 2); c.fill(); c.fillStyle = col || '#ff8a8a'; rr(c, xx, y, 9, 9, 2); c.fill(); tx(c, [...String(nm)][0] || '?', xx + 4.5, y + 1, '#ffffff', 7, 'center'); xx += 10; } };
   const ailTag = x => { if (x.ail && AILN[x.ail.k]) return AILN[x.ail.k]; const s = stsOf(x)[0]; return s && AILN[s.k]; };
   const addAil = async (x, k, pc, say) => {
     const D = stDef(k);
@@ -1051,11 +1055,20 @@ const ENG = (() => {
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
       c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead && !b.rise) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
       if (B.sel === i) tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center');
-      if (b.hp > 0 && ailTag(b)) tx(c, ailTag(b)[1], b.x, 120, ailTag(b)[2], 8, 'center');
+      if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, 118, 'center'); }
     });
     if (B.ally != null && B.ally >= 0) { const n = st.party.length, w = (W - 8) / n; tx(c, '▲', 4 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }
     if (B.text) { winBox(c, 4, H - 50, W - 8, 46); const ox = B.act >= 0 ? 150 : 12; wrap(B.text, W - ox - 10).slice(0, 3).forEach((l, i) => tx(c, l, ox, H - 43 + i * 13, '#ffffff', 10)); }
-    B.pop = B.pop.filter(p => now - p.t0 < 800); B.pop.forEach(p => { const k = (now - p.t0) / 800; c.font = FONT(13); c.lineWidth = 3; c.strokeStyle = '#18161f'; c.textAlign = 'center'; c.strokeText(p.s, p.x, p.y - k * 14); tx(c, p.s, p.x, p.y - k * 14, p.col, 13, 'center'); });
+    // 仲間の HP・MP の かわりを 数字で 出す
+    const LH = B.lastHp || (B.lastHp = new Map()); st.party.forEach(m => { const o = LH.get(m); if (o) { const [mx] = memXY(m); if (m.hp !== o.hp) { const d = m.hp - o.hp; pop(mx, 52, d > 0 ? '+' + d : String(-d), '', d > 0 ? 'heal' : 'hurt'); } if (m.mp > o.mp) pop(mx + 10, 62, '+' + (m.mp - o.mp), '', 'mp'); } LH.set(m, { hp: m.hp, mp: m.mp }); });
+    B.pop = B.pop.filter(p => now - p.t0 < 950); B.pop.forEach(p => {
+      const age = now - p.t0, k = age / 950, crit = p.kind === 'crit';
+      const yo = k < 0.35 ? -Math.sin(k / 0.35 * Math.PI) * 12 : k < 0.55 ? -Math.sin((k - 0.35) / 0.2 * Math.PI) * 3 : 0;
+      const sz = (crit ? 18 : 13) * (age < 110 ? 1.35 - age / 110 * 0.35 : 1), xo = crit && age < 220 ? (Math.random() - 0.5) * 2 : 0, col = POPC[p.kind] || p.col;
+      c.save(); c.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1; c.font = FONT(sz); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#18161f'; c.textAlign = 'center'; c.textBaseline = 'top';
+      const s2 = p.kind === 'mp' ? 'MP' + p.s : p.s; c.strokeText(s2, p.x + xo, p.y + yo); tx(c, s2, p.x + xo, p.y + yo, col, sz, 'center');
+      if (crit) { c.font = FONT(8); c.strokeText('かいしん！', p.x, p.y + yo - 9); tx(c, 'かいしん！', p.x, p.y + yo - 9, '#ffb030', 8, 'center'); }
+      c.restore(); });
   };
   const drawTitle = c => {
     const g = BBG[P.title.bg] || BBG.night, gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, H);

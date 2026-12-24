@@ -14,8 +14,9 @@ namespace RPGAtelier
         class BEn { public JV e; public int hp, mp; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise; public Ail ail; }
         class Ail { public string k; public int t; }
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
-        class Pop { public float x, y; public string s, col; public double t0; }
-        class BattleState { public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
+        class Pop { public float x, y; public string s, col, kind; public double t0; }
+        static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
+        class BattleState { public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -211,7 +212,7 @@ namespace RPGAtelier
             }
             finally { if (B != null) B.ally = -1; }
         }
-        void AddPop(float x, float y, string s, string col = "#ffffff") => B.pop.Add(new Pop { x = x, y = y, s = s, col = col, t0 = Now });
+        void AddPop(float x, float y, string s, string col = "#ffffff", string kind = null) => B.pop.Add(new Pop { x = x, y = y, s = s, col = col, kind = kind ?? (col == "#ffe040" ? "crit" : col == "#7aff9a" ? "heal" : col == "#c07aff" ? "dot" : "dmg"), t0 = Now });
         // 戦闘エフェクト (engine.js の drawFxB と おなじ)
         static readonly Dictionary<string, double> FXD = new Dictionary<string, double> { { "slash", 320 }, { "claw", 320 }, { "fire", 520 }, { "ice", 480 }, { "thunder", 450 }, { "burst", 500 }, { "heal", 600 } };
         static string FxOf(JV sk)

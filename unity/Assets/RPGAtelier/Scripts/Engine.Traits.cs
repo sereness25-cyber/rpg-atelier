@@ -57,6 +57,18 @@ namespace RPGAtelier
         bool Sealed(object x) => StsOf(x).Any(s => AilDef(s.k)?["type"].S == "seal");
         bool BadOf(object x) => GetAil(x) != null || StsOf(x).Any(s => { var d = AilDef(s.k); return d != null && !d["good"].B; });
         void CureX(object x) { SetAil(x, null); if (sts.TryGetValue(x, out var l)) l.RemoveAll(s => { var d = AilDef(s.k); return d == null || !d["good"].B; }); }
+        // 状態の アイコン
+        List<(string n, string col)> StIcons(object x)
+        {
+            var o = new List<(string n, string col)>(); var a = B != null ? GetAil(x) : null; if (a != null && AILN.TryGetValue(a.k, out var an)) o.Add(an);
+            foreach (var s in StsOf(x)) if (AILN.TryGetValue(s.k, out var bn) && !o.Contains(bn)) o.Add(bn);
+            return o;
+        }
+        void DrawIcons(List<(string n, string col)> L, float x, float y, int al)
+        {
+            int n = Math.Min(L.Count, 5); float wd = n * 10 - 1, xx = al == 2 ? x - wd : al == 1 ? x - wd / 2 : x;
+            for (int i = 0; i < n; i++) { Gfx.Rect(xx - 0.5f, y - 0.5f, 10, 10, "#18161f"); Gfx.Rect(xx, y, 9, 9, string.IsNullOrEmpty(L[i].col) ? "#ff8a8a" : L[i].col); Gfx.Text(L[i].n.Length > 0 ? L[i].n.Substring(0, 1) : "?", xx + 4.5f, y + 1, "#ffffff", 7, 1); xx += 10; }
+        }
         (string n, string col)? AilTag(object x)
         {
             var a = GetAil(x); if (a != null && AILN.TryGetValue(a.k, out var an)) return an;

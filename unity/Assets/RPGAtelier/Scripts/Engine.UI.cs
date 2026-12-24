@@ -199,7 +199,7 @@ namespace RPGAtelier
                     Tx($"HP{m["hp"].I}", x + 5, y0 + 4 + lh, dead ? "#ff7a7a" : m["hp"].I < s.hp / 4.0 ? "#ffd23a" : "#ffffff", 9);
                     Tx($"MP{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
                     if (!nar) Tx($"L{m["lv"].I}", x + w - 7, y0 + 4, "#a8b0d8", 8, 2);
-                    if (B != null && !dead && AilTag(m) is (string, string) an) Tx(an.n, x + w - 7, y0 + 4 + lh * 2, an.col, 8, 2);
+                    if (B != null && !dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, x + w - 6, y0 + 3 + lh * 2, 2); }
                     if (B != null && !dead && bfs.TryGetValue(m, out var bo)) { float bx2 = x + w - 7; foreach (var bk in new[] { "spd", "def", "atk" }) if (bo.TryGetValue(bk, out var bv)) { bool up = bv.n > 0; Tx((bk == "atk" ? "攻" : bk == "def" ? "守" : "速") + (up ? "↑" : "↓"), bx2, y0 + 4 + lh, up ? "#ff9a7a" : "#7ab0ff", 8, 2); bx2 -= 17; } }
                 }
             };

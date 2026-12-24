@@ -550,7 +550,10 @@ namespace RPGAtelier.Tools
             NameListF("じぶんで つくる 属性 (ほのお・こおり・いなずま の ほかに)", "els", "el", "＋ 属性を つくる", new[] { "el", "weak", "res", "nul", "elw", "elr" });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
-            IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu"); BoolF("🧭 ミニマップを 右上に 出す", P, "mini"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast");
+            IntF("レベルが 1 あがるごとに もらえる スキルポイント", P, "spLv", 0, 99); BoolF("メニューの「きろく」から ワープできる", P, "warpMenu"); BoolF("🧭 ミニマップを 右上に 出す", P, "mini");
+            EditorGUILayout.LabelField("まどの デザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
+            PopupJV("まどの 色", P, "winTheme", new List<(JV, string)> { ("", "こい青 (いつもの)"), ("black", "くろ"), ("wood", "木"), ("pink", "ピンク"), ("green", "みどり"), ("sky", "そら色"), ("gold", "金の ふち") });
+            IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast");
             if (GUILayout.Button("＋ 盾・頭・体・足の 欄を まとめて たす", GUILayout.Width(300))) Do(() =>
             {
                 if (!P["slots"].IsArr || P["slots"].Count == 0) { var arr = JV.Arr(); foreach (var s0 in GameData.Slots(P, null)) { var q = JV.Obj(); q["n"] = s0.n; q["t"] = s0.t; arr.Add(q); } P["slots"] = arr; }

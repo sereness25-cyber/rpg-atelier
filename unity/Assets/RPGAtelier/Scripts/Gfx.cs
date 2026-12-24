@@ -109,12 +109,26 @@ namespace RPGAtelier
             Text(s, x, y, Hex(hex), size, al);
         }
 
-        /// <summary>まど (こい青 + 白いふち)</summary>
+        // まどの デザイン (engine.js の WTC と おなじ)
+        public static Color WinBg = new Color(8 / 255f, 12 / 255f, 40 / 255f, 0.92f), WinLine = Color.white;
+        public static bool WinSq, WinInner;
+        static readonly Dictionary<string, (int r, int g, int b, string line)> WTC = new Dictionary<string, (int, int, int, string)> {
+            ["blue"] = (8, 12, 40, "#ffffff"), ["black"] = (12, 12, 14, "#d8d8d8"), ["wood"] = (72, 44, 22, "#f0c890"), ["pink"] = (96, 32, 74, "#ffc8e4"),
+            ["green"] = (14, 52, 32, "#b8f0c0"), ["sky"] = (22, 72, 132, "#e6f6ff"), ["gold"] = (22, 16, 42, "#ffd860") };
+        public static void SetTheme(string theme, int alpha, bool sq)
+        {
+            if (string.IsNullOrEmpty(theme) || !WTC.TryGetValue(theme, out var t)) t = WTC["blue"];
+            float a = alpha > 0 ? Mathf.Min(100, alpha) / 100f : 0.92f;
+            WinBg = new Color(t.r / 255f, t.g / 255f, t.b / 255f, a); WinLine = Hex(t.line); WinSq = sq; WinInner = theme == "gold" || theme == "wood";
+        }
+        /// <summary>まど (「設定」の まどの デザイン)</summary>
         public static void Box(float x, float y, float w, float h)
         {
-            var bg = new Color(8 / 255f, 12 / 255f, 40 / 255f, 0.92f);
-            Rect(x + 1, y, w - 2, h, bg); Rect(x, y + 1, 1, h - 2, bg); Rect(x + w - 1, y + 1, 1, h - 2, bg);
-            Frame(x + 1.5f, y + 1.5f, w - 3, h - 3, Color.white, 1);
+            var bg = WinBg;
+            if (WinSq) Rect(x, y, w, h, bg);
+            else { Rect(x + 1, y, w - 2, h, bg); Rect(x, y + 1, 1, h - 2, bg); Rect(x + w - 1, y + 1, 1, h - 2, bg); }
+            Frame(x + 1.5f, y + 1.5f, w - 3, h - 3, WinLine, 1);
+            if (WinInner) Frame(x + 3.5f, y + 3.5f, w - 7, h - 7, new Color(WinLine.r, WinLine.g, WinLine.b, 0.5f), 0.8f);
         }
         public static void Frame(float x, float y, float w, float h, Color c, float t)
         {
