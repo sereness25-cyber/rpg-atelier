@@ -116,6 +116,23 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
             var t = G.Face(face, ex); if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
         }
+        /// <summary>アイテム・わざの アイコン (128こ から 絵で えらぶ)</summary>
+        void IconField(JV o)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PrefixLabel("アイコン");
+            var r = GUILayoutUtility.GetRect(32, 32, GUILayout.Width(32), GUILayout.Height(32));
+            EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
+            var t = G.Icon(o["icon"].S); if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
+            string nm = "なし"; foreach (var (k, n) in GameData.ICONS) if (k == o["icon"].S) nm = n;
+            if (GUILayout.Button(nm + " (えらぶ)", GUILayout.Height(32)))
+            {
+                var g = G; var items = new List<PickWindow.Item> { new PickWindow.Item { label = "なし", value = "" } };
+                foreach (var (k, n) in GameData.ICONS) { var kk = k; items.Add(new PickWindow.Item { label = n, value = kk, tex = () => g.Icon(kk) }); }
+                PickWindow.Open("アイコンを えらぶ", items, o["icon"].S, v => Set(o, "icon", v), null, 64);
+            }
+            EditorGUILayout.EndHorizontal();
+        }
         /// <summary>敵の 見た目を 絵で えらぶ (モンスターの イラスト / ドット絵)</summary>
         void OpenArtPicker(JV e)
         {

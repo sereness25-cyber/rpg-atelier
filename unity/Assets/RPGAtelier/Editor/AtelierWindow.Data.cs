@@ -179,6 +179,7 @@ namespace RPGAtelier.Tools
         void ItemForm(JV o)
         {
             TextF("名前", o, "name");
+            IconField(o);
             PopupJV("しゅるい", o, "kind", Pairs(L("itemKinds")));
             var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)", ["acc"] = "のびる 数 (マイナスも できる)" };
             bool acc = o["kind"].S == "acc";
@@ -191,6 +192,7 @@ namespace RPGAtelier.Tools
         void SkillForm(JV o)
         {
             TextF("名前", o, "name");
+            IconField(o);
             PopupJV("しゅるい", o, "kind", Pairs(L("skillKinds")));
             IntF("つかう MP", o, "mp", 0, 999);
             if (o["kind"].S.Contains("buff"))

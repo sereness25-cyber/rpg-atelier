@@ -15,7 +15,17 @@ namespace RPGAtelier
         public Texture2D tiles;
         public readonly Dictionary<int, TileInfo> tileInfo = new Dictionary<int, TileInfo>();
         public readonly Dictionary<string, Texture2D> sprites = new Dictionary<string, Texture2D>();  // "c:hero" など
-        public readonly Dictionary<string, Texture2D> pc = new Dictionary<string, Texture2D>();       // "hero", "hero_face", "hero_e1"
+        public readonly Dictionary<string, Texture2D> pc = new Dictionary<string, Texture2D>();
+        readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
+        /// <summary>アイテム・わざの アイコン: ゲームの icons/ → 共通 (Resources/Icons) の じゅんに さがす</summary>
+        public Texture2D Icon(string k)
+        {
+            if (string.IsNullOrEmpty(k)) return null;
+            if (icons.TryGetValue(k, out var t)) return t;
+            string f = dir == null ? null : Path.Combine(dir, "icons", k + ".png");
+            t = f != null && File.Exists(f) ? Tex(f, FilterMode.Bilinear) : Resources.Load<Texture2D>("Icons/" + k);
+            icons[k] = t; return t;
+        }       // "hero", "hero_face", "hero_e1"
         public readonly Dictionary<string, Texture2D> enemies = new Dictionary<string, Texture2D>();  // 敵の id
         public readonly Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();   // P.images のキー
 
@@ -278,6 +288,8 @@ namespace RPGAtelier
             int Fights(int l0, int l1) => exp > 0 ? (int)Math.Ceiling(Math.Max(0, ExpNeed(a0, l1) - ExpNeed(a0, l0)) / (double)exp) : 0;
             return new Bal { lv = lv, exp = exp, gold = gold, from1 = Fights(1, lv), next = Fights(lv, lv + 1) };
         }
+
+        public static readonly (string k, string n)[] ICONS = { ("sword", "つるぎ"), ("flamesword", "ほのおの つるぎ"), ("dagger", "たんけん"), ("katana", "かたな"), ("axe", "おの"), ("hammer", "ハンマー"), ("spear", "やり"), ("trident", "トライデント"), ("bow", "ゆみ"), ("crossbow", "ボウガン"), ("quiver", "やの つつ"), ("shuriken", "しゅりけん"), ("staff", "まほうの つえ"), ("wand", "ほしの ステッキ"), ("mace", "トゲの こんぼう"), ("scythe", "おおがま"), ("helm", "かぶと"), ("wizhat", "まほうの ぼうし"), ("crown", "おうかん"), ("hood", "フード"), ("plate", "てつの よろい"), ("leather", "かわの よろい"), ("robe", "まほうの ローブ"), ("cape", "マント"), ("woodshield", "木の たて"), ("holyshield", "聖なる たて"), ("gauntlet", "こて"), ("leatherboots", "かわの ブーツ"), ("ring", "ゆびわ"), ("necklace", "くびかざり"), ("bracelet", "うでわ"), ("wingcharm", "つばさの おまもり"), ("potion_r", "赤い くすり"), ("potion_b", "青い くすり"), ("potion_g", "緑の くすり"), ("elixir", "金の くすり"), ("herb", "やくそう"), ("lavender", "ラベンダー"), ("mushroom", "きのこ"), ("rainbowfeather", "にじいろの はね"), ("bread", "パン"), ("meat", "にく"), ("cheese", "チーズ"), ("apple", "りんご"), ("fish", "さかな"), ("berry", "きのみ"), ("honey", "はちみつ"), ("soup", "スープ"), ("key", "カギ"), ("lock", "カギ (しまった)"), ("chest", "宝箱"), ("coins", "コイン"), ("bag", "リュック"), ("map", "地図"), ("compass", "方位磁石"), ("hourglass", "砂時計"), ("letter", "手紙"), ("scroll", "まきもの"), ("book", "本"), ("quill", "羽ペン"), ("lantern", "ランタン"), ("rope", "ロープ"), ("pickaxe", "つるはし"), ("tent", "テント"), ("fire", "ほのお"), ("ice", "こおり"), ("thunder", "かみなり"), ("wind", "かぜ"), ("water", "みず"), ("earth", "つち"), ("moon", "つき"), ("sun", "たいよう"), ("heart", "ハート"), ("heal", "かいふく"), ("angelwings", "天使の はね"), ("barrier", "バリア"), ("skull", "ドクロ"), ("shackle", "かせ"), ("sleep", "ねむり"), ("broken", "われた ハート"), ("swords", "剣が 2本"), ("target", "まと"), ("boots", "はやての くつ"), ("fist", "こぶし"), ("gear", "はぐるま"), ("house", "いえ"), ("star", "ほし"), ("flag", "はた"), ("stall", "おみせ"), ("castle", "おしろ"), ("cave", "どうくつ"), ("ship", "ふね"), ("crystal", "クリスタル"), ("talk", "ふきだし"), ("trophy", "トロフィー"), ("purse", "がまぐち"), ("silver", "銀の かたまり"), ("goldore", "金の 原石"), ("ruby", "ルビー"), ("amethyst", "アメジスト"), ("wood", "まるた"), ("cotton", "わた"), ("cloth", "ぬの"), ("fur", "けがわ"), ("fang", "きば"), ("scale", "うろこ"), ("bone", "ほね"), ("drop", "しずく"), ("pearl", "しんじゅ"), ("coral", "さんご"), ("web", "くものす"), ("wing", "つばさ"), ("firesword", "ほのおの 剣"), ("claw", "ツメあと"), ("bomb", "ばくだん"), ("meteor", "いんせき"), ("up", "上 やじるし"), ("down", "下 やじるし"), ("unlock", "カギ (あいた)"), ("check", "チェック"), ("note", "音符"), ("speaker", "スピーカー"), ("lens", "むしめがね"), ("pin", "目じるし"), ("bell", "ベル"), ("vortex", "うず"), ("grimoire", "まどうしょ"), ("orb", "すいしょう玉") };
 
         public static JV EnemyAt(JV e, int lv, string diff)
         {

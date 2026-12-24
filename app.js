@@ -66,7 +66,7 @@ const blankProject = () => {
 };
 const fixProject = p => {   // ふるい・こわれたデータでも うごくように
   const d = defaultDB(); ['actors', 'enemies', 'items', 'skills'].forEach(k => (p[k] = Array.isArray(p[k]) ? p[k] : d[k]));
-  p.commons = Array.isArray(p.commons) ? p.commons : []; p.varNames = p.varNames || {};
+  p.commons = Array.isArray(p.commons) ? p.commons : []; p.varNames = p.varNames || {}; defIcons(p);
   p.title = { name: p.name || 'RPG', sub: '', bg: 'night', bgm: 'title', img: '', ...(p.title || {}) }; p.images = p.images || {}; p.swNames = p.swNames || {};
   if (!Array.isArray(p.maps) || !p.maps.length) p.maps = [newMap('マップ1')];
   p.maps.forEach(m => { m.L0 = m.L0 || Array(m.w * m.h).fill(1); m.L1 = m.L1 || Array(m.w * m.h).fill(0); m.events = m.events || []; m.enc = m.enc || { rate: 0, list: [] }; });
@@ -134,6 +134,7 @@ const Exporter = {
       const [d, a, e, css] = await Promise.all(['data.js', 'audio.js', 'engine.js', 'app.css'].map(f => fetch(f).then(r => r.text())));
       const q = clone(p); q.pcData = {}; const toURL = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
       for (const n of pcUsed(p).flatMap(pcFiles)) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
+      q.iconData = {}; for (const n of iconsUsed(p)) { try { q.iconData[n] = await toURL(await (await fetch('icons/' + n + '.png')).blob()); } catch {} }
       const data = JSON.stringify(q).replace(/<\//g, '<\\/');
       const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>${esc(p.title.name || p.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${css}</style></head><body class="solo">

@@ -24,7 +24,7 @@ const UnityExport = (() => {
   const build = async p => {
     await loadImgs(p);
     const dir = 'rpg_' + safe(p.id) + '/', files = [], add = (n, d) => files.push({ name: dir + n, data: d });
-    const q = clone(p); delete q.pcData; q.images = {};
+    const q = clone(p); delete q.pcData; delete q.iconData; q.images = {};
     // タイル: 1行 = 1タイル、4コマ
     const ids = TILE_IDS, at = mkc(TS * 4, TS * ids.length), ax = at.getContext('2d');
     q._tiles = ids.map((id, r) => { const t = TILES[id]; for (let f = 0; f < 4; f++) ax.drawImage(tileCv(id, f), f * TS, r * TS); return { id, row: r, p: t.p ? 1 : 0, over: t.over ? 1 : 0, anim: t.anim || 0, n: t.n }; });
@@ -33,6 +33,7 @@ const UnityExport = (() => {
     const sp = new Set([...Object.keys(CHARS).map(k => 'c:' + k), ...Object.keys(OBJS).map(k => 'o:' + k), ...((JSON.stringify(p).match(/img:[a-z0-9_]+/gi)) || [])]);
     for (const id of sp) { const s = spriteSheet(id, p); if (s) add('sprites/' + id.replace(':', '_') + '.png', await png(s)); }
     // イラストのキャラ
+    for (const n of iconsUsed(p)) { try { add('icons/' + n + '.png', (p.iconData && p.iconData[n]) ? await urlBytes(p.iconData[n]) : await urlBytes('icons/' + n + '.png')); } catch {} }
     for (const n of pcUsed(p).flatMap(pcFiles)) { try { add('pc/' + n + '.png', (p.pcData && p.pcData[n]) ? await urlBytes(p.pcData[n]) : await urlBytes(pcSrc(n, p))); } catch {} }
     // 敵
     for (const e of p.enemies) add('enemies/' + safe(e.id) + '.png', await png((() => { const im = enemyCv(e, p); if (im instanceof HTMLCanvasElement) return im; const c = mkc(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); return c; })()));

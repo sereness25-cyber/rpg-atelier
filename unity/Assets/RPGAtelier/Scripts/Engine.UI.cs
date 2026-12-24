@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace RPGAtelier
 {
-    public class CI { public string t = "", r, h, id; public bool dis; }
+    public class CI { public string t = "", r, h, id, ic; public bool dis; }
     public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; }
 
     public partial class RpgEngine
@@ -72,7 +72,8 @@ namespace RPGAtelier
         {
             int cols = o.cols, rows = Math.Min((int)Math.Ceiling(its.Count / (double)cols), o.rows);
             var u = new UIEl(); int sel = Math.Min(o.sel, its.Count - 1), off = 0;
-            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Gfx.Measure(x.t, 10) + (x.r != null ? Gfx.Measure(x.r, 10) + 16 : 0))) + 26), h = rows * 13 + 10;
+            float io = its.Any(x => !string.IsNullOrEmpty(x.ic)) ? 13 : 0;
+            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Gfx.Measure(x.t, 10) + (x.r != null ? Gfx.Measure(x.r, 10) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
             float x0 = o.alignR ? (o.x ?? W - 4) - w : (o.x ?? 4), y0 = o.up ? (o.y ?? H - 4) - h : (o.y ?? 4);
             u.draw = () =>
             {
@@ -84,7 +85,8 @@ namespace RPGAtelier
                     {
                         int idx = (off + r) * cols + q; if (idx >= its.Count) break; var it = its[idx];
                         float yy = y0 + 5 + r * 13, xx = x0 + q * cw; string col = it.dis ? "#7a7f99" : "#ffffff";
-                        Tx(it.t, xx + 16, yy, col); if (it.r != null) Tx(it.r, xx + cw - 6, yy, col, 10, 2);
+                        if (io > 0) { var ict = G.Icon(it.ic); if (ict != null) Gfx.Img(ict, xx + 15, yy - 1, 11, 11, it.dis ? 0.5f : 1, false); }
+                        Tx(it.t, xx + 16 + io, yy, col); if (it.r != null) Tx(it.r, xx + cw - 6, yy, col, 10, 2);
                         if (idx == sel && (Mathf.FloorToInt(t * 3) % 3 != 0 || o.still)) Tx("▶", xx + 5, yy, "#ffffff", 9);
                     }
                 int nr = (int)Math.Ceiling(its.Count / (double)cols);
@@ -215,7 +217,7 @@ namespace RPGAtelier
             foreach (var kv in st["items"].Pairs)
             {
                 var it = IT(kv.Key); if (kv.Value.I <= 0 || it == null || (filt != null && !filt(it))) continue;
-                r.Add(new CI { id = kv.Key, t = it["name"].S, r = "×" + kv.Value.I, h = it["desc"].S });
+                r.Add(new CI { id = kv.Key, ic = it["icon"].S, t = it["name"].S, r = "×" + kv.Value.I, h = it["desc"].S });
             }
             return r;
         }
@@ -361,7 +363,7 @@ namespace RPGAtelier
                     {
                         int mi = await PickMember("だれの わざ？"); if (mi < 0) continue;
                         var m = Party[mi]; var L = SkillsOf(m); if (L.Count == 0) { await Message("つかえる わざが ない。"); continue; }
-                        int j = await Choose(L.Select(s => new CI { t = s["name"].S, r = s["mp"].I + "MP", dis = !(s["kind"].S == "heal" || s["kind"].S == "healall") || m["mp"].I < s["mp"].I || m["hp"].I <= 0, h = s["desc"].S }).ToList(), new CO { x = 4, y = 4, w = 150, help = true });
+                        int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = s["mp"].I + "MP", dis = !(s["kind"].S == "heal" || s["kind"].S == "healall") || m["mp"].I < s["mp"].I || m["hp"].I <= 0, h = s["desc"].S }).ToList(), new CO { x = 4, y = 4, w = 150, help = true });
                         if (j < 0) continue; var sk = L[j];
                         int tg = sk["kind"].S == "heal" ? await PickMember($"{sk["name"].S}を だれに？", true) : 0; if (tg < 0) continue;
                         m["mp"] = m["mp"].I - sk["mp"].I;
@@ -426,7 +428,7 @@ namespace RPGAtelier
                     {
                         for (;;)
                         {
-                            var L = ids.Select(IT).Where(x => x != null).Select(it => new CI { id = it["id"].S, t = it["name"].S, r = it["price"].I + "G", h = it["desc"].S + (st["items"][it["id"].S].I > 0 ? $"(もっている:{st["items"][it["id"].S].I})" : "") }).ToList();
+                            var L = ids.Select(IT).Where(x => x != null).Select(it => new CI { id = it["id"].S, ic = it["icon"].S, t = it["name"].S, r = it["price"].I + "G", h = it["desc"].S + (st["items"][it["id"].S].I > 0 ? $"(もっている:{st["items"][it["id"].S].I})" : "") }).ToList();
                             int i = await Choose(L, new CO { x = 4, y = 28, w = 200, help = true, title = "なにを かいますか？" }); if (i < 0) break;
                             var it2 = IT(L[i].id); int price = it2["price"].I;
                             if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです。"); continue; }
