@@ -426,7 +426,7 @@ namespace RPGAtelier.Tools
                 if (GUILayout.Button("↩ いつもに もどす")) Do(() => { L.Items.Clear(); dirty = true; });
                 EditorGUILayout.EndHorizontal();
             }
-            EditorGUILayout.HelpBox("・ひとつの わざ: その わざを そのまま コマンドに (れい: ぬすむ・いのる)\n・わざの グループ: えらんだ わざだけを まとめて 出す (れい: まほう / とくぎ)。ここで つかった わざは「わざ」コマンドには 出ません\n・名前が からなら いつもの 名前。おぼえて いない わざの コマンドは 出ません", MessageType.None);
+            EditorGUILayout.HelpBox("・ひとつの わざ: その わざを そのまま コマンドに (れい: ぬすむ・いのる)\n・わざの グループ: えらんだ わざだけを まとめて 出す (れい: まほう / とくぎ)。ここで つかった わざは「わざ」コマンドには 出ません\n・名前が からなら いつもの 名前。おぼえて いない わざの コマンドは 出ません\n・キャラの 設定 → 職業の 設定 → いつもの じゅんに つかいます", MessageType.None);
         }
         void SkillForm(JV o)
         {
@@ -498,7 +498,7 @@ namespace RPGAtelier.Tools
         static readonly string[] AILTN = { "つよさが かわるだけ (バフ・デバフ)", "まいターン ダメージ (どく みたい)", "まいターン かいふく", "うごけない (ねむり みたい)", "ときどき うごけない (まひ みたい)", "わざが つかえない" };
         void ClassForm(JV o)
         {
-            int tb = TabBar("classes", new[] { "🎓 きほん", "✨ わざ・構え", "🛡 装備", "💎 特殊効果" });
+            int tb = TabBar("classes", new[] { "🎓 きほん", "✨ わざ・構え", "⚔ 戦闘コマンド", "🛡 装備", "💎 特殊効果" });
             if (tb == 0)
             {
                 TextF("名前", o, "name"); TextF("せつめい", o, "desc");
@@ -511,12 +511,13 @@ namespace RPGAtelier.Tools
                 SkillsPart(o, "skills");
                 ChecksF("🤺 この 職業で つかえる 構え", o, "stc", P["stances"].Items.Select(s => (s["id"].S, s["name"].S)).ToList(), "「構え」で 構えを つくると えらべます");
             }
-            if (tb == 2)
+            if (tb == 2) BcmdPart(o);
+            if (tb == 3)
             {
                 ChecksF("この 職業の カテゴリ (キャラの カテゴリに たされる)", o, "cats", CatOpts(), "「設定」→「装備」で カテゴリを つくると えらべます");
                 BoolF("⚔ 二刀流 (この 職業は ぶきを 2つ もてる)", o, "dual");
             }
-            if (tb == 3)
+            if (tb == 4)
             {
                 BoolF("✨ この 職業の 特殊効果を つける", o, "trOn"); if (o["trOn"].B) TraitFields(o);
             }

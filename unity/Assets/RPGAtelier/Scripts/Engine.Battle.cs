@@ -156,6 +156,7 @@ namespace RPGAtelier
             for (;;)
             {
                 var SL = StcList(m); var SKS = SkillsOf(m); var RAW = A(m["a"].S)?["bcmd"].Items.Where(q => q["c"].S != "").ToList() ?? new List<JV>();
+                if (RAW.Count == 0) { var cl = ClsOf(m); if (cl != null) RAW = cl["bcmd"].Items.Where(q => q["c"].S != "").ToList(); }
                 if (RAW.Count == 0) RAW = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run", "b_stance" }.Select(c => { var q = JV.Obj(); q["c"] = c; return q; }).ToList();
                 var E = RAW.Where(q => (q["c"].S != "b_stance" || SL.Count > 0) && (q["c"].S != "sk" || SKS.Any(s => s["id"].S == q["s"].S)) && (q["c"].S != "sg" || SKS.Any(s => q["ss"].Items.Any(x => x.S == s["id"].S)))).ToList();
                 if (E.Count == 0) return new Act { t = "guard" };

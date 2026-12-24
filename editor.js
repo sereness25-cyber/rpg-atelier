@@ -120,7 +120,7 @@ const Form = (o, spec, P, onCh) => {
           });
           const ad = h(`<button class="btn sm">${L.length ? '＋ コマンドを ふやす' : '✏️ じぶんで きめる'}</button>`); ad.onclick = e => { e.preventDefault(); if (!L.length) L.push(...BCMD_DEF.map(c => ({ c }))); else if (L.length >= 10) return toast('10こ までです'); else L.push({ c: 'sk', s: SO.length ? SO[0][0] : '' }); set(L, 1); };
           inp.append(ad); if (L.length) { const rs = h('<button class="btn sm">↩ いつもに もどす</button>'); rs.onclick = e => { e.preventDefault(); L.length = 0; set(L, 1); }; inp.append(rs); }
-          inp.append(h('<p class="note">・ひとつの わざ: その わざを そのまま コマンドに (れい: ぬすむ・いのる)<br>・わざの グループ: えらんだ わざだけを まとめて 出す (れい: まほう / とくぎ)。ここで つかった わざは「わざ」コマンドには 出ません<br>・名前が からなら いつもの 名前。おぼえて いない わざの コマンドは 出ません</p>')); break; }
+          inp.append(h('<p class="note">・ひとつの わざ: その わざを そのまま コマンドに (れい: ぬすむ・いのる)<br>・わざの グループ: えらんだ わざだけを まとめて 出す (れい: まほう / とくぎ)。ここで つかった わざは「わざ」コマンドには 出ません<br>・名前が からなら いつもの 名前。おぼえて いない わざの コマンドは 出ません<br>・キャラの 設定 → 職業の 設定 → いつもの じゅんに つかいます</p>')); break; }
         case 'adds': { row.classList.add('wide'); const L = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="swc"></div>'); const AO = allAils(P).map(a => [a[0], (a[3] && a[3].good ? '⬆ ' : '') + a[1]]);
           if (!AO.length) { inp.append(h('<p class="note">「データ」→「状態」で 状態を つくると えらべます</p>')); break; }
           L.forEach((q, i) => { const r = h('<div class="swcr"></div>'), s1 = sel(AO, q.k), pc = h('<input class="inp" type="number" min="1" max="100" style="flex:0 0 58px;width:58px;min-width:0">'), s2 = sel([['foe', 'あいてに'], ['me', 'じぶんに']], q.to || 'foe'), x = h('<button class="btn sm danger">✕</button>');
@@ -983,7 +983,7 @@ const Editor = {
         ...[['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ']].map(([k, l]) => ({ k: 'cm_' + k, t: 'num', l: l + ' (%) からで 100', min: 10, max: 500 })),
         { t: 'hdr', l: 'わざ' }, { k: 'skills', t: 'skillLv', l: 'この 職業で おぼえる わざ (キャラの わざに たされる)' },
         { t: 'hdr', l: '装備' }, { k: 'cats', t: 'checks', l: 'この 職業の カテゴリ (キャラの カテゴリに たされる)', opts: () => ecats(Editor.P).map(c => [c.id, c.name]), empty: '「設定」→「装備」で カテゴリを つくると えらべます' },
-        { k: 'dual', t: 'bool', l: '⚔ 二刀流 (この 職業は ぶきを 2つ もてる)' }, { k: 'stc', t: 'checks', l: '🤺 この 職業で つかえる 構え', opts: () => (Editor.P.stances || []).map(s => [s.id, s.name]), empty: '「データ」→「構え」で 構えを つくると えらべます' }, { t: 'hdr', l: '特殊効果' }, { k: 'trOn', t: 'bool', l: '✨ この 職業の 特殊効果を つける' }, ...TR_F(x => x.trOn)],
+        { k: 'dual', t: 'bool', l: '⚔ 二刀流 (この 職業は ぶきを 2つ もてる)' }, { k: 'stc', t: 'checks', l: '🤺 この 職業で つかえる 構え', opts: () => (Editor.P.stances || []).map(s => [s.id, s.name]), empty: '「データ」→「構え」で 構えを つくると えらべます' }, { k: 'bcmd', t: 'bcmd', l: '戦闘の コマンド (この 職業の キャラ。キャラに 設定が あれば そちらが 先)' }, { t: 'hdr', l: '特殊効果' }, { k: 'trOn', t: 'bool', l: '✨ この 職業の 特殊効果を つける' }, ...TR_F(x => x.trOn)],
       sets: [{ k: 'name', t: 'text', l: 'セットの 名前' }, { k: 'items', t: 'checks', l: 'セットの 装備', opts: () => Editor.P.items.filter(it => isEquip(Editor.P, it)).map(it => [it.id, it.name]), empty: '装備アイテムが まだ ありません' },
         { k: 'need', t: 'num', l: 'いくつ そろうと 効果が でるか (からで ぜんぶ)', min: 1, max: 20 }, { k: 'desc', t: 'text', l: 'せつめい' }, { t: 'hdr', l: 'そろったときの 効果' }, ...TR_F(() => true)],
       ails: [{ k: 'name', t: 'text', l: '名前' }, { k: 'col', t: 'color', l: '色' }, { k: 'good', t: 'bool', l: '⬆ いい 効果 (バフ)。「なおす」わざで きえない・ふせぐ 装備に とめられない', wide: true }, { k: 'type', t: 'sel', l: 'どんな 状態', opts: AIL_TYPES, wide: true },
@@ -1004,7 +1004,7 @@ const Editor = {
       enemies: [['👾 きほん', ['name', 'art', 'big', 'hp', 'mp', 'atk', 'def', 'spd', 'exp', 'gold', '#レベルと バランス', 'lv', 'gr', '_b']], ['⚔ たたかい', ['cnt', 'acts', 'skills', 'brk', 'adds', 'ail', 'ailP']], ['🔥 属性・種族', ['weak', 'res', 'nul', 'race']], ['🎁 おとす・ぬすむ', ['drop', 'rate', 'drops', 'steal', 'stealP']], ['🤝 仲間に なる', ['#仲間に なる', 'jr']]],
       items: [['🎁 きほん', ['name', 'icon', 'kind', 'st', 'val', 'keep', 'price', 'desc']], ['🧑 だれが そうび', ['ecat', 'onlyA', 'wtype', 'curse']], ['✨ エフェクト', ['fx']], ['💎 特殊効果', ['#💎 そうびしている あいだの 効果 (2かいこうげき・属性・かいしん など)']]],
       skills: [['✨ きほん', ['name', 'icon', 'kind', 'mp', 'hpc', 'power', 'f', 'fx', 'el', 'desc']], ['⚡ こうか', ['sta', 'bst', 'phys', 'fv', 'hits', 'drain', 'pierce', 'adds', 'slay', 'cure', 'ail', 'tname', 'sum', '#かわって いる あいだの 効果']], ['📚 おぼえる・じょうけん', ['with', 'wmp', 'sp', 'req', 'needW']]],
-      classes: [['🎓 きほん', ['name', 'desc', '#つよさの 補正 (%)  100 = そのまま']], ['✨ わざ・構え', ['#わざ', 'skills', 'stc']], ['🛡 装備', ['#装備', 'cats', 'dual']], ['💎 特殊効果', ['#特殊効果', 'trOn']]],
+      classes: [['🎓 きほん', ['name', 'desc', '#つよさの 補正 (%)  100 = そのまま']], ['✨ わざ・構え', ['#わざ', 'skills', 'stc']], ['⚔ 戦闘コマンド', ['bcmd']], ['🛡 装備', ['#装備', 'cats', 'dual']], ['💎 特殊効果', ['#特殊効果', 'trOn']]],
       stances: [['🤺 きほん', ['name', 'icon', 'desc', '#つよさの 補正 (%)  100 = そのまま']], ['💎 特殊効果', ['#かまえている あいだの 効果']]],
     }[k];
     if (TG) spec = TABS(spec, TG);

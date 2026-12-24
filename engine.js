@@ -780,7 +780,7 @@ const ENG = (() => {
   };
   const partyCmd = async (m, canRun) => {
     for (;;) {
-      const SL = stcList(m), SKS = skillsOf(m), RAW = ((A(m.a) || {}).bcmd || []).filter(q => q && q.c), E = (RAW.length ? RAW : BCMD_DEF.map(c => ({ c }))).filter(q => (q.c !== 'b_stance' || SL.length) && (q.c !== 'sk' || SKS.some(s => s.id === q.s)) && (q.c !== 'sg' || SKS.some(s => (q.ss || []).includes(s.id))));
+      const SL = stcList(m), SKS = skillsOf(m), RAW0 = ((A(m.a) || {}).bcmd || []).filter(q => q && q.c), RAW = RAW0.length ? RAW0 : ((((P.classes || []).find(c => c.id === m.cls) || {}).bcmd) || []).filter(q => q && q.c), E = (RAW.length ? RAW : BCMD_DEF.map(c => ({ c }))).filter(q => (q.c !== 'b_stance' || SL.length) && (q.c !== 'sk' || SKS.some(s => s.id === q.s)) && (q.c !== 'sg' || SKS.some(s => (q.ss || []).includes(s.id))));
       const cov = new Set(); E.forEach(q => { if (q.c === 'sk') cov.add(q.s); if (q.c === 'sg') (q.ss || []).forEach(x => cov.add(x)); });
       const BL = E.map(q => String(q.n || '').trim() || (q.c === 'sk' ? SKS.find(s => s.id === q.s).name : q.c === 'sg' ? 'わざ' : CN(q.c)));
       if (!E.length) return { t: 'guard' };
