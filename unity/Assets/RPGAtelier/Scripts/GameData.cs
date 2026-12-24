@@ -311,6 +311,13 @@ namespace RPGAtelier
             if (src == null) { r.Add(("ぶき", "weapon")); r.Add(("よろい", "armor")); r.Add(("アクセサリー", "acc")); return r; }
             foreach (var s in src.Items) r.Add((s["n"].S, s["t"].S)); return r;
         }
+        // 装備の カテゴリ (Web 版 canEquip): アイテムの ecat (そうびできる カテゴリ) と onlyA (専用キャラ)。どちらも からなら だれでも
+        public static bool CanEquip(JV a, string aid, JV it)
+        {
+            if (it == null) return false; var oa = it["onlyA"].Items.Select(x => x.S).ToList(); var oc = it["ecat"].Items.Select(x => x.S).ToList();
+            if (oa.Count == 0 && oc.Count == 0) return true; if (oa.Contains(aid)) return true;
+            return a != null && a["cats"].Items.Any(c => oc.Contains(c.S));
+        }
         public static bool IsEquip(JV P, JV it) => it != null && ETypes(P).Any(t => t.id == it["kind"].S);
         // 効果の 名前 (装備・パッシブスキル・キャラの 特殊効果で おなじ)
         public static readonly string[] TRK = { "p_hp", "p_mp", "p_atk", "p_def", "p_spd", "crit", "dbl", "elw", "ailA", "ailAP", "guard", "elr", "regen", "mpr", "mpc", "expUp", "goldUp" };

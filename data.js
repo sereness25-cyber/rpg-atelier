@@ -191,6 +191,9 @@ const ETYPES_DEF = [{ id: 'weapon', name: 'ぶき' }, { id: 'armor', name: 'よ�
 const etypes = P => (P && Array.isArray(P.etypes) && P.etypes.length ? P.etypes : ETYPES_DEF);
 const SLOTS_DEF = [{ n: 'ぶき', t: 'weapon' }, { n: 'よろい', t: 'armor' }, { n: 'アクセサリー', t: 'acc' }];
 const slotsOf = (P, a) => (a && a.slotOn && Array.isArray(a.slots) && a.slots.length ? a.slots : P && Array.isArray(P.slots) && P.slots.length ? P.slots : SLOTS_DEF);
+// 装備の カテゴリ: P.ecats = [{id, name}] (女性・剣士 など)。キャラの cats、アイテムの ecat (そうびできる カテゴリ) と onlyA (専用キャラ)。どちらも からなら だれでも
+const ecats = P => (P && Array.isArray(P.ecats) ? P.ecats : []);
+const canEquip = (P, a, aid, it) => { const oa = (it && it.onlyA) || [], oc = (it && it.ecat) || []; if (!oa.length && !oc.length) return true; if (oa.includes(aid)) return true; return ((a && a.cats) || []).some(c => oc.includes(c)); };
 const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
 // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
 // guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%

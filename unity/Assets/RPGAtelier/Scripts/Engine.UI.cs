@@ -408,7 +408,8 @@ namespace RPGAtelier
                             int sl = await Choose(S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(), new CO { x = 4, y = 24, w = 170, title = s.name + $" こうげき{s.atk} ぼうぎょ{s.def}", rows = Math.Min(8, S.Count) });
                             if (sl < 0) break;
                             string kind = S[sl].t;
-                            var L = new List<CI> { new CI { id = "", t = "はずす" } }; L.AddRange(ItemList(it => it["kind"].S == kind));
+                            var L = new List<CI> { new CI { id = "", t = "はずす" } };
+                            foreach (var ci in ItemList(it => it["kind"].S == kind)) { if (!GameData.CanEquip(A(m["a"].S), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
                             int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
                             if (E[sl].S != "") st["items"][E[sl].S] = st["items"][E[sl].S].I + 1;
                             E[sl] = L[j].id; if (L[j].id != "") st["items"][L[j].id] = st["items"][L[j].id].I - 1; AU.SE("item");

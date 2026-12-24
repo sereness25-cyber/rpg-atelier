@@ -81,6 +81,7 @@ namespace RPGAtelier.Tools
             SwPopup("仲間に なったら ON に する スイッチ", a, "onsw", ("(なし)"));
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("装備の 欄", EditorStyles.boldLabel);
+            ChecksF("このキャラの カテゴリ (女性・剣士 など。装備の せいげんに つかう)", a, "cats", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」で カテゴリを つくると えらべます");
             BoolF("このキャラだけ 装備の 欄を かえる (しないと 設定の 共通の 欄)", a, "slotOn");
             if (a["slotOn"].B) SlotsField(a, "slots");
             EditorGUILayout.Space(6);
@@ -89,6 +90,21 @@ namespace RPGAtelier.Tools
             if (a["trOn"].B) TraitFields(a);
         }
 
+        // いくつでも えらべる チェック (id の 配列)
+        void ChecksF(string label, JV o, string k, List<(string id, string name)> opts, string empty)
+        {
+            EditorGUILayout.LabelField(label, EditorStyles.miniBoldLabel);
+            if (opts.Count == 0) { if (empty != "") EditorGUILayout.HelpBox(empty, MessageType.None); return; }
+            if (!o[k].IsArr) o[k] = JV.Arr(); var cur = o[k];
+            EditorGUILayout.BeginHorizontal(); int col = 0;
+            foreach (var (id, name) in opts)
+            {
+                bool on = cur.Items.Any(x => x.S == id), nv = GUILayout.Toggle(on, name, GUILayout.Width(110));
+                if (nv != on) { var id2 = id; Do(() => { if (nv) cur.Add(id2); else { int i = cur.Items.FindIndex(x => x.S == id2); cur.RemoveAt(i); } dirty = true; }); }
+                if (++col % 4 == 0) { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
+            }
+            EditorGUILayout.EndHorizontal();
+        }
         // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ。Web 版 TR_F)
         void TraitFields(JV o)
         {
@@ -242,6 +258,11 @@ namespace RPGAtelier.Tools
             string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), other = eq && kd != "weapon" && kd != "armor";
             if (other) PopupJV("のびる つよさ", o, "st", Pairs(L("accSt")));
             if (!other || o["st"].S != "") IntF(vl.TryGetValue(kd, out var lab) ? lab : other ? "のびる 数 (マイナスも できる)" : "あたい", o, "val", -999, 99999);
+            if (eq)
+            {
+                ChecksF("そうびできる カテゴリ (えらばないと だれでも)", o, "ecat", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」で カテゴリ (女性・剣士 など) を つくると えらべます");
+                ChecksF("キャラ専用 (えらんだ キャラは カテゴリに かかわらず そうびできる)", o, "onlyA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "");
+            }
             if (eq) { BoolF("✨ ほかの 効果も つける (2かいこうげき・属性・かいしん など)", o, "more"); if (o["more"].B || GameData.TRK.Any(t => o[t].B)) TraitFields(o); }
             IntF("ねだん", o, "price", 0, 999999);
             TextF("せつめい", o, "desc");
@@ -334,6 +355,15 @@ namespace RPGAtelier.Tools
                 GUI.enabled = true; EditorGUILayout.EndHorizontal();
             }
             if (GUILayout.Button("＋ 装備の しゅるいを ふやす (れい: たて・かぶと)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "et" + Uid(); q["name"] = "あたらしい しゅるい"; P["etypes"].Add(q); dirty = true; });
+            EditorGUILayout.LabelField("装備の カテゴリ (女性用・剣士用 など。キャラに つけて、装備で えらぶ)", EditorStyles.miniBoldLabel);
+            if (!P["ecats"].IsArr) P["ecats"] = JV.Arr();
+            for (int i = 0; i < P["ecats"].Count; i++)
+            {
+                var ec = P["ecats"][i]; int ii = i; EditorGUILayout.BeginHorizontal(); var nn2 = EditorGUILayout.TextField(ec["name"].S, GUILayout.MaxWidth(300)); if (nn2 != ec["name"].S) Set(ec, "name", nn2);
+                if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGアトリエ", $"カテゴリ「{ec["name"].S}」を けしますか？", "けす", "やめる")) { var cid = ec["id"].S; Do(() => { P["ecats"].RemoveAt(ii); foreach (var o2 in P["actors"].Items.Concat(P["items"].Items)) foreach (var k2 in new[] { "cats", "ecat" }) if (o2[k2].IsArr) o2[k2] = JV.Arr(o2[k2].Items.Where(x => x.S != cid)); dirty = true; }); }
+                EditorGUILayout.EndHorizontal();
+            }
+            if (GUILayout.Button("＋ カテゴリを つくる (れい: 女性・剣士)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "ec" + Uid(); q["name"] = "あたらしい カテゴリ"; P["ecats"].Add(q); dirty = true; });
             EditorGUILayout.LabelField("共通の 装備の 欄 (ならび・数)", EditorStyles.miniBoldLabel);
             SlotsField(P, "slots");
             FormulaField("ふつうの こうげきの ダメージ 計算式 (みかたも てきも)", P, "atkF");
