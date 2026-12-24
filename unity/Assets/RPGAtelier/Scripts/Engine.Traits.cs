@@ -9,9 +9,13 @@ namespace RPGAtelier
     public partial class RpgEngine
     {
         // 装備: m.eq は 欄 (GameData.Slots) と おなじ ならび。ふるい wpn / arm / acc は うつす
+        // 二刀流: キャラか 職業に dual が あると、盾の 欄に ぶきも そうびできる (盾の 欄が ないときは「ひだり手」を ふやす)
+        bool DualOf(JV m) { var a = A(m["a"].S); var cl = ClsOf(m); return (a != null && a["dual"].B) || (cl != null && cl["dual"].B); }
+        List<(string n, string t)> SlotsM(JV m) { var S = GameData.Slots(P, A(m["a"].S)); if (!DualOf(m) || S.Any(x => x.t == "shield")) return S; var L = S.ToList(); L.Add(("ひだり手", "shield")); return L; }
+        bool SlotFits(JV m, string kind, JV it) => it["kind"].S == kind || (kind == "shield" && it["kind"].S == "weapon" && DualOf(m));
         JV EqOf(JV m)
         {
-            var S = GameData.Slots(P, A(m["a"].S));
+            var S = SlotsM(m);
             if (!m["eq"].IsArr)
             {
                 var eq = JV.Arr(); foreach (var _ in S) eq.Add("");

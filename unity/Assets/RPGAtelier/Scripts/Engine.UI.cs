@@ -714,12 +714,12 @@ namespace RPGAtelier
                         int mi = await PickMember("だれの そうび？"); if (mi < 0) continue; var m = Party[mi];
                         for (;;)
                         {
-                            var S = GameData.Slots(P, A(m["a"].S)); var E = EqOf(m); var s = StatOf(m);
-                            int sl = await Choose(S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(), new CO { x = 4, y = 24, w = 170, title = s.name + $" こうげき{s.atk} ぼうぎょ{s.def}", rows = Math.Min(8, S.Count) });
+                            var S = SlotsM(m); var E = EqOf(m); var s = StatOf(m);
+                            int sl = await Choose(S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(), new CO { x = 4, y = 24, w = 170, title = s.name + $" {TM("atk")}{s.atk} {TM("def")}{s.def}", rows = Math.Min(8, S.Count) });
                             if (sl < 0) break;
                             string kind = S[sl].t;
                             var L = new List<CI> { new CI { id = "", t = "はずす" } };
-                            foreach (var ci in ItemList(it => it["kind"].S == kind)) { if (!GameData.CanEquip(CatsOf(m), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
+                            foreach (var ci in ItemList(it => SlotFits(m, kind, it))) { if (!GameData.CanEquip(CatsOf(m), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
                             var cur = IT(E[sl].S); if (cur != null && cur["curse"].B) { AU.SE("buzz"); await Message($"{cur["name"].S}は のろわれていて はずせない！"); continue; }
                             int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
                             if (E[sl].S != "") st["items"][E[sl].S] = st["items"][E[sl].S].I + 1;
@@ -740,7 +740,7 @@ namespace RPGAtelier
                             else G.DrawSprite(s.spr, 33, 23, 0, Mathf.FloorToInt(t * 2));
                             Tx(s.name, 60, 26, "#ffe680", 11); Tx($"{TM("lv")} {m["lv"].I}", 140, 26);
                             var rl = new List<(string, string)> { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("spd"), s.spd.ToString()) };
-                            var S2 = GameData.Slots(P, A(m["a"].S)); var E2 = EqOf(m); for (int q = 0; q < S2.Count; q++) { var gi = IT(E2[q].S); rl.Add((S2[q].n != "" ? S2[q].n : "?", gi != null ? gi["name"].S : "なし")); }
+                            var S2 = SlotsM(m); var E2 = EqOf(m); for (int q = 0; q < S2.Count; q++) { var gi = IT(E2[q].S); rl.Add((S2[q].n != "" ? S2[q].n : "?", gi != null ? gi["name"].S : "なし")); }
                             var cl0 = ClsOf(m); if (cl0 != null) rl.Add(("職業", cl0["name"].S)); if (SpAny()) rl.Add(("SP", SpOf(m).ToString()));
                             foreach (var ps in PassOf(m)) rl.Add(("パッシブ", ps["name"].S)); rl.Add(($"つぎの{TM("lv")}まで", nx.ToString())); var rows = rl.ToArray();
                             float lh = Math.Min(8.8f, (H - 66 - 34f) / rows.Length); int fs = lh < 8 ? 7 : 9;

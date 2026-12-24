@@ -108,6 +108,7 @@ namespace RPGAtelier.Tools
             if (a["slotOn"].B) SlotsField(a, "slots");
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("特殊効果 (このキャラだけ)", EditorStyles.boldLabel);
+            BoolF("⚔ 二刀流 (盾の 欄に ぶきも そうびできる。2つ もつと こうげきが 2かいに)", a, "dual");
             BoolF("✨ 特殊効果を つける", a, "trOn");
             if (a["trOn"].B) TraitFields(a);
         }
@@ -358,6 +359,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.LabelField("この 職業で おぼえる わざ (キャラの わざに たされる)", EditorStyles.boldLabel);
             GrowSkills(o, "skills");
             ChecksF("この 職業の カテゴリ (キャラの カテゴリに たされる)", o, "cats", CatOpts(), "「設定」→「装備」で カテゴリを つくると えらべます");
+            BoolF("⚔ 二刀流 (この 職業は ぶきを 2つ もてる)", o, "dual");
             BoolF("✨ この 職業の 特殊効果を つける", o, "trOn"); if (o["trOn"].B) TraitFields(o);
         }
         void SetForm(JV o)
