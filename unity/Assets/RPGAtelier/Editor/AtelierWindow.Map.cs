@@ -116,7 +116,7 @@ namespace RPGAtelier.Tools
         {
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("このマップの 設定", EditorStyles.boldLabel);
-            int mtb = TabBar("mapset", new[] { "🗺 きほん", "🎵 音・背景", "👾 敵・属性" });
+            int mtb = TabBar("mapset", new[] { "🗺 きほん", "🎵 音・背景", "👾 敵・属性", "📍 エリア" });
             if (mtb == 0)
             {
                 TextF("名前", map, "name");
@@ -140,11 +140,62 @@ namespace RPGAtelier.Tools
                 PopupJV("この ばしょで つよく なる 属性 (1.3ばい)", map, "elUp", PL("els")); PopupJV("この ばしょで よわく なる 属性 (0.7ばい)", map, "elDn", PL("els"));
                 var enc = map["enc"];
                 PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());
-                if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
+                if (enc["rate"].I > 0 || enc["areas"].Count > 0) { SwPopup("この スイッチが ON の あいだだけ 敵が出る", enc, "sw", "(いつも)"); SwPopup("この スイッチが ON の あいだは 敵が出ない", enc, "nsw", "(なし)"); }
+                if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); GroupsF(enc); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
                     BoolF("👾 敵を マップの 上に 歩かせる (うしろから ぶつかると 先制)", enc, "sym"); if (enc["sym"].B) IntF("歩く 敵の 数 (0で 4)", enc, "symN", 0, 10);
                     var bal = GameData.MapBal(P, enc);
                     EditorGUILayout.HelpBox(bal is GameData.Bal b ? $"⚖ バランスの 目安 (はじめの 仲間で 敵2体と 戦うとして)\nおすすめ レベル: Lv{b.lv}{(b.lv >= 99 ? "+" : "")}\n1回の けいけんち {b.exp} / お金 {b.gold}\nLv1から おすすめまで 約{b.from1}回、つぎの レベルまで 約{b.next}回" : "敵を えらぶと バランスの 目安が 出ます", MessageType.None); }
             }
+            if (mtb == 3) AreasGUI(map);
+        }
+        // 敵の グループ: [{ en: [id], w: 1-5 }]
+        static readonly string[] EG_W = { "★ めったに 出ない", "★★ すこし", "★★★ ふつう", "★★★★ よく", "★★★★★ とても よく" };
+        void GroupsF(JV o)
+        {
+            if (!o["groups"].IsArr) o["groups"] = JV.Arr(); var G = o["groups"]; int tot = G.Items.Where(g => g["en"].Count > 0).Sum(g => g["w"].I > 0 ? g["w"].I : 3);
+            EditorGUILayout.LabelField("敵の グループ (あれば「でてくる敵」の かわりに こちらから えらぶ)", EditorStyles.miniBoldLabel);
+            for (int i = 0; i < G.Count; i++)
+            {
+                var g = G[i]; if (!g["en"].IsArr) g["en"] = JV.Arr(); int ii = i;
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    MultiF($"グループ {i + 1}", g, "en", "enemies");
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        int w0 = g["w"].I > 0 ? g["w"].I : 3, nw = EditorGUILayout.Popup("出やすさ", w0 - 1, EG_W) + 1; if (nw != w0) { g["w"] = nw; dirty = true; }
+                        GUILayout.Label(g["en"].Count > 0 && tot > 0 ? $"{Mathf.RoundToInt(w0 * 100f / tot)}%" : "", GUILayout.Width(36));
+                        if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { G.RemoveAt(ii); dirty = true; });
+                    }
+                }
+            }
+            if (G.Count < 8 && GUILayout.Button("＋ グループを ふやす")) Do(() => { var g = JV.Obj(); g["en"] = JV.Arr(); g["w"] = 3; G.Add(g); dirty = true; });
+        }
+        // 敵の エリア: [{ name, x, y, w, h, rate, list, groups, sw, nsw }]
+        JV areaPick;
+        void AreasGUI(JV map)
+        {
+            var enc = map["enc"]; if (!enc["areas"].IsArr) enc["areas"] = JV.Arr(); var A = enc["areas"];
+            EditorGUILayout.HelpBox("マップの 中の 四角い 場所ごとに、出る敵を かえられます (草むらだけ・おくの へやだけ など)。かさなったら あとの エリアが 優先。エリアの 外は「👾 敵・属性」の 設定に なります。", MessageType.None);
+            if (areaPick != null) EditorGUILayout.HelpBox("📍 マップを ドラッグして エリアを えらんでね", MessageType.Warning);
+            for (int i = 0; i < A.Count; i++)
+            {
+                var a = A[i]; int ii = i;
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUILayout.Label($"📍 {a["name"].Or("エリア" + (i + 1))}", EditorStyles.boldLabel);
+                        if (GUILayout.Button(ReferenceEquals(areaPick, a) ? "ドラッグしてね…" : "📍 マップで えらぶ", GUILayout.Width(130))) Do(() => areaPick = ReferenceEquals(areaPick, a) ? null : a);
+                        if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { A.RemoveAt(ii); if (ReferenceEquals(areaPick, a)) areaPick = null; dirty = true; });
+                    }
+                    TextF("エリアの 名前", a, "name");
+                    using (new EditorGUILayout.HorizontalScope()) { IntF("x", a, "x", 0, 499); IntF("y", a, "y", 0, 499); }
+                    using (new EditorGUILayout.HorizontalScope()) { IntF("よこ", a, "w", 0, 500); IntF("たて", a, "h", 0, 500); }
+                    PopupJV("この エリアで 敵が出る", a, "rate", new List<(JV, string)> { (0, "出ない (安全な 場所)"), (1, "すこし"), (2, "ふつう"), (3, "たくさん") });
+                    if (a["rate"].I > 0) { MultiF("でてくる敵", a, "list", "enemies"); GroupsF(a); SwPopup("この スイッチが ON の あいだだけ 出る", a, "sw", "(いつも)"); SwPopup("この スイッチが ON の あいだは 出ない", a, "nsw", "(なし)"); }
+                }
+            }
+            if (A.Count < 12 && GUILayout.Button("＋ エリアを ふやす")) Do(() => { var a = JV.Obj(); a["name"] = "エリア" + (A.Count + 1); a["x"] = 0; a["y"] = 0; a["w"] = 0; a["h"] = 0; a["rate"] = 2; a["list"] = JV.Arr(); a["groups"] = JV.Arr(); A.Add(a); areaPick = a; dirty = true; });
         }
         static void Resize(JV map, int w, int h)
         {
@@ -272,6 +323,9 @@ namespace RPGAtelier.Tools
                     else EditorGUI.DrawRect(new Rect(r.x + 2, r.y + 2, ts - 4, ts - 4), new Color(1, 0.9f, 0.5f, evMode ? 0.55f : 0.3f));
                     if (evMode) Frame(r, ReferenceEquals(ev, selEv) ? Color.yellow : new Color(1, 1, 1, 0.5f), ReferenceEquals(ev, selEv) ? 2 : 1);
                 }
+                // 敵の エリア
+                foreach (var a in map["enc"]["areas"].Items) { if (a["w"].I <= 0 || a["h"].I <= 0) continue; var col = a["rate"].I > 0 ? new Color(1, 0.35f, 0.35f, 0.9f) : new Color(0.47f, 0.86f, 0.55f, 0.9f); var r = new Rect(area.x + a["x"].I * ts, area.y + a["y"].I * ts, a["w"].I * ts, a["h"].I * ts); EditorGUI.DrawRect(r, new Color(col.r, col.g, col.b, 0.08f)); Frame(r, col, 1); GUI.Label(new Rect(r.x + 2, r.y, r.width, 16), (a["rate"].I > 0 ? "👾 " : "🛡 ") + a["name"].S, new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = col } }); }
+                if (areaPick != null && dragging && dragStart != null) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), Color.yellow, 2); }
                 // スタート地点
                 if (P["start"]["map"].S == map["id"].S) { var r = new Rect(area.x + P["start"]["x"].I * ts, area.y + P["start"]["y"].I * ts, ts, ts); Frame(r, new Color(0.3f, 1, 0.4f), 2); GUI.Label(r, "S", new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.3f, 1, 0.4f) } }); }
                 if (pickTarget != null && pickTarget["map"].S == map["id"].S) Frame(new Rect(area.x + pickTarget["x"].I * ts, area.y + pickTarget["y"].I * ts, ts, ts), Color.cyan, 2);
@@ -286,7 +340,8 @@ namespace RPGAtelier.Tools
                 if (e.type == EventType.MouseDown && e.button == 1 && pickTarget == null) { if (evMode) { selCell = c; selEv = EventAt(map, c); EventMenu(map, c); } else CellMenu(map, c); e.Use(); }
                 else if (e.type == EventType.MouseDown && e.button == 0)
                 {
-                    if (pickTarget != null) { var t = pickTarget; t["map"] = map["id"]; t["x"] = c.x; t["y"] = c.y; dirty = true; Do(EndPick); }
+                    if (areaPick != null) { dragging = true; dragStart = c; dragCur = c; }
+                    else if (pickTarget != null) { var t = pickTarget; t["map"] = map["id"]; t["x"] = c.x; t["y"] = c.y; dirty = true; Do(EndPick); }
                     else if (evMode)
                     {
                         var ev = EventAt(map, c); selCell = c; GUIUtility.keyboardControl = 0;
@@ -303,12 +358,14 @@ namespace RPGAtelier.Tools
                 else if (e.type == EventType.MouseDrag && dragging)
                 {
                     if (movingEv && selEv != null) { if ((selEv["x"].I != c.x || selEv["y"].I != c.y) && EventAt(map, c) == null) { if (!movePushed) { Pushundo(); movePushed = true; } selEv["x"] = c.x; selEv["y"] = c.y; selCell = c; dirty = true; } }
+                    else if (areaPick != null) dragCur = c;
                     else if (!movingEv) { if (tool == 0) Paint(map, c.x, c.y); dragCur = c; }
                     e.Use(); Repaint();
                 }
                 else if (e.type == EventType.MouseUp && dragging)
                 {
-                    if (!movingEv && !evMode && tool == 1 && dragStart != null) { var a = dragStart.Value; for (int y = Mathf.Min(a.y, c.y); y <= Mathf.Max(a.y, c.y); y++) for (int x = Mathf.Min(a.x, c.x); x <= Mathf.Max(a.x, c.x); x++) Paint(map, x, y); }
+                    if (areaPick != null && dragStart != null) { var a = dragStart.Value; int w0 = map["w"].I, h0 = map["h"].I, ax = Mathf.Clamp(Mathf.Min(a.x, c.x), 0, w0 - 1), ay = Mathf.Clamp(Mathf.Min(a.y, c.y), 0, h0 - 1), bx = Mathf.Clamp(Mathf.Max(a.x, c.x), 0, w0 - 1), by = Mathf.Clamp(Mathf.Max(a.y, c.y), 0, h0 - 1); Pushundo(); areaPick["x"] = ax; areaPick["y"] = ay; areaPick["w"] = bx - ax + 1; areaPick["h"] = by - ay + 1; areaPick = null; dirty = true; }
+                    else if (!movingEv && !evMode && tool == 1 && dragStart != null) { var a = dragStart.Value; for (int y = Mathf.Min(a.y, c.y); y <= Mathf.Max(a.y, c.y); y++) for (int x = Mathf.Min(a.x, c.x); x <= Mathf.Max(a.x, c.x); x++) Paint(map, x, y); }
                     dragging = false; movingEv = false; dragStart = null; e.Use(); Repaint();
                 }
                 if (e.type == EventType.MouseMove) Repaint();

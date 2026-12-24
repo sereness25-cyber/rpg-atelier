@@ -148,13 +148,18 @@ const ENG = (() => {
   };
   // 見える敵: マップの「出てくる敵」から えらんで マップの 上を 歩かせる (ぶつかると 戦闘、たおすと きえる)
   const symSpr = e0 => { const k = e0 && (e0.art || '').startsWith('pc:') ? e0.art.slice(3) : ''; return MONW.some(a => a[0] === k) ? 'pc:' + k : 'en:' + (e0 ? e0.id : ''); };
+  // 敵の 出かた: エリア (マップの 中の 四角) ・ グループ (出やすさ つき) ・ スイッチの 条件
+  const encSrc = () => { const en = map.enc || {}; let a = null; (en.areas || []).forEach(q => { if (q.w > 0 && q.h > 0 && pl.x >= q.x && pl.y >= q.y && pl.x < q.x + q.w && pl.y < q.y + q.h) a = q; }); return a || en; };
+  const encOk = q => !!q && (!q.sw || !!st.sw[q.sw]) && !(q.nsw && st.sw[q.nsw]);
+  const encHas = q => (q.groups || []).some(g => g.en && g.en.length) || (q.list || []).length > 0;
+  const encPick = (q, n) => { const G = (q.groups || []).filter(g => g.en && g.en.length); if (G.length) { let r = Math.random() * G.reduce((a, g) => a + (g.w || 3), 0); for (const g of G) { r -= g.w || 3; if (r < 0) return g.en.slice(); } return G[0].en.slice(); } const L = q.list || []; return L.length ? Array.from({ length: n }, () => L[Math.floor(Math.random() * L.length)]) : null; };
   const spawnSym = (x, y) => {
-    const en = map.enc || {}; if (!en.sym || !(en.rate > 0) || !(en.list || []).length) return;
+    const en = map.enc || {}; if (!en.sym || !(en.rate > 0) || !encHas(en) || !encOk(en)) return;
     const N = Math.max(1, Math.min(10, en.symN || 4));
     for (let i = 0, tries = 0; i < N && tries < 400; tries++) {
       const sx = Math.floor(Math.random() * map.w), sy = Math.floor(Math.random() * map.h);
       if (Math.abs(sx - x) + Math.abs(sy - y) < 6 || !pass(sx, sy, null) || evs.some(e => e.x === sx && e.y === sy)) continue;
-      const ids = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => en.list[Math.floor(Math.random() * en.list.length)]);
+      const ids = encPick(en, 1 + Math.floor(Math.random() * 3)); if (!ids) return;
       const ev = { id: 'sym' + i, x: sx, y: sy, pages: [{ cond: {}, spr: symSpr(EN(ids[0])), trig: 'evtouch', mt: 'chase', walk: true, spd: 3, freq: 3, step: true, cmds: [{ c: 'battle', en: ids, sym: true }, { c: 'erase' }] }] };
       evs.push({ ev, x: sx, y: sy, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }); i++;
     }
@@ -244,9 +249,9 @@ const ENG = (() => {
     if (st.flying) return;
     const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
     if (st.riding) return;
-    const en = map.enc || {}; if (!dbg.noenc && en.rate > 0 && !en.sym && en.list && en.list.length && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][en.rate]) {
-      const n = 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))); const ids = Array.from({ length: n }, () => en.list[Math.floor(Math.random() * en.list.length)]);
-      guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
+    const en = map.enc || {}, q = encSrc(); if (!dbg.noenc && q.rate > 0 && !(q === en && en.sym) && encOk(en) && encOk(q) && encHas(q) && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][q.rate]) {
+      const ids = encPick(q, 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))));
+      if (ids && ids.length) guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: q.bbg || map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
     }
   };
   const runEv = (e, talk) => guard((async () => {

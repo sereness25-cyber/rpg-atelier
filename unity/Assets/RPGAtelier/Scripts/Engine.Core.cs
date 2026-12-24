@@ -320,15 +320,25 @@ namespace RPGAtelier
         // 見える敵: マップの「出てくる敵」から えらんで マップの 上を 歩かせる (ぶつかると 戦闘、たおすと きえる)
         string nextPre;
         string SymSpr(JV e0) { if (e0 == null) return "en:"; var art = e0["art"].S; var k = art.StartsWith("pc:") ? art.Substring(3) : ""; return k != "" && G.PC(k) != null ? "pc:" + k : "en:" + e0["id"].S; }
+        // 敵の 出かた: エリア (マップの 中の 四角)・グループ (出やすさ つき)・スイッチの 条件 (engine.js と おなじ)
+        JV EncSrc() { var en = map["enc"]; JV a = null; foreach (var q in en["areas"].Items) if (q["w"].I > 0 && q["h"].I > 0 && pl.x >= q["x"].I && pl.y >= q["y"].I && pl.x < q["x"].I + q["w"].I && pl.y < q["y"].I + q["h"].I) a = q; return a ?? en; }
+        bool EncOk(JV q) => (q["sw"].I <= 0 || st["sw"][q["sw"].I.ToString()].B) && !(q["nsw"].I > 0 && st["sw"][q["nsw"].I.ToString()].B);
+        static bool EncHas(JV q) => q["groups"].Items.Any(g => g["en"].Count > 0) || q["list"].Count > 0;
+        List<string> EncPick(JV q, int n)
+        {
+            var G = q["groups"].Items.Where(g => g["en"].Count > 0).ToList(); int W0(JV g) => g["w"].I > 0 ? g["w"].I : 3;
+            if (G.Count > 0) { double r = Rand() * G.Sum(W0); foreach (var g in G) { r -= W0(g); if (r < 0) return g["en"].Items.Select(x => x.S).ToList(); } return G[0]["en"].Items.Select(x => x.S).ToList(); }
+            var L = q["list"]; if (L.Count == 0) return null; return Enumerable.Range(0, n).Select(_ => L[(int)Math.Floor(Rand() * L.Count)].S).ToList();
+        }
         void SpawnSym(int x, int y)
         {
-            var en = map["enc"]; if (!en["sym"].B || en["rate"].I <= 0 || en["list"].Count == 0) return;
+            var en = map["enc"]; if (!en["sym"].B || en["rate"].I <= 0 || !EncHas(en) || !EncOk(en)) return;
             int N = Math.Max(1, Math.Min(10, en["symN"].I > 0 ? en["symN"].I : 4)), w = map["w"].I, h = map["h"].I;
             for (int i = 0, tries = 0; i < N && tries < 400; tries++)
             {
                 int sx = (int)Math.Floor(Rand() * w), sy = (int)Math.Floor(Rand() * h);
                 if (Math.Abs(sx - x) + Math.Abs(sy - y) < 6 || !Pass(sx, sy, null) || evs.Any(e => e.x == sx && e.y == sy)) continue;
-                int n = 1 + (int)Math.Floor(Rand() * 3); var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();
+                var ids = EncPick(en, 1 + (int)Math.Floor(Rand() * 3)); if (ids == null) return;
                 string js = "{\"id\":\"sym" + i + "\",\"x\":" + sx + ",\"y\":" + sy + ",\"pages\":[{\"cond\":{},\"spr\":\"" + SymSpr(EN(ids[0])) + "\",\"trig\":\"evtouch\",\"mt\":\"chase\",\"walk\":true,\"spd\":3,\"freq\":3,\"step\":true,\"cmds\":[{\"c\":\"battle\",\"sym\":true,\"en\":[" + string.Join(",", ids.Select(q => "\"" + q + "\"")) + "]},{\"c\":\"erase\"}]}]}";
                 evs.Add(new Ev { ev = JV.Parse(js), x = sx, y = sy, wt = (float)Rnd(1, 3) }); i++;
             }
@@ -400,12 +410,11 @@ namespace RPGAtelier
             if (st["flying"].B) return;
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
-            var en = map["enc"]; int rate = Math.Min(3, en["rate"].I);
-            if (!dbgNoEnc && rate > 0 && !en["sym"].B && en["list"].Count > 0 && Rand() < ENC[rate])
+            var en = map["enc"]; var q = EncSrc(); int rate = Math.Min(3, q["rate"].I);
+            if (!dbgNoEnc && rate > 0 && !(ReferenceEquals(q, en) && en["sym"].B) && EncOk(en) && EncOk(q) && EncHas(q) && Rand() < ENC[rate])
             {
-                int n = 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3));
-                var ids = Enumerable.Range(0, n).Select(_ => en["list"][(int)Math.Floor(Rand() * en["list"].Count)].S).ToList();
-                Guard(EncounterJob(ids));
+                var ids = EncPick(q, 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3)));
+                if (ids != null && ids.Count > 0) Guard(EncounterJob(ids));
             }
         }
         async Task EncounterJob(List<string> ids)

@@ -105,6 +105,24 @@ const Form = (o, spec, P, onCh) => {
             x.onclick = e => { e.preventDefault(); L.splice(i, 1); set(L, 1); }; r.append(c1, n, h('<span class="note">→</span>'), s1, pc, h('<span class="note">%</span>'), x); inp.append(r); });
           const ad = h('<button class="btn sm">＋ 行動を ふやす</button>'); ad.onclick = e => { e.preventDefault(); if (L.length >= 10) return toast('10こ までです'); L.push({ c: 'hp', v: 50, s: 'atk', p: 100 }); set(L, 1); };
           inp.append(ad, h('<p class="note">上から じゅんに しらべて、あてはまった 行動を します (%は その 行動を する かくりつ)。なにも あてはまらないと いつもどおり</p>')); break; }
+        case 'egroups': { // 敵の グループ: [{ en: [id], w: 1-5 }]
+          row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="egs"></div>'); const tot = a.reduce((t, g) => t + ((g.en || []).length ? g.w || 3 : 0), 0);
+          a.forEach((g, i) => { g.en = g.en || []; const r = h(`<div class="egrow"><div class="chips"></div><div class="egw"><select class="inp"></select><small>${g.en.length && tot ? Math.round((g.w || 3) / tot * 100) + '%' : ''}</small><button class="ib" title="けす">✕</button></div></div>`), cp = $('.chips', r);
+            g.en.forEach((id, j) => { const e = P.enemies.find(e => e.id === id), ch = h('<span class="chip"></span>'), b = h('<b> ✕</b>'); ch.textContent = e ? e.name : '?'; b.onclick = ev => { ev.preventDefault(); g.en.splice(j, 1); set(a, 1); }; ch.append(b); cp.append(ch); });
+            if (g.en.length < 4) { const s0 = sel([['', '＋ 敵'], ...P.enemies.map(e => [e.id, e.name])], ''); s0.classList.add('add'); s0.onchange = () => { if (s0.value) { g.en.push(s0.value); set(a, 1); } }; cp.append(s0); }
+            const ws = $('.egw select', r); [[1, '★ めったに 出ない'], [2, '★★ すこし'], [3, '★★★ ふつう'], [4, '★★★★ よく'], [5, '★★★★★ とても よく']].forEach(([k, l]) => ws.append(new Option('出やすさ ' + l, k))); ws.value = g.w || 3; ws.onchange = () => { g.w = +ws.value; set(a, 1); };
+            $('.ib', r).onclick = e => { e.preventDefault(); a.splice(i, 1); set(a, 1); }; inp.append(r); });
+          if (a.length < 8) { const b = h('<button class="btn sm">＋ グループを ふやす</button>'); b.onclick = e => { e.preventDefault(); a.push({ en: [], w: 3 }); set(a, 1); }; inp.append(b); }
+          if (a.length) inp.append(h('<p class="note">グループが あるときは「出てくる敵」の かわりに、グループの 組みあわせで 出ます。</p>'));
+          break; }
+        case 'eareas': { // 敵の エリア: [{ name, x, y, w, h, rate, list, groups, sw, nsw }]
+          row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="eas"></div>');
+          a.forEach((ar, i) => { const card = h(`<div class="eacard"><div class="eahd"><b>📍 ${esc(ar.name || 'エリア' + (i + 1))}</b><span class="note">${ar.w > 0 && ar.h > 0 ? `(${ar.x}, ${ar.y}) から よこ${ar.w} × たて${ar.h}` : '⚠ まだ 場所が ありません'}</span><button class="btn sm pri" data-pick>📍 マップで えらぶ</button><button class="ib" data-del title="けす">✕</button></div></div>`);
+            $('[data-pick]', card).onclick = e => { e.preventDefault(); f.pick && f.pick(i); };
+            $('[data-del]', card).onclick = e => { e.preventDefault(); a.splice(i, 1); set(a, 1); };
+            card.append(Form(ar, ENC_AREA_F, P, k => { if (k === 'name' || k === 'rate') set(a, 1); })); inp.append(card); });
+          if (a.length < 12) { const b = h('<button class="btn sm">＋ エリアを ふやす</button>'); b.onclick = e => { e.preventDefault(); a.push({ name: 'エリア' + (a.length + 1), x: 0, y: 0, w: 0, h: 0, rate: 2, list: [], groups: [] }); set(a, 1); if (f.pick) f.pick(a.length - 1); }; inp.append(b); }
+          break; }
         case 'bcmd': { // 戦闘コマンド: [{ c, n, s, ss }]
           row.classList.add('wide'); const L = Array.isArray(v) ? v : (o[f.k] = []); inp = h('<div class="swc"></div>'); const SO = P.skills.filter(s => s.kind !== 'passive').map(s => [s.id, s.name]);
           if (!L.length) inp.append(h('<p class="note">いまは いつもの コマンド (たたかう・わざ・どうぐ・ぼうぎょ・にげる・かまえ) です。「じぶんで きめる」で かえられます。</p>'));
@@ -257,6 +275,15 @@ const Form = (o, spec, P, onCh) => {
   };
   draw(); el.redraw = draw; return el;
 };
+const ENC_AREA_F = [
+  { k: 'name', t: 'text', l: 'エリアの 名前' },
+  { k: 'x', t: 'num', l: 'ひだり (x)', min: 0, max: 99 }, { k: 'y', t: 'num', l: 'うえ (y)', min: 0, max: 99 }, { k: 'w', t: 'num', l: 'よこ', min: 0, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 0, max: 100 },
+  { k: 'rate', t: 'sel', l: 'この エリアで 敵が出る', numv: 1, opts: [[0, '出ない (安全な 場所)'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
+  { k: 'list', t: 'enemies', l: '出てくる敵', max: 8, when: x => x.rate > 0 },
+  { k: 'groups', t: 'egroups', l: '敵の グループ (出やすさ つき)', when: x => x.rate > 0 },
+  { k: 'sw', t: 'sw', l: 'この スイッチが ON の あいだだけ 出る', none: '(いつも)', when: x => x.rate > 0 },
+  { k: 'nsw', t: 'sw', l: 'この スイッチが ON の あいだは 出ない', none: '(なし)', when: x => x.rate > 0 },
+];
 const swOpts = (P, none = '(なし)') => [['', none], ...Array.from({ length: SWN(P) }, (_, i) => [i + 1, `${i + 1}: ${P.swNames[i + 1] || 'スイッチ' + (i + 1)}`]), ['new', '＋ あたらしい スイッチを つくる…']];
 // あたらしい スイッチ: 名前の ない いちばん 小さい ばんごう (なければ 1つ ふやす)
 const newSwitch = async P => { const name = await prompt2('あたらしい スイッチの 名前', ''); if (name == null) return 0; let n = 1; while (n <= SWN(P) && P.swNames[n]) n++; if (n > SWN(P)) P.swN = n; P.swNames[n] = name || 'スイッチ' + n; Editor.save(); toast(`スイッチ ${n}「${P.swNames[n]}」を つくりました`); return n; };
@@ -781,6 +808,11 @@ const Editor = {
     $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
     $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
   },
+  // 敵の エリアを マップで ドラッグして えらぶ
+  pickArea(cb) {
+    Editor.areaPick = cb; const host = Editor.cv.parentElement, bar = h('<div class="areabar"><span>📍 マップを <b>ドラッグ</b>して エリアを えらんでね</span><button class="btn sm">やめる</button></div>'); host.append(bar);
+    const end = r => { bar.remove(); Editor.areaPick = null; Editor.preview = null; Editor.draw(); cb(r); }; Editor.areaEnd = end; $('button', bar).onclick = () => end(null); Editor.draw();
+  },
   // イベントの とき: パーツの かわりに この マップの イベント一覧
   evPanel() {
     const box = $('#evpanel'), m = Editor.m; if (!box || !m) return; const evs = m.events || [];
@@ -828,6 +860,7 @@ const Editor = {
     if (up) { c.fillStyle = 'rgba(20,20,40,.25)'; c.fillRect(0, 0, m.w * 16, m.h * 16); }
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b, fr), x * 16, y * 16); }
     if (Editor.preview) { const p = Editor.preview; c.fillStyle = 'rgba(255,230,128,.35)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.strokeStyle = '#ffe680'; c.lineWidth = 1 / z * 2; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); }
+    { const A = (m.enc && m.enc.areas) || []; if (A.length) { c.save(); c.setLineDash([4 / z, 3 / z]); c.lineWidth = 1.5 / z; c.font = 'bold 7px sans-serif'; c.textAlign = 'left'; A.forEach((a, i) => { if (!(a.w > 0 && a.h > 0)) return; c.strokeStyle = a.rate > 0 ? 'rgba(255,90,90,.9)' : 'rgba(120,220,140,.9)'; c.fillStyle = a.rate > 0 ? 'rgba(255,90,90,.08)' : 'rgba(120,220,140,.08)'; c.fillRect(a.x * 16, a.y * 16, a.w * 16, a.h * 16); c.strokeRect(a.x * 16, a.y * 16, a.w * 16, a.h * 16); c.fillStyle = c.strokeStyle; c.fillText((a.rate > 0 ? '👾 ' : '🛡 ') + (a.name || 'エリア' + (i + 1)), a.x * 16 + 2, a.y * 16 + 8); }); c.restore(); } }
     m.events.forEach(e => { const p = e.pages[0]; c.globalAlpha = ev ? 1 : 0.85; if (p && p.spr && p.spr !== 'none') drawSprite(c, p.spr, e.x * 16, e.y * 16 - (p.spr.startsWith('o:') ? 0 : 2), p.dir || 0, 0, Editor.P); c.globalAlpha = 1; c.strokeStyle = ev ? '#ffe680' : 'rgba(255,230,128,.55)'; c.lineWidth = 1 / z * (ev ? 2 : 1); c.strokeRect(e.x * 16 + 0.5, e.y * 16 + 0.5, 15, 15); if (!p || p.spr === 'none' || !p.spr) { c.fillStyle = 'rgba(255,230,128,.3)'; c.fillRect(e.x * 16 + 1, e.y * 16 + 1, 14, 14); c.font = '9px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('★', e.x * 16 + 8, e.y * 16 + 11); } });
     if (Editor.P.start.map === m.id) { const s = Editor.P.start; c.fillStyle = 'rgba(80,200,255,.35)'; c.fillRect(s.x * 16, s.y * 16, 16, 16); c.strokeStyle = '#4ad0ff'; c.lineWidth = 2 / z; c.strokeRect(s.x * 16 + 1, s.y * 16 + 1, 14, 14); c.font = 'bold 8px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('S', s.x * 16 + 8, s.y * 16 + 6); }
     if (z * d >= 2.5) { c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1 / z / d; c.beginPath(); for (let x = x0; x <= x1; x++) { c.moveTo(x * 16, y0 * 16); c.lineTo(x * 16, y1 * 16); } for (let y = y0; y <= y1; y++) { c.moveTo(x0 * 16, y * 16); c.lineTo(x1 * 16, y * 16); } c.stroke(); }
@@ -842,6 +875,7 @@ const Editor = {
     const inMap = q => q.x >= 0 && q.y >= 0 && q.x < Editor.m.w && q.y < Editor.m.h;
     const begin = q => {
       const t = Editor.tool; moved = false;
+      if (Editor.areaPick) { mode = 'area'; start = cellOf(q.x, q.y); Editor.preview = { x: start.x, y: start.y, w: 1, h: 1 }; Editor.draw(); return; }
       if (t === 'hand') { mode = 'pan'; return; }
       if (t === 'event') { const c = cellOf(q.x, q.y); dragEv = Editor.m.events.find(e => e.x === c.x && e.y === c.y) || null; mode = 'event'; start = c; return; }
       mode = 'paint'; Editor.snap(); start = cellOf(q.x, q.y); last = start;
@@ -863,6 +897,7 @@ const Editor = {
         if (Editor.tool === 'pen' || Editor.tool === 'erase') { const n = Math.max(Math.abs(c.x - last.x), Math.abs(c.y - last.y)); for (let i = 1; i <= n; i++) Editor.paint({ x: Math.round(last.x + (c.x - last.x) * i / n), y: Math.round(last.y + (c.y - last.y) * i / n) }); last = c; }
         if (Editor.tool === 'rect') { Editor.preview = { x: Math.min(start.x, c.x), y: Math.min(start.y, c.y), w: Math.abs(c.x - start.x) + 1, h: Math.abs(c.y - start.y) + 1 }; Editor.draw(); }
       }
+      if (mode === 'area') { const m = Editor.m, cl = (v, n) => Math.max(0, Math.min(n - 1, v)), ax = cl(Math.min(start.x, c.x), m.w), ay = cl(Math.min(start.y, c.y), m.h), bx = cl(Math.max(start.x, c.x), m.w), by = cl(Math.max(start.y, c.y), m.h); Editor.preview = { x: ax, y: ay, w: bx - ax + 1, h: by - ay + 1 }; Editor.draw(); }
       if (mode === 'event' && dragEv && (c.x !== start.x || c.y !== start.y) && inMap(c) && !Editor.m.events.some(e => e !== dragEv && e.x === c.x && e.y === c.y)) { if (!moved) Editor.snap(); moved = true; dragEv.x = c.x; dragEv.y = c.y; start = c; Editor.draw(); }
     });
     const up = e => {
@@ -877,6 +912,7 @@ const Editor = {
         if (t === 'pick' && inMap(c)) { const m = Editor.m, i = c.y * m.w + c.x; if (m.L1[i] && Editor.layer === 1) Editor.tile[1] = m.L1[i]; else if (m.L1[i] && Editor.layer === 0) { Editor.layer = 1; Editor.tile[1] = m.L1[i]; } else { Editor.layer = 0; Editor.tile[0] = m.L0[i]; } Editor.tool = 'pen'; Editor.tools(); Editor.palette(); Editor.undoS.pop(); }
         Editor.commit();
       }
+      if (mode === 'area') { const r = Editor.preview; mode = null; if (r && Editor.areaEnd) Editor.areaEnd({ x: r.x, y: r.y, w: r.w, h: r.h }); return; }
       if (mode === 'event') { if (moved) Editor.commit(); else if (inMap(c)) Editor.eventAt(c); }
       Editor.cell = inMap(c) ? { map: Editor.m.id, x: c.x, y: c.y } : Editor.cell;
       mode = null; dragEv = null; Editor.draw();
@@ -934,8 +970,8 @@ const Editor = {
     const s = sheet({ title: 'あたらしいマップ', body, foot: `<button class="btn pri wide" id="nmOk">作る</button>` });
     $('#nmOk', s).onclick = () => { const m = newMap(o.name || 'マップ', Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.fill); if (o.fill === 17) { m.bgm = 'dungeon'; m.bbg = 'cave'; } if (o.fill === 9 || o.fill === 10) m.bgm = 'town'; Editor.P.maps.push(m); Editor.m = m; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
   },
-  mapSettings() {
-    const m = Editor.m, o = { name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini, bbgm: m.bbgm || '', sym: !!m.enc.sym, symN: m.enc.symN || 4, elUp: m.elUp || '', elDn: m.elDn || '' };
+  mapSettings(o0) {
+    const m = Editor.m, o = o0 || { groups: clone(m.enc.groups || []), esw: m.enc.sw || 0, ensw: m.enc.nsw || 0, areas: clone(m.enc.areas || []), name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini, bbgm: m.bbgm || '', sym: !!m.enc.sym, symN: m.enc.symN || 4, elUp: m.elUp || '', elDn: m.elDn || '' };
     const body = h('<div></div>');
     body.append(Form(o, TABS([
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
@@ -945,13 +981,18 @@ const Editor = {
       { k: 'elUp', t: 'sel', l: 'この ばしょで つよく なる 属性 (1.3ばい)', opts: elOpts }, { k: 'elDn', t: 'sel', l: 'この ばしょで よわく なる 属性 (0.7ばい)', opts: elOpts },
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
       { k: 'list', t: 'enemies', l: '出てくる敵', max: 8, when: x => x.rate > 0 },
+      { k: 'groups', t: 'egroups', l: '敵の グループ (出やすさ つき)', when: x => x.rate > 0 },
       { k: 'elv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99, when: x => x.rate > 0 },
+      { k: 'esw', t: 'sw', l: 'この スイッチが ON の あいだだけ 敵が出る', none: '(いつも)', when: x => x.rate > 0 || x.areas.length },
+      { k: 'ensw', t: 'sw', l: 'この スイッチが ON の あいだは 敵が出ない (ボスを たおしたら 出ない など)', none: '(なし)', when: x => x.rate > 0 || x.areas.length },
       { k: 'sym', t: 'bool', l: '👾 敵を マップの 上に 歩かせる (ぶつかると 戦闘。うしろから ぶつかると 先制)', when: x => x.rate > 0 }, { k: 'symN', t: 'num', l: '歩く 敵の 数', min: 1, max: 10, when: x => x.rate > 0 && x.sym },
       { k: '_mb', t: 'mbal', when: x => x.rate > 0 },
-    ], [['🗺 きほん', ['name', 'w', 'h', 'noMini']], ['🎵 音・背景', ['bgm', 'bbg', 'bbgm']], ['👾 敵・属性', ['elUp', 'elDn', 'rate']]]), Editor.P));
+      { k: '_ah', t: 'hdr', l: 'マップの 中の 四角い 場所ごとに、出る敵を かえられます (草むらだけ・おくの へやだけ など)。かさなったら あとの エリアが 優先。エリアの 外は「👾 敵・属性」の 設定に なります。' },
+      { k: 'areas', t: 'eareas', l: '敵の エリア', pick: i => { s.close(); Editor.pickArea(r => { if (r) Object.assign(o.areas[i], r); Editor.mapSettings(o); }); } },
+    ], [['🗺 きほん', ['name', 'w', 'h', 'noMini']], ['🎵 音・背景', ['bgm', 'bbg', 'bbgm']], ['👾 敵・属性', ['elUp', 'elDn', 'rate']], ['📍 エリア', ['_ah', 'areas']]]), Editor.P));
     const s = sheet({ title: 'マップの設定', body, foot: `<button class="btn danger sm" id="msDel">🗑 けす</button><button class="btn sm" id="msDup">⧉ コピー</button><button class="btn pri" id="msOk">OK</button>` });
     $('#msOk', s).onclick = () => {
-      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0, ...(o.sym ? { sym: true, symN: Math.max(1, Math.min(10, o.symN | 0 || 4)) } : {}) }; if (o.elUp) m.elUp = o.elUp; else delete m.elUp; if (o.elDn) m.elDn = o.elDn; else delete m.elDn; if (o.noMini) m.noMini = true; else delete m.noMini; if (o.bbgm) m.bbgm = o.bbgm; else delete m.bbgm;
+      Editor.snap(); m.name = o.name || m.name; m.bgm = o.bgm; m.bbg = o.bbg; const okG = g => (g || []).filter(q => q.en && q.en.length); m.enc = { rate: o.rate, list: o.list, lv: o.elv | 0, ...(o.sym ? { sym: true, symN: Math.max(1, Math.min(10, o.symN | 0 || 4)) } : {}), ...(okG(o.groups).length ? { groups: okG(o.groups) } : {}), ...(o.esw ? { sw: o.esw } : {}), ...(o.ensw ? { nsw: o.ensw } : {}), ...(o.areas.length ? { areas: o.areas.map(a => { const r = { name: a.name || '', x: a.x | 0, y: a.y | 0, w: a.w | 0, h: a.h | 0, rate: a.rate | 0, list: a.list || [] }; if (okG(a.groups).length) r.groups = okG(a.groups); if (a.sw) r.sw = a.sw; if (a.nsw) r.nsw = a.nsw; return r; }) } : {}) }; if (o.elUp) m.elUp = o.elUp; else delete m.elUp; if (o.elDn) m.elDn = o.elDn; else delete m.elDn; if (o.noMini) m.noMini = true; else delete m.noMini; if (o.bbgm) m.bbgm = o.bbgm; else delete m.bbgm;
       const W2 = Math.max(10, Math.min(100, o.w)), H2 = Math.max(8, Math.min(100, o.h));
       if (W2 !== m.w || H2 !== m.h) { const L0 = Array(W2 * H2).fill(m.L0[m.L0.length - 1] || 1), L1 = Array(W2 * H2).fill(0); for (let y = 0; y < Math.min(H2, m.h); y++) for (let x = 0; x < Math.min(W2, m.w); x++) { L0[y * W2 + x] = m.L0[y * m.w + x]; L1[y * W2 + x] = m.L1[y * m.w + x]; } m.L0 = L0; m.L1 = L1; m.w = W2; m.h = H2; m.events = m.events.filter(e => e.x < W2 && e.y < H2); }
       Editor.maps(); Editor.fit(true); Editor.save(); s.close();
