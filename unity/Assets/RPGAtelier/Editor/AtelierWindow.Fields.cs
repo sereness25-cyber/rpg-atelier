@@ -421,7 +421,15 @@ namespace RPGAtelier.Tools
                 switch (t)
                 {
                     case "text": TextF(l, c, k); break;
-                    case "area": TextF(l, c, k, true); break;
+                    case "area":
+                        TextF(l, c, k, true);
+                        if (f["ic"].I == 1 && GUILayout.Button("🖼 アイコンを 入れる (おわりに たす)", GUILayout.Width(220)))
+                        {
+                            var g = G; var cc = c; var kk = k; var items = new List<PickWindow.Item>();
+                            foreach (var (ik, n) in GameData.ICONS) { var ik2 = ik; items.Add(new PickWindow.Item { label = n, value = ik2, tex = () => g.Icon(ik2) }); }
+                            PickWindow.Open("アイコンを 入れる", items, "", v => { if (!string.IsNullOrEmpty(v)) Set(cc, kk, cc[kk].S + "{アイコン:" + v + "}"); }, null, 64);
+                        }
+                        break;
                     case "num": IntF(l, c, k, f["min"].IsNull ? int.MinValue : f["min"].I, f["max"].IsNull ? int.MaxValue : f["max"].I); break;
                     case "bool": BoolF(l, c, k); break;
                     case "var": PopupJV(l, c, k, VarList()); break;

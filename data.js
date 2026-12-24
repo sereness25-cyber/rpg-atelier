@@ -201,10 +201,13 @@ const ICON_N = () => Object.fromEntries(ICONS);
 const DEF_IC = { 'i1:やくそう': 'herb', 'i2:まほうの水': 'potion_b', 'i3:いのちの葉': 'potion_g', 'i4:どうのつるぎ': 'sword', 'i5:はがねのつるぎ': 'katana', 'i6:かわのよろい': 'leather', 'i7:くさりかたびら': 'plate', 'i8:ふるいカギ': 'key', 'i9:なおしぐさ': 'lavender', 'i10:ほしの おまもり': 'star', 'i11:どくよけの ゆびわ': 'ring', 'i12:ほのおの マント': 'cape',
   's1:ファイア': 'fire', 's2:ヒール': 'heal', 's3:つよぎり': 'claw', 's4:サンダー': 'thunder', 's5:ほのおのいき': 'meteor', 's6:ポイズン': 'skull', 's7:スリープ': 'sleep', 's8:リカバー': 'heart', 's9:ブリザド': 'ice', 's10:パワーアップ': 'up', 's11:プロテクト': 'barrier', 's12:スロウ': 'hourglass', 's13:よろいくだき': 'down' };
 const defIcons = P => ['items', 'skills'].forEach(k => (P[k] || []).forEach(o => { if (o.icon === undefined) o.icon = DEF_IC[o.id + ':' + o.name] || ''; }));
+const ICON_PUA = 0xE000;
+const iconTok = s => String(s == null ? '' : s).replace(/\{アイコン[:：]([^}]+)\}/g, (m, k) => { k = k.trim(); const i = ICONS.findIndex(([a, n]) => a === k || n === k); return i < 0 ? m : String.fromCharCode(ICON_PUA + i); });
+const icOf = ch => { const i = ch.charCodeAt(0) - ICON_PUA; return i >= 0 && i < ICONS.length ? ICONS[i][0] : null; };
 const ICIMG = {};
 const iconSrc = (k, P) => (P && P.iconData && P.iconData[k]) || 'icons/' + k + '.png';
 const iconImg = (k, P) => { if (!k) return null; let im = ICIMG[k]; if (!im) { im = ICIMG[k] = new Image(); im.src = iconSrc(k, P); } return im.complete && im.naturalWidth ? im : null; };
-const iconsUsed = P => [...new Set([...(P.items || []), ...(P.skills || [])].map(x => x.icon).filter(k => k && ICON_N()[k]))];
+const iconsUsed = P => { const N = ICON_N(), byName = Object.fromEntries(ICONS.map(([k, n]) => [n, k])), tok = [...JSON.stringify(P.maps || []).concat(JSON.stringify(P.commons || [])).matchAll(/\{アイコン[:：]([^}]+)\}/g)].map(m => { const k = m[1].trim(); return N[k] ? k : byName[k]; }); return [...new Set([...(P.items || []), ...(P.skills || [])].map(x => x.icon).concat(tok).filter(k => k && N[k]))]; };
 const pcUsed = P => [...new Set((JSON.stringify(P || {}).match(/pc:[a-z0-9_]+/g) || []).map(s => s.slice(3)))].filter(k => PCN[k]);
 // 顔: 'pc:<key>' はプリセット, それ以外は P.images
 const faceSrc = (k, P, ex = 0) => !k || k === '-' ? '' : k.startsWith('pc:') ? (PCN[k.slice(3)] ? pcSrc(pcFaceFile(k.slice(3), ex), P) : '') : (P.images && P.images[k]) || '';

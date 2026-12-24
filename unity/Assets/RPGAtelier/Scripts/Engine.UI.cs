@@ -14,7 +14,28 @@ namespace RPGAtelier
     {
         static readonly Color WHITE = Color.white;
         void RmUI(UIEl u) => UI.Remove(u);
-        static void Tx(string s, float x, float y, string col = "#ffffff", float size = 10, int al = 0) => Gfx.Text(s, x, y, col, size, al);
+        // アイコン入りの 文字 (Web 版 tx と おなじ: アイコンは 文字の 高さ +1、うしろに 2 あける)
+        static GameData icG;
+        static bool HasIc(string s) { if (s == null) return false; foreach (var ch in s) if (GameData.IconOf(ch) != null) return true; return false; }
+        static float Mw(string s, float size = 10)
+        {
+            if (!HasIc(s)) return Gfx.Measure(s ?? "", size);
+            float w = 0; var buf = new System.Text.StringBuilder();
+            foreach (var ch in s) { if (GameData.IconOf(ch) != null) { w += Gfx.Measure(buf.ToString(), size) + size + 2; buf.Clear(); } else buf.Append(ch); }
+            return w + Gfx.Measure(buf.ToString(), size);
+        }
+        static void Tx(string s, float x, float y, string col = "#ffffff", float size = 10, int al = 0)
+        {
+            if (!HasIc(s)) { Gfx.Text(s, x, y, col, size, al); return; }
+            float xx = al == 2 ? x - Mw(s, size) : al == 1 ? x - Mw(s, size) / 2 : x; var buf = new System.Text.StringBuilder();
+            void Flush() { if (buf.Length == 0) return; var b = buf.ToString(); Gfx.Text(b, xx, y, col, size, 0); xx += Gfx.Measure(b, size); buf.Clear(); }
+            foreach (var ch in s)
+            {
+                var k = GameData.IconOf(ch); if (k == null) { buf.Append(ch); continue; }
+                Flush(); var t = icG != null ? icG.Icon(k) : null; if (t != null) Gfx.Img(t, xx + 0.5f, y - 1, size + 1, size + 1, 1, false); xx += size + 2;
+            }
+            Flush();
+        }
 
         const string NOBREAK = "、。，．！？!?」』）)ー…っゃゅょぁぃぅぇぉ";
         static List<string> Wrap(string s, float maxW, float size = 10)
@@ -25,7 +46,7 @@ namespace RPGAtelier
                 string line = "";
                 foreach (var ch in par)
                 {
-                    if (Gfx.Measure(line + ch, size) > maxW && line != "" && NOBREAK.IndexOf(ch) < 0) { output.Add(line); line = ch.ToString(); }
+                    if (Mw(line + ch, size) > maxW && line != "" && NOBREAK.IndexOf(ch) < 0) { output.Add(line); line = ch.ToString(); }
                     else line += ch;
                 }
                 output.Add(line);
@@ -73,7 +94,7 @@ namespace RPGAtelier
             int cols = o.cols, rows = Math.Min((int)Math.Ceiling(its.Count / (double)cols), o.rows);
             var u = new UIEl(); int sel = Math.Min(o.sel, its.Count - 1), off = 0;
             float io = its.Any(x => !string.IsNullOrEmpty(x.ic)) ? 13 : 0;
-            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Gfx.Measure(x.t, 10) + (x.r != null ? Gfx.Measure(x.r, 10) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
+            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Mw(x.t, 10) + (x.r != null ? Mw(x.r, 10) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
             float x0 = o.alignR ? (o.x ?? W - 4) - w : (o.x ?? 4), y0 = o.up ? (o.y ?? H - 4) - h : (o.y ?? 4);
             u.draw = () =>
             {

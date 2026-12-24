@@ -181,7 +181,7 @@ namespace RPGAtelier
         static readonly Regex VAR_RE = new Regex(@"\{変数(\d+)\}");
         string Fill(string s)
         {
-            s = VAR_RE.Replace(s ?? "", m => V()[int.Parse(m.Groups[1].Value).ToString()].I.ToString());
+            s = VAR_RE.Replace(GameData.IconTok(s), m => V()[int.Parse(m.Groups[1].Value).ToString()].I.ToString());
             return s.Replace("{主人公}", Leader()).Replace("{お金}", st != null ? st["gold"].I.ToString() : "0");
         }
 
@@ -521,7 +521,7 @@ namespace RPGAtelier
                     {
                         var w = c["q"].B ? ShowMsg(Fill(c["q"].S), c["name"].S, true, null) : null;
                         var opts = c["opts"].IsArr ? c["opts"].Items.Select(x => x.S).ToList() : new List<string> { "はい", "いいえ" };
-                        int i = await Choose(opts.Select(x => new CI { t = x }).ToList(), new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true });
+                        int i = await Choose(opts.Select(x => new CI { t = Fill(x) }).ToList(), new CO { cancel = false, x = W - 8, alignR = true, y = H - 60, up = true });
                         if (w != null) RmUI(w);
                         return await Run(c["br"][i], e);
                     }

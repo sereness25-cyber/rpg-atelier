@@ -52,7 +52,7 @@ const ENG = (() => {
   };
   const leader = () => st.party[0] ? stat(st.party[0]).name : '';
   const V = () => st.v || (st.v = {});
-  const fill = s => String(s || '').replace(/\{変数(\d+)\}/g, (_, n) => V()[n] | 0).replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
+  const fill = s => iconTok(s).replace(/\{変数(\d+)\}/g, (_, n) => V()[n] | 0).replace(/\{主人公\}/g, leader()).replace(/\{お金\}/g, st ? st.gold : 0);
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   /* ---------- マップ ---------- */
@@ -191,7 +191,7 @@ const ENG = (() => {
     route: async (c, e) => { const tg = c.who === 'player' ? 'pl' : c.who && c.who.startsWith('ev:') ? evs.find(x => x.ev.id === c.who.slice(3)) : e; if (!tg) return; const job = (async () => { for (const s of c.steps || []) await doStep(tg, s, c.skip !== false); })(); if (c.wait !== false) await job; },
     lv: async c => { const L = c.a ? st.party.filter(m => m.a === c.a) : st.party; for (const m of L) { const a = stat(m); for (let i = 0; i < (c.n || 1) && m.lv < 99; i++) { m.lv++; m.exp = Math.max(m.exp, expFor(m.lv, m)); } const b = stat(m); m.hp += b.hp - a.hp; m.mp += b.mp - a.mp; AU.se('lvup'); await message(`${b.name}は レベル${m.lv}に あがった！`); } },
     msg: async (c, e) => { let f = faceOf(c, e); if (!f) { const w = [...PCI.values()].filter(im => !im.complete); if (w.length) { await Promise.race([Promise.all(w.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 3000))]); f = faceOf(c, e); } } return message(fill(c.text), c.name ? fill(c.name) : '', f); },
-    choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose(c.opts || ['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
+    choice: async (c, e) => { const w = c.q ? showMsg(fill(c.q), c.name || '', true) : null; const i = await choose((c.opts || ['はい', 'いいえ']).map(fill), { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); if (w) rmUI(w); return run((c.br || [])[i], e); },
     item: async c => { const it = IT(c.id); if (!it) return; st.items[c.id] = Math.max(0, (st.items[c.id] || 0) + (c.n || 1)); if ((c.n || 1) > 0 && c.show !== false) { AU.se('item'); await message(`${it.name}を ${(c.n || 1) > 1 ? c.n + 'こ ' : ''}てにいれた！`); } },
     gold: async c => { st.gold = Math.max(0, st.gold + (c.n || 0)); if (c.n > 0 && c.show !== false) { AU.se('item'); await message(`${c.n}ゴールドを てにいれた！`); } },
     move: c => transfer(c.map, c.x, c.y, c.dir != null && c.dir !== '' ? +c.dir : pl.dir),
@@ -235,18 +235,28 @@ const ENG = (() => {
   const FONT = s => `${s}px "DotGothic16", "Hiragino Maru Gothic ProN", monospace`;
   const winBox = (c, x, y, w, h) => { c.fillStyle = 'rgba(8,12,40,.92)'; rr(c, x, y, w, h, 3); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.1; rr(c, x + 1.2, y + 1.2, w - 2.4, h - 2.4, 2.4); c.stroke(); };
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-  const tx = (c, s, x, y, col = '#ffffff', size = 10, al = 'left') => { c.font = FONT(size); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'top'; c.fillText(s, x, y); };
-  const wrap = (s, maxW, size = 10) => { cx.font = FONT(size); const out = []; String(s).split('\n').forEach(par => { let line = ''; for (const ch of par) { if (cx.measureText(line + ch).width > maxW && line && !'、。，．！？!?」』）)ー…っゃゅょぁぃぅぇぉ'.includes(ch)) { out.push(line); line = ch; } else line += ch; } out.push(line); }); return out; };
+  const tx0 = (c, s, x, y, col = '#ffffff', size = 10, al = 'left') => { c.font = FONT(size); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'top'; c.fillText(s, x, y); };
+  // アイコン入りの 文字: アイコンは 文字の 高さ +1 の 四角で 描く
+  const hasIc = s => /[\uE000-\uE0FF]/.test(s);
+  const mw = (s, size = 10) => { s = String(s); if (!hasIc(s)) { cx.font = FONT(size); return cx.measureText(s).width; } let w = 0, buf = ''; cx.font = FONT(size); for (const ch of s) { if (icOf(ch)) { w += cx.measureText(buf).width + size + 2; buf = ''; } else buf += ch; } return w + cx.measureText(buf).width; };
+  const tx = (c, s, x, y, col = '#ffffff', size = 10, al = 'left') => {
+    s = String(s); if (!hasIc(s)) return tx0(c, s, x, y, col, size, al);
+    let xx = al === 'right' ? x - mw(s, size) : al === 'center' ? x - mw(s, size) / 2 : x, buf = '';
+    const flush = () => { if (!buf) return; tx0(c, buf, xx, y, col, size); c.font = FONT(size); xx += c.measureText(buf).width; buf = ''; };
+    for (const ch of s) { const k = icOf(ch); if (!k) { buf += ch; continue; } flush(); const im = iconImg(k, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(im, xx + 0.5, y - 1, size + 1, size + 1); c.imageSmoothingEnabled = sm; } xx += size + 2; }
+    flush();
+  };
+  const wrap = (s, maxW, size = 10) => { cx.font = FONT(size); const out = []; String(s).split('\n').forEach(par => { let line = ''; for (const ch of par) { if (mw(line + ch, size) > maxW && line && !'、。，．！？!?」』）)ー…っゃゅょぁぃぅぇぉ'.includes(ch)) { out.push(line); line = ch; } else line += ch; } out.push(line); }); return out; };
   const showMsg = (text, name, waitless, face) => {
     const fi = face || null, lines = wrap(text, fi ? W - 74 : W - 28), pages = []; for (let i = 0; i < lines.length; i += 3) pages.push(lines.slice(i, i + 3));
     const u = { type: 'msg', name, fi, pages, pg: 0, t0: performance.now(), full: !!waitless, waitless: !!waitless };
     u.draw = c => {
       const y = H - 54; winBox(c, 4, y, W - 8, 50);
       if (u.name) { c.font = FONT(9); const w = c.measureText(u.name).width + 12; winBox(c, 8, y - 15, w, 16); tx(c, u.name, 14, y - 12, '#ffe680', 9); }
-      const p = u.pages[u.pg] || [], all = p.join(''); let n = u.full ? 1e9 : Math.floor((performance.now() - u.t0) / 28);
+      const p = u.pages[u.pg] || [], all = [...p.join('')]; let n = u.full ? 1e9 : Math.floor((performance.now() - u.t0) / 28);
       if (n >= all.length) u.full = true;
       const ox = u.fi ? 58 : 12; if (u.fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(u.fi, 9, y + 4, 42, 42); c.restore(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.strokeRect(9.5, y + 4.5, 41, 41); }
-      p.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length; tx(c, s, ox, y + 7 + i * 13); });
+      p.forEach((l, i) => { const s = [...l].slice(0, Math.max(0, n)).join(''); n -= [...l].length; tx(c, s, ox, y + 7 + i * 13); });
       if (u.full && !u.waitless && Math.floor(t * 3) % 2) tx(c, '▼', W - 18, y + 38, '#ffffff', 8);
     };
     UI.push(u);
@@ -258,7 +268,7 @@ const ENG = (() => {
   const choose = async (items, o = {}) => {
     const its = items.map(x => (typeof x === 'string' ? { t: x } : x)), cols = o.cols || 1, rows = Math.min(Math.ceil(its.length / cols), o.rows || 7);
     const u = { type: 'choose', sel: Math.min(o.sel || 0, its.length - 1), off: 0 };
-    cx.font = FONT(10); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => cx.measureText(x.t).width + (x.r ? cx.measureText(x.r).width + 16 : 0))) + 26 + io), h = rows * 13 + 10;
+    cx.font = FONT(10); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => mw(x.t) + (x.r ? mw(x.r) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
     const x = o.alignR ? (o.x != null ? o.x : W - 4) - w : (o.x != null ? o.x : 4), y = o.up ? (o.y != null ? o.y : H - 4) - h : (o.y != null ? o.y : 4);
     u.draw = c => {
       if (o.title) { winBox(c, x, y - 17, w, 17); tx(c, o.title, x + 8, y - 13, '#ffe680', 9); }
