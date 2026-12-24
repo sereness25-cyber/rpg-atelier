@@ -245,6 +245,13 @@ namespace RPGAtelier
             if (kind == "warp") { if (!await WarpMenu()) return false; if (!it["keep"].B) st["items"][id] = st["items"][id].I - 1; return true; }
             int i = await PickMember($"{it["name"].S}を だれに？"); if (i < 0) return false;
             var m = Party[i]; var s = StatOf(m);
+            if (kind == "learn")
+            {
+                var sk = SK(it["lsk"].S); if (sk == null) { AU.SE("buzz"); await Message("なにも おこらなかった。"); return false; }
+                if (it["lskA"].Count > 0 && !it["lskA"].Items.Any(x => x.S == m["a"].S)) { AU.SE("buzz"); await Message($"{s.name}には つかえない。"); return false; }
+                if (SkillsAll(m).Contains(sk)) { AU.SE("buzz"); await Message($"{s.name}は もう {sk["name"].S}を おぼえている。"); return false; }
+                if (!m["xsk"].IsArr) m["xsk"] = JV.Arr(); m["xsk"].Add(sk["id"].S); if (!it["keep"].B) st["items"][id] = st["items"][id].I - 1; AU.SE("lvup"); await Message($"{s.name}は {sk["name"].S}を おぼえた！"); return true;
+            }
             if (kind == "revive")
             {
                 if (m["hp"].I > 0) { AU.SE("buzz"); await Message("なにも おこらなかった。"); return false; }

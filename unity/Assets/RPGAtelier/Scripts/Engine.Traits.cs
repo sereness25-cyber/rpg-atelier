@@ -33,7 +33,9 @@ namespace RPGAtelier
             return m["eq"];
         }
         // 職業 (P.classes)
-        JV ClsOf(JV m) { var id = m["cls"].S; return id == "" ? null : P["classes"].Items.FirstOrDefault(c => c["id"].S == id); }
+        /// <summary>そうびしている あいだの 職業 (装備の cls が さき)</summary>
+        string ClsId(JV m) { foreach (var e in m["eq"].Items) { var it = e.S != "" ? IT(e.S) : null; if (it != null && it["cls"].S != "" && P["classes"].Items.Any(c => c["id"].S == it["cls"].S)) return it["cls"].S; } return m["cls"].S; }
+        JV ClsOf(JV m) { var id = ClsId(m); return id == "" ? null : P["classes"].Items.FirstOrDefault(c => c["id"].S == id); }
         JV CatsOf(JV m) { var r = JV.Arr(); var a = A(m["a"].S); if (a != null) foreach (var c in a["cats"].Items) r.Add(c); var cl = ClsOf(m); if (cl != null) foreach (var c in cl["cats"].Items) r.Add(c); var o = JV.Obj(); o["cats"] = r; return o; }
         static JV TrOf(JV o, string name) { var t = JV.Obj(); t["name"] = name; foreach (var k in GameData.TRK) if (o[k].B) t[k] = o[k]; return t; }
         // へんしん・かくせい (戦闘の あいだ)
@@ -83,6 +85,8 @@ namespace RPGAtelier
         {
             var a = A(m["a"].S); var r = new List<JV>(); if (a == null) return r; var cl = ClsOf(m);
             foreach (var s in a["skills"].Items.Concat(cl != null ? cl["skills"].Items : new List<JV>())) if (s["lv"].I <= m["lv"].I) { var k = SK(s["s"].S); if (k != null && !r.Contains(k) && (k["sp"].I <= 0 || m["learned"].Items.Any(x => x.S == k["id"].S))) r.Add(k); }
+            foreach (var x in m["xsk"].Items) { var k = SK(x.S); if (k != null && !r.Contains(k)) r.Add(k); }
+            foreach (var e in m["eq"].Items) { var it = e.S != "" ? IT(e.S) : null; if (it != null && GameData.IsEquip(P, it)) foreach (var x in it["gsk"].Items) { var k = SK(x.S); if (k != null && !r.Contains(k)) r.Add(k); } }
             return r;
         }
         List<JV> SkillsOf(JV m) => SkillsAll(m).Where(s => s["kind"].S != "passive").ToList();

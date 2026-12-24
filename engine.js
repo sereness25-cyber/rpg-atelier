@@ -32,14 +32,16 @@ const ENG = (() => {
   const RES = () => st.reserve || (st.reserve = []);
   // 装備: m.eq は 欄 (slotsOf) と おなじ ならび。ふるい wpn / arm / acc は うつす
   // 二刀流: キャラか 職業に dual が あると、盾の 欄に ぶきも そうびできる (盾の 欄が ないときは「ひだり手」を ふやす)
-  const dualOf = m => !!((A(m.a) || {}).dual || ((P.classes || []).find(c => c.id === m.cls) || {}).dual);
+  // そうびしている あいだの 職業 (装備の cls が さき)
+  const clsId = m => { for (const id of (m.eq || [])) { const it = id && IT(id); if (it && it.cls && (P.classes || []).some(c => c.id === it.cls)) return it.cls; } return m.cls; };
+  const dualOf = m => !!((A(m.a) || {}).dual || ((P.classes || []).find(c => c.id === clsId(m)) || {}).dual);
   const slotsM = m => { const S = slotsOf(P, A(m.a)); return !dualOf(m) || S.some(s => s.t === 'shield') ? S : [...S, { n: 'ひだり手', t: 'shield' }]; };
   const slotFits = (m, kind, it) => it.kind === kind || (kind === 'shield' && it.kind === 'weapon' && dualOf(m));
   const eqOf = m => { const S = slotsM(m);
     if (!Array.isArray(m.eq)) { m.eq = S.map(() => ''); const leg = { weapon: m.wpn, armor: m.arm, acc: m.acc }; S.forEach((s, i) => { if (leg[s.t]) { m.eq[i] = leg[s.t]; leg[s.t] = ''; } }); if (st) Object.values(leg).forEach(id => { if (id) st.items[id] = (st.items[id] || 0) + 1; }); delete m.wpn; delete m.arm; delete m.acc; }
     if (m.eq.length !== S.length) { if (st) m.eq.slice(S.length).forEach(id => { if (id) st.items[id] = (st.items[id] || 0) + 1; }); m.eq = S.map((_, i) => m.eq[i] || ''); }
     return m.eq; };
-  const CL = id => ((P.classes || []).find(c => c.id === id)), clsOf = m => CL(m.cls);
+  const CL = id => ((P.classes || []).find(c => c.id === id)), clsOf = m => CL(clsId(m));
   const catsOf = m => [...((A(m.a) || {}).cats || []), ...((clsOf(m) || {}).cats || [])];
   const trOf = (o, name) => { const t = { name }; TRK.forEach(k => { if (o[k]) t[k] = o[k]; }); return t; };
   const gearOf = m => eqOf(m).map(IT).filter(x => isEquip(P, x));
@@ -50,7 +52,7 @@ const ENG = (() => {
   // 効果の もと: 装備 + パッシブスキル + キャラの 特殊効果
   // 構え: キャラ・職業の stc で つかえる 構えを きめ、戦闘中だけ m.stance の 構えが きく (つよさの % と 特殊効果)
   const STC = id => (P.stances || []).find(s => s.id === id), stcOf = m => (B && m.stance ? STC(m.stance) : null);
-  const stcList = m => { const L = [...((A(m.a) || {}).stc || []), ...(((P.classes || []).find(c => c.id === m.cls) || {}).stc || [])].map(STC).filter(Boolean); return L.filter((s, i) => L.indexOf(s) === i); };
+  const stcList = m => { const L = [...((A(m.a) || {}).stc || []), ...(((P.classes || []).find(c => c.id === clsId(m)) || {}).stc || [])].map(STC).filter(Boolean); return L.filter((s, i) => L.indexOf(s) === i); };
   const stcTxt = o => o.desc || [['s_atk', TM('atk')], ['s_def', TM('def')], ['s_spd', TM('spd')]].filter(([k]) => o[k] && o[k] !== 100).map(([k, n]) => `${n}${o[k]}%`).join(' ');
   const traitsOf = m => { const a = A(m.a) || {}, L = [...gearOf(m), ...passOf(m)]; { const sc = stcOf(m); if (sc) L.push(trOf(sc, sc.name + 'の かまえ')); } if (a.trOn) L.push(trOf(a, a.name + 'の ちから'));
     const c = clsOf(m); if (c && c.trOn) L.push(trOf(c, c.name));
@@ -79,7 +81,7 @@ const ENG = (() => {
   const canUse = (m, sk) => { if (m.mp < mpCost(m, sk) || (sk.hpc && m.hp <= sk.hpc) || !wOk(m, sk) || (sk.with && !partner(m, sk))) return false;
     if (sk.kind === 'trans') { if (!B || (B.form && B.form.has(m))) return false; if (sk.hpU && m.hp > stat(m).hp * sk.hpU / 100) return false; if (sk.once && B.used && B.used.has(m.a + ':' + sk.id)) return false; }
     return true; };
-  const skillsAll = m => { const L = [...((A(m.a) || {}).skills || []), ...((clsOf(m) || {}).skills || [])].filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(s => s && (!(s.sp > 0) || (m.learned || []).includes(s.id))); return L.filter((s, i) => L.indexOf(s) === i); };
+  const skillsAll = m => { const L = [...((A(m.a) || {}).skills || []), ...((clsOf(m) || {}).skills || [])].filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(s => s && (!(s.sp > 0) || (m.learned || []).includes(s.id))); (m.xsk || []).forEach(id => { const s = SK(id); if (s) L.push(s); }); (m.eq || []).forEach(id => { const it = id && IT(id); if (it && isEquip(P, it)) (it.gsk || []).forEach(k => { const s = SK(k); if (s) L.push(s); }); }); return L.filter((s, i) => L.indexOf(s) === i); };
   // スキルポイント: sp の ある わざは レベルで おぼえず、SPを つかって おぼえる (req = さきに おぼえる わざ)
   const spLv = () => (P.spLv == null ? 1 : P.spLv | 0), spAny = () => P.skills.some(s => s.sp > 0);
   const spOf = m => Math.max(0, (m.lv - (m.lv0 || 1)) * spLv() + (m.spB | 0) - (m.spU | 0));
@@ -643,6 +645,10 @@ const ENG = (() => {
     if (it.kind === 'warp') { if (!(await warpMenu())) return false; if (!it.keep) st.items[id]--; return true; }
     const i = await pickMember(`${it.name}を だれに？`); if (i < 0) return false;
     const m = st.party[i], s = stat(m);
+    if (it.kind === 'learn') { const sk = SK(it.lsk); if (!sk) { AU.se('buzz'); await message('なにも おこらなかった。'); return false; }
+      if ((it.lskA || []).length && !it.lskA.includes(m.a)) { AU.se('buzz'); await message(`${s.name}には つかえない。`); return false; }
+      if (skillsAll(m).includes(sk)) { AU.se('buzz'); await message(`${s.name}は もう ${sk.name}を おぼえている。`); return false; }
+      m.xsk = [...(m.xsk || []), sk.id]; if (!it.keep) st.items[id]--; AU.se('lvup'); await message(`${s.name}は ${sk.name}を おぼえた！`); return true; }
     if (it.kind === 'revive') { if (m.hp > 0) { AU.se('buzz'); await message('なにも おこらなかった。'); return false; } m.hp = Math.max(1, Math.round(s.hp * (it.val || 50) / 100)); }
     else { if (m.hp <= 0) { AU.se('buzz'); await message(`${s.name}は たおれている。`); return false; } if (it.kind === 'mp') m.mp = Math.min(s.mp, m.mp + it.val); else m.hp = Math.min(s.hp, m.hp + it.val); }
     if (!it.keep) st.items[id]--; AU.se('heal'); await message(`${s.name}は ${it.name}を つかった！`); return true;
@@ -780,7 +786,7 @@ const ENG = (() => {
   };
   const partyCmd = async (m, canRun) => {
     for (;;) {
-      const SL = stcList(m), SKS = skillsOf(m), RAW0 = ((A(m.a) || {}).bcmd || []).filter(q => q && q.c), RAW = RAW0.length ? RAW0 : ((((P.classes || []).find(c => c.id === m.cls) || {}).bcmd) || []).filter(q => q && q.c), E = (RAW.length ? RAW : BCMD_DEF.map(c => ({ c }))).filter(q => (q.c !== 'b_stance' || SL.length) && (q.c !== 'sk' || SKS.some(s => s.id === q.s)) && (q.c !== 'sg' || SKS.some(s => (q.ss || []).includes(s.id))));
+      const SL = stcList(m), SKS = skillsOf(m), RAW0 = ((A(m.a) || {}).bcmd || []).filter(q => q && q.c), RAW = RAW0.length ? RAW0 : ((((P.classes || []).find(c => c.id === clsId(m)) || {}).bcmd) || []).filter(q => q && q.c), E = (RAW.length ? RAW : BCMD_DEF.map(c => ({ c }))).filter(q => (q.c !== 'b_stance' || SL.length) && (q.c !== 'sk' || SKS.some(s => s.id === q.s)) && (q.c !== 'sg' || SKS.some(s => (q.ss || []).includes(s.id))));
       const cov = new Set(); E.forEach(q => { if (q.c === 'sk') cov.add(q.s); if (q.c === 'sg') (q.ss || []).forEach(x => cov.add(x)); });
       const BL = E.map(q => String(q.n || '').trim() || (q.c === 'sk' ? SKS.find(s => s.id === q.s).name : q.c === 'sg' ? 'わざ' : CN(q.c)));
       if (!E.length) return { t: 'guard' };
@@ -1314,6 +1320,6 @@ const ENG = (() => {
     stop: () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
     fast: () => toggleFast(), isFast: () => fast,
-    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
+    _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
 })();

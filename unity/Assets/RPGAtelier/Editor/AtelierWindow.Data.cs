@@ -361,12 +361,13 @@ namespace RPGAtelier.Tools
             PopupJV("しゅるい", o, "kind", kinds);
             var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["shield"] = "ぼうぎょ +", ["head"] = "ぼうぎょ +", ["foot"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
             string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), dt = System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0, other = eq && kd != "weapon" && !dt;
-            int tb = eq ? TabBar("items", new[] { "🎁 きほん", "🧑 だれが そうび", "✨ エフェクト", "💎 特殊効果" }) : 0;
+            int tb = eq ? TabBar("items", new[] { "🎁 きほん", "🧑 だれが そうび", "🎓 職業・わざ", "✨ エフェクト", "💎 特殊効果" }) : 0;
             if (tb == 0)
             {
                 if (dt) { var so = new List<(JV, string)> { ("", "ぼうぎょ") }; so.AddRange(Pairs(L("accSt")).Where(x => x.v.S != "")); PopupJV("のびる つよさ (からで ぼうぎょ)", o, "st", so); if (o["st"].S != "") other = true; }
                 if (other) PopupJV("のびる つよさ", o, "st", Pairs(L("accSt")));
                 if (!other || o["st"].S != "") IntF(vl.TryGetValue(kd, out var lab) ? lab : other ? "のびる 数 (マイナスも できる)" : "あたい", o, "val", -999, 99999);
+                if (kd == "learn") { PopupJV("おぼえる わざ", o, "lsk", IdList("skills", "(えらぶ)")); ChecksF("つかえる キャラ (えらばないと だれでも)", o, "lskA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), ""); }
                 if (!eq && kd != "key") BoolF("♻️ つかっても なくならない (なんどでも つかえる)", o, "keep");
                 IntF("ねだん", o, "price", 0, 999999);
                 TextF("せつめい", o, "desc");
@@ -383,11 +384,17 @@ namespace RPGAtelier.Tools
             }
             if (tb == 2)
             {
+                var co = new List<(JV, string)> { ("", "かわらない") }; foreach (var c in P["classes"].Items) co.Add((c["id"].S, c["name"].S));
+                PopupJV("🎓 そうびしている あいだ この 職業に なる", o, "cls", co);
+                ChecksF("✨ そうびしている あいだ つかえる わざ", o, "gsk", P["skills"].Items.Select(z => (z["id"].S, z["name"].S)).ToList(), "わざが まだ ありません");
+            }
+            if (tb == 3)
+            {
                 var fo = L("skillFx").Items.Select(x => ((JV)x[0].S, x[0].S == "" ? "いつもの (きりつけ)" : x[1].S)).ToList();
                 PopupJV("こうげきの エフェクト", o, "fx", fo); FxPreview(o["fx"].S == "" ? "slash" : o["fx"].S);
                 EditorGUILayout.HelpBox("ふつうの こうげきで 出る エフェクト。ぶきに ないときは ほかの 装備の エフェクトを つかいます。", MessageType.None);
             }
-            if (tb == 3) { EditorGUILayout.LabelField("💎 そうびしている あいだの 効果 (2かいこうげき・属性・かいしん など)", EditorStyles.boldLabel); TraitFields(o); }
+            if (tb == 4) { EditorGUILayout.LabelField("💎 そうびしている あいだの 効果 (2かいこうげき・属性・かいしん など)", EditorStyles.boldLabel); TraitFields(o); }
         }
         static readonly (string v, string n)[] BCMD_C = { ("b_fight", "たたかう"), ("b_skill", "わざ (ぜんぶ)"), ("b_item", "どうぐ"), ("b_guard", "ぼうぎょ"), ("b_run", "にげる"), ("b_stance", "かまえ"), ("sk", "ひとつの わざ"), ("sg", "わざの グループ") };
         /// <summary>キャラごとの 戦闘コマンド (actor.bcmd = [{ c, n, s, ss }])</summary>
