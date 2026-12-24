@@ -83,7 +83,8 @@ namespace RPGAtelier.Tools
         void MapList()
         {
             EditorGUILayout.LabelField("マップ", EditorStyles.boldLabel);
-            bool sw = GUILayout.Toggle(showWorld, "🗺 ワールドの地図", EditorStyles.miniButton); if (sw != showWorld) Do(() => showWorld = sw);
+            EditorGUILayout.BeginHorizontal(); bool sw = GUILayout.Toggle(showWorld, "🗺 ワールドの地図", EditorStyles.miniButton); if (sw != showWorld) Do(() => { showWorld = sw; if (sw) showFind = false; });
+            bool sf = GUILayout.Toggle(showFind, "🔍 さがす・置きかえ", EditorStyles.miniButton); if (sf != showFind) Do(() => { showFind = sf; if (sf) showWorld = false; }); EditorGUILayout.EndHorizontal();
             var maps = P["maps"];
             for (int i = 0; i < maps.Count; i++)
             {
@@ -218,6 +219,7 @@ namespace RPGAtelier.Tools
         void MapCanvas(JV map, bool evMode)
         {
             if (showWorld) { WorldView(); return; }
+            if (showFind) { FindView(); return; }
             int w = map["w"].I, h = map["h"].I; float ts = 16 * zoom;
             sc2 = EditorGUILayout.BeginScrollView(sc2, GUILayout.ExpandHeight(true));
             var area = GUILayoutUtility.GetRect(w * ts, h * ts, GUILayout.Width(w * ts), GUILayout.Height(h * ts));

@@ -193,6 +193,56 @@ const pickPos = (P, mapId, x, y) => new Promise(ok => {
   $('#ppOk', s).onclick = () => { done = true; ok({ map: m.id, x: px, y: py }); s.close(); };
   draw(); setTimeout(() => { const w = $('.ppWrap', body); w.scrollLeft = px * 16 * Z / 1.25 - w.clientWidth / 2; w.scrollTop = py * 16 * Z / 1.25 - w.clientHeight / 2; }, 50);
 });
+// さがす・まとめて置きかえ: ぜんぶの イベント (と コモンイベント) の ことば・スイッチ・変数・アイテムを さがす
+const COND_F = [{ k: 'sw', t: 'sw' }, { k: 'sw2', t: 'sw' }, { k: 'v', t: 'var' }, { k: 'item', t: 'item' }];
+const eachField = (P, fn) => {
+  const walk = (cmds, at) => (cmds || []).forEach(c => {
+    if (!c || typeof c !== 'object') return; const d = CMDS[c.c];
+    if (d) d.f.forEach(f => { if (f.when && !f.when(c)) return; fn({ ...at, o: c, k: f.k, t: f.t, c }); });
+    for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'opts') v.forEach(x => Array.isArray(x) ? walk(x, at) : x && typeof x === 'object' && x.c ? walk([x], at) : 0);
+  });
+  P.maps.forEach(m => (m.events || []).forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); walk(pg.cmds, at); })));
+  (P.commons || []).forEach(ce => walk(ce.cmds, { ce }));
+};
+const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム']];
+const findHits = (P, kind, q) => { const r = [];
+  eachField(P, x => { const v = x.o[x.k];
+    if (kind === 'text') { if (!q) return; if ((x.t === 'text' || x.t === 'area') && typeof v === 'string' && v.includes(q)) r.push({ ...x, s: v }); else if (x.t === 'opts' && Array.isArray(v) && v.some(s => String(s).includes(q))) r.push({ ...x, s: v.join(' / ') }); }
+    else if (x.t === kind && v != null && v !== '' && String(v) === String(q)) r.push(x); });
+  return r; };
+const findReplace = (P, kind, q, to) => { let n = 0;
+  eachField(P, x => { const v = x.o[x.k];
+    if (kind === 'text') { if (!q) return; if ((x.t === 'text' || x.t === 'area') && typeof v === 'string' && v.includes(q)) { x.o[x.k] = v.split(q).join(to); n++; } else if (x.t === 'opts' && Array.isArray(v) && v.some(s => String(s).includes(q))) { x.o[x.k] = v.map(s => String(s).split(q).join(to)); n++; } }
+    else if (x.t === kind && v != null && v !== '' && String(v) === String(q)) { x.o[x.k] = typeof v === 'number' ? Number(to) : to; n++; } });
+  return n; };
+const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
+  const body = h('<div class="findv"></div>'), s = sheet({ title: '🔍 さがす・置きかえ', body, full: true }); const again = () => render();
+  const render = () => {
+  const NS = Math.max(50, ...(() => { const u = []; eachField(P, x => { if ((x.t === 'sw' || x.t === 'var') && +x.o[x.k]) u.push(+x.o[x.k]); }); return u; })());
+  const opts = k => k === 'item' ? P.items.map(i => [i.id, i.name]) : Array.from({ length: NS }, (_, i) => [i + 1, k === 'sw' ? swName(P, i + 1) : varName(P, i + 1)]);
+  const sel = (cls, k, v) => `<select class="inp ${cls}">${opts(k).map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+  if (st.kind !== 'text') { const o = opts(st.kind); if (!o.some(([a]) => String(a) === String(st.q))) st.q = o.length ? o[0][0] : ''; if (!o.some(([a]) => String(a) === String(st.to))) st.to = st.q; }
+  const hits = findHits(P, st.kind, st.q);
+  const where = x => x.ce ? `⚙️ コモン「${esc(x.ce.name || '')}」` : `${esc(x.m.name)} (${x.ev.x}, ${x.ev.y}) ${esc(x.ev.name || 'イベント')}・ページ${x.pi + 1}`;
+  const what = x => x.cond ? 'ページの 条件' : `${(CMDS[x.c.c] || {}).i || ''} ${esc((CMDS[x.c.c] || {}).n || x.c.c)}${x.s != null ? '：' + esc(String(x.s).replace(/\n/g, ' ').slice(0, 40)) : ''}`;
+  body.innerHTML = `
+    <div class="seg">${FIND_K.map(([k, n]) => `<button class="${k === st.kind ? 'on' : ''}" data-fk="${k}">${n}</button>`).join('')}</div>
+    <label class="note">さがす</label>${st.kind === 'text' ? `<input class="inp fq" placeholder="さがす ことば" value="${esc(st.q)}">` : sel('fq', st.kind, st.q)}
+    <p class="note fcount">${st.kind === 'text' && !st.q ? 'ことばを 入れてね' : `<b>${hits.length}</b>こ 見つかりました${hits.length ? ' (タップで その イベントを ひらく)' : ''}`}</p>
+    <div class="flist">${hits.map((x, i) => `<button class="frow" data-fi="${i}"><small>${where(x)}</small><span>${what(x)}</span></button>`).join('')}</div>
+    ${hits.length ? `<div class="sgrp">まとめて 置きかえ</div><div class="frep">${st.kind === 'text' ? `<input class="inp fto" placeholder="あたらしい ことば" value="${esc(st.to)}">` : sel('fto', st.kind, st.to)}<button class="btn pri sm" id="fGo">${hits.length}こ ぜんぶ 置きかえ</button></div>` : ''}`;
+  body.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { st.kind = b.dataset.fk; st.q = ''; st.to = ''; again(); });
+  const fq = $('.fq', body); if (st.kind === 'text') { fq.onchange = () => { st.q = fq.value; again(); }; fq.onkeydown = e => { if (e.key === 'Enter') { st.q = fq.value; again(); } }; } else fq.onchange = () => { st.q = fq.value; st.to = fq.value; again(); };
+  const fto = $('.fto', body); if (fto) fto.oninput = fto.onchange = () => { st.to = fto.value; };
+  body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { const x = hits[+b.dataset.fi]; if (x.ce) return toast('コモンイベントは データの タブで ひらいてね'); s.close(); Editor.m = x.m; Editor.maps(); Editor.fit(true); Editor.eventAt({ x: x.ev.x, y: x.ev.y }); });
+  const go = $('#fGo', body); if (go) go.onclick = () => {
+    if (String(st.to) === String(st.q)) return toast('おなじ ものには 置きかえられません');
+    const lab = v => st.kind === 'text' ? `「${v}」` : esc(opts(st.kind).find(([a]) => String(a) === String(v))?.[1] || v);
+    ask(`${lab(st.q)} を ${lab(st.to)} に、${hits.length}か所 ぜんぶ 置きかえますか？`, '置きかえる').then(ok => { if (!ok) return; Editor.snap(); const n = findReplace(P, st.kind, st.q, st.kind === 'text' ? st.to : (st.kind === 'item' ? st.to : +st.to)); Editor.save(); Editor.draw(); toast(`${n}か所 置きかえました`); st.q = st.to; again(); });
+  };
+  };
+  render(); const f0 = $('.fq', body); if (f0 && f0.tagName === 'INPUT') setTimeout(() => f0.focus(), 50);
+};
 // ワールドの地図: マップどうしが「場所移動」で どう つながっているかを 1まいの 図に (スタートの マップから じゅんに ならべる)
 const mapLinks = P => {
   const L = new Map(), idx = new Map(P.maps.map((m, i) => [m.id, i]));
@@ -453,6 +503,7 @@ const Editor = {
     $('#mapAdd').onclick = () => Editor.addMap();
     $('#mapSet').onclick = () => Editor.mapSettings();
     $('#mapWorld').onclick = () => worldMap(Editor.P);
+    $('#mapFind').onclick = () => findSheet(Editor.P);
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
