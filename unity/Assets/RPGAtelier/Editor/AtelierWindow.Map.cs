@@ -127,7 +127,9 @@ namespace RPGAtelier.Tools
             PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
             var enc = map["enc"];
             PopupJV("敵が でる", enc, "rate", ENC.Select((s, i) => ((JV)i, s)).ToList());
-            if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99); }
+            if (enc["rate"].I > 0) { MultiF("でてくる敵", enc, "list", "enemies"); IntF("敵の レベル (0=そのまま)", enc, "lv", 0, 99);
+                var bal = GameData.MapBal(P, enc);
+                EditorGUILayout.HelpBox(bal is GameData.Bal b ? $"⚖ バランスの 目安 (はじめの 仲間で 敵2体と 戦うとして)\nおすすめ レベル: Lv{b.lv}{(b.lv >= 99 ? "+" : "")}\n1回の けいけんち {b.exp} / お金 {b.gold}\nLv1から おすすめまで 約{b.from1}回、つぎの レベルまで 約{b.next}回" : "敵を えらぶと バランスの 目安が 出ます", MessageType.None); }
         }
         static void Resize(JV map, int w, int h)
         {
@@ -209,7 +211,7 @@ namespace RPGAtelier.Tools
             for (int i = 0; i < n; i++)
             {
                 var m = maps[i]; var r = Box(i); bool st = m["id"].S == P["start"]["map"].S;
-                if (GUI.Button(r, $"{(st ? "🏁 " : "")}{m["name"].S}\n{m["w"].I}×{m["h"].I}・イベント {m["events"].Count}")) { int ii = i; Do(() => { mi = ii; selEv = null; showWorld = false; }); }
+                if (GUI.Button(r, $"{(st ? "🏁 " : "")}{m["name"].S}\n{m["w"].I}×{m["h"].I}・イベント {m["events"].Count}{(GameData.MapBal(P, m["enc"]) is GameData.Bal bb ? $"\n目安 Lv{bb.lv}" : "")}")) { int ii = i; Do(() => { mi = ii; selEv = null; showWorld = false; }); }
             }
             EditorGUILayout.EndScrollView();
         }

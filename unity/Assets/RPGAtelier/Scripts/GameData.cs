@@ -253,6 +253,32 @@ namespace RPGAtelier
         }
         public static int ExpNeed(JV a, int lv) => lv <= 1 ? 0 : (int)Rnd((8.0 * (lv - 1) * (lv - 1) + 6 * (lv - 1)) * ExpK(a == null ? "" : a["g"]["exp"].S));
 
+        // バランスの 目安 (Web 版 mapBal と おなじ 計算): 敵2体と 戦って HPの 35%いかの へりで かてる いちばん ひくい レベル
+        public struct Bal { public int lv, exp, gold, from1, next; }
+        public static Bal? MapBal(JV P, JV enc)
+        {
+            if (enc == null || enc["rate"].I <= 0 || enc["list"].Count == 0) return null;
+            var E0 = new List<JV>(); foreach (var id in enc["list"].Items) { foreach (var e in P["enemies"].Items) if (e["id"].S == id.S) { E0.Add(e); break; } }
+            if (E0.Count == 0) return null;
+            int pm = Math.Max(1, Math.Min(6, P["pmax"].I > 0 ? P["pmax"].I : 4));
+            var ids = new List<string>(); if (P["party"].Count > 0) foreach (var x in P["party"].Items) ids.Add(x.S); else if (P["actors"].Count > 0) ids.Add(P["actors"][0]["id"].S);
+            var A = new List<JV>(); foreach (var id in ids) { if (A.Count >= pm) break; foreach (var a in P["actors"].Items) if (a["id"].S == id) { A.Add(a); break; } }
+            if (A.Count == 0) return null;
+            const int N = 2; var ES = new List<JV>(); foreach (var e in E0) ES.Add(EnemyAt(e, enc["lv"].I > 0 ? enc["lv"].I : (int)e["lv"].Or(1), P["diff"].S));
+            double Avg(string k) { double s = 0; foreach (var e in ES) s += e[k].D; return s / ES.Count; }
+            double eh = Avg("hp"), ea = Avg("atk"), ed = Avg("def");
+            double Loss(int L)
+            {
+                double give = 0, take = 0, hp = 0;
+                foreach (var a in A) { give += Math.Max(1, GrowVal(a, "atk", L) - ed * 0.5); take += Math.Max(1, ea - GrowVal(a, "def", L) * 0.5); hp += GrowVal(a, "hp", L); }
+                take /= A.Count; double rounds = Math.Ceiling(eh * N / give); return rounds * take * (N + 1) / 2 / hp;
+            }
+            int lv = 1; while (lv < 99 && Loss(lv) > 0.35) lv++;
+            int exp = (int)Rnd(Avg("exp") * N), gold = (int)Rnd(Avg("gold") * N); var a0 = A[0];
+            int Fights(int l0, int l1) => exp > 0 ? (int)Math.Ceiling(Math.Max(0, ExpNeed(a0, l1) - ExpNeed(a0, l0)) / (double)exp) : 0;
+            return new Bal { lv = lv, exp = exp, gold = gold, from1 = Fights(1, lv), next = Fights(lv, lv + 1) };
+        }
+
         public static JV EnemyAt(JV e, int lv, string diff)
         {
             double r = e["gr"].S == "low" ? 0.05 : e["gr"].S == "high" ? 0.18 : 0.1;

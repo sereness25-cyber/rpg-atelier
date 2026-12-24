@@ -292,6 +292,22 @@ const enemyAt = (e, lv, diff) => {
   const base = Math.max(1, e.lv || 1), L = Math.max(1, Math.min(99, lv || base)), r = ERATE[e.gr] || 0.1, k = (1 + r * (L - 1)) / (1 + r * (base - 1)), ks = (1 + r * 0.5 * (L - 1)) / (1 + r * 0.5 * (base - 1)), d = DIFFS[diff] || DIFFS.normal;
   return { ...e, lv: L, hp: Math.max(1, Math.round((e.hp || 1) * k * d.hp)), mp: Math.round((e.mp || 0) * k), atk: Math.round((e.atk || 0) * k * d.atk), def: Math.round((e.def || 0) * k), spd: Math.round((e.spd || 0) * ks), exp: Math.round((e.exp || 0) * k * d.exp), gold: Math.round((e.gold || 0) * k * d.gold) };
 };
+// バランスの 目安: このマップの 敵と 2体ずつ 戦うとして、パーティ (はじめの 仲間・そうびなし) が HPの 35%いかの へりで かてる いちばん ひくい レベル
+const mapBal = (P, enc) => {
+  if (!enc || !(enc.rate > 0) || !(enc.list || []).length) return null;
+  const E0 = enc.list.map(id => P.enemies.find(e => e.id === id)).filter(Boolean); if (!E0.length) return null;
+  const A = (P.party && P.party.length ? P.party : P.actors.slice(0, 1).map(a => a.id)).slice(0, PMAX(P)).map(id => P.actors.find(a => a.id === id)).filter(Boolean); if (!A.length) return null;
+  const N = 2, ES = E0.map(e => enemyAt(e, enc.lv > 0 ? enc.lv : e.lv || 1, P.diff)), avg = k => ES.reduce((s, e) => s + (e[k] || 0), 0) / ES.length;
+  const eh = avg('hp'), ea = avg('atk'), ed = avg('def'), loss = L => {
+    const atk = A.map(a => growVal(a, 'atk', L)), def = A.map(a => growVal(a, 'def', L)), hp = A.reduce((s, a) => s + growVal(a, 'hp', L), 0);
+    const give = atk.reduce((s, v) => s + Math.max(1, v - ed * 0.5), 0), take = def.reduce((s, v) => s + Math.max(1, ea - v * 0.5), 0) / A.length;
+    const rounds = Math.ceil((eh * N) / give); return (rounds * take * (N + 1) / 2) / hp;
+  };
+  let lv = 1; while (lv < 99 && loss(lv) > 0.35) lv++;
+  const exp = Math.round(avg('exp') * N), gold = Math.round(avg('gold') * N), a0 = A[0];
+  const fights = (l0, l1) => exp > 0 ? Math.ceil(Math.max(0, expNeed(a0, l1) - expNeed(a0, l0)) / exp) : 0;
+  return { lv, exp, gold, from1: fights(1, lv), next: fights(lv, lv + 1), loss1: loss(1) };
+};
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newMap = (name, w = 20, h = 15, fill = 1) => ({ id: uid(), name, w, h, bgm: 'field', bbg: 'field', L0: Array(w * h).fill(fill), L1: Array(w * h).fill(0), events: [], enc: { rate: 0, list: [] } });
 // 状態異常 (戦闘の あいだだけ): [key, 名前, 色]

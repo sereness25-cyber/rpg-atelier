@@ -92,6 +92,7 @@ const Form = (o, spec, P, onCh) => {
           cv.onpointerdown = cv.onpointermove = e => { if (e.type === 'pointermove' && !e.buttons) return; const r = cv.getBoundingClientRect(); lv = Math.max(1, Math.min(99, Math.round(1 + 98 * ((e.clientX - r.left) / r.width * cv.width - 52) / (cv.width - 66)))); one('input[type=range]').value = lv; upd(); };
           setTimeout(() => { const root = row.parentNode; if (root) root.addEventListener('input', e => { if (!inp.contains(e.target)) upd(); }); upd(); }, 50);
           upd(); break; }
+        case 'mbal': { row.classList.add('wide'); const b = mapBal(P, { rate: o.rate, list: o.list, lv: o.elv }); inp = h(`<div class="mbal">${b ? `<div class="mbt">⚖️ バランスの 目安 <small>(はじめの 仲間で 敵2体と 戦うとして)</small></div><div class="gtab etab"><span style="--c:#ffd166"><small>おすすめ レベル</small><b>Lv${b.lv}${b.lv >= 99 ? '+' : ''}</b></span><span style="--c:#4aa8ff"><small>1回の けいけんち</small><b>${b.exp}</b></span><span style="--c:#ffd84a"><small>1回の お金</small><b>${b.gold}</b></span></div><p class="note">Lv1 から おすすめ レベルまで 約 <b>${b.from1}</b>回 戦う。そこから つぎの レベルまで 約 <b>${b.next}</b>回。${b.lv <= 1 ? ' (かなり やさしい マップです)' : ''}</p>` : '<p class="note">敵を えらぶと バランスの 目安が 出ます</p>'}</div>`); break; }
         case 'ebal': { row.classList.add('wide'); let plv = Math.max(1, ...P.party.map(id => (P.actors.find(a => a.id === id) || {}).lv || 1)), elv = 0, lastB = 0;
           inp = h(`<div class="ebal">
             <div class="glv"><span>敵の レベル</span><input type="range" class="er" min="1" max="99"><b class="ern"></b></div>
@@ -221,7 +222,7 @@ const worldMap = P => {
   P.maps.forEach((m, i) => { const { x, y } = box(i), th = mkc(m.w * 16, m.h * 16); drawMapTo(th.getContext('2d'), m, P); const k = Math.min((BW - 12) / th.width, (BH - 34) / th.height), tw = th.width * k, thh = th.height * k;
     c.fillStyle = m === Editor.m ? '#3a3f66' : '#262a40'; c.strokeStyle = m.id === P.start.map ? '#ffd166' : '#5a6090'; c.lineWidth = 2; c.beginPath(); c.roundRect(x, y, BW, BH, 10); c.fill(); c.stroke();
     c.imageSmoothingEnabled = true; c.drawImage(th, x + (BW - tw) / 2, y + 6 + (BH - 34 - thh) / 2, tw, thh);
-    wl.append(h(`<div class="wlab" style="left:${x}px;top:${y + BH - 30}px;width:${BW}px"><b>${m.id === P.start.map ? '🏁 ' : ''}${esc(m.name)}</b><small>${m.w}×${m.h}・イベント ${m.events.length}</small></div>`)); });
+    wl.append(h(`<div class="wlab" style="left:${x}px;top:${y + BH - 30}px;width:${BW}px"><b>${m.id === P.start.map ? '🏁 ' : ''}${esc(m.name)}</b><small>${m.w}×${m.h}・イベント ${m.events.length}${(() => { const b = mapBal(P, m.enc); return b ? `・目安 Lv${b.lv}` : ''; })()}</small></div>`)); });
   const s = sheet({ title: '🗺 ワールドの地図', body, full: true });
   cv.onclick = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; const i = P.maps.findIndex((m, j) => { const b = box(j); return mx >= b.x && mx <= b.x + BW && my >= b.y && my <= b.y + BH; }); if (i < 0) return; Editor.m = P.maps[i]; Editor.maps(); Editor.fit(true); s.close(); };
 };
@@ -609,6 +610,7 @@ const Editor = {
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
       { k: 'list', t: 'enemies', l: '出てくる敵', max: 8, when: x => x.rate > 0 },
       { k: 'elv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99, when: x => x.rate > 0 },
+      { k: '_mb', t: 'mbal', when: x => x.rate > 0 },
     ], Editor.P));
     const s = sheet({ title: 'マップの設定', body, foot: `<button class="btn danger sm" id="msDel">🗑 けす</button><button class="btn sm" id="msDup">⧉ コピー</button><button class="btn pri" id="msOk">OK</button>` });
     $('#msOk', s).onclick = () => {
