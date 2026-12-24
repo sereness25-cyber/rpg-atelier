@@ -440,7 +440,7 @@ namespace RPGAtelier
             foreach (var b in B.en)
             {
                 var e = b.e; string id = e["id"].S, aid = "@" + id;
-                if (done.Contains(id) || e["jr"].D <= 0 || Party.Count(m => m["a"].S == aid) + Res.Count(m => m["a"].S == aid) >= Math.Max(1, e["jmax"].I) || (e["jsw"].I > 0 && !st["sw"][e["jsw"].S].B)) continue; done.Add(id);
+                if (done.Contains(id) || e["jr"].D <= 0 || Party.Count(m => m["a"].S == aid) + Res.Count(m => m["a"].S == aid) >= Math.Max(1, e["jmax"].I) || !CanJoin(aid)) continue; done.Add(id);
                 if (Rand() * 100 >= e["jr"].D) continue;
                 b.rise = Now; AU.SE("heal"); await Sleep(700); await Message($"{e["name"].S}は ゆっくり おきあがると、\n" + (e["jmsg"].S != "" ? Fill(e["jmsg"].S) : "なにか いいたそうに こちらを みている…"));
                 var w = ShowMsg($"{e["name"].S}を なかまに しますか？", "", true, null);

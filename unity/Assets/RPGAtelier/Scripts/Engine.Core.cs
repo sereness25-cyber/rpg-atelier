@@ -116,8 +116,13 @@ namespace RPGAtelier
             var sk = JV.Arr(); foreach (var s in e["skills"].Items) { var o = JV.Obj(); o["s"] = s.S; o["lv"] = 1; sk.Add(o); } a["skills"] = sk; return a;
         }
         // 仲間を くわえる (いっぱいなら 酒場へ)
+        // 「仲間に できる スイッチ」が OFF なら くわわらない / くわわったら「ON に する スイッチ」 (Web 版 canJoin / joinedSw)
+        JV JoinData(string aid) => (aid != null && aid.StartsWith("@") ? EN(aid.Substring(1)) : Find(P["actors"], aid)) ?? JV.Obj();
+        bool CanJoin(string aid) { var d = JoinData(aid); return !(d["jsw"].I > 0 && !st["sw"][d["jsw"].S].B); }
         async Task AddMember(string aid, int lv, string name)
         {
+            if (!CanJoin(aid)) return;
+            if (Party.Count < PMax || Res.Count < RMax) { var d = JoinData(aid); if (d["onsw"].I > 0) { st["sw"][d["onsw"].S] = true; Refresh(); } }
             if (Party.Count >= PMax)
             {
                 if (Res.Count >= RMax) { await Message("なかまが いっぱいで くわわれなかった…"); return; }
@@ -555,8 +560,10 @@ namespace RPGAtelier
                 case "self": if (e != null) st["self"][SelfKey(e, c["k"].S)] = c["on"].B; Refresh(); return null;
                 case "join":
                     {
-                        var a = A(c["a"].S); if (a == null || Party.Any(m => m["a"].S == c["a"].S) || Res.Any(m => m["a"].S == c["a"].S)) return null;
-                        await AddMember(c["a"].S, c["lv"].I, a["name"].S); return null;
+                        var aid = c["a"].S; var a = A(aid); if (a == null) return null; bool mon = aid.StartsWith("@");
+                        int n = Party.Count(m => m["a"].S == aid) + Res.Count(m => m["a"].S == aid);
+                        if (mon ? n >= Math.Max(1, a["mon"]["jmax"].I) : n > 0) return null;
+                        await AddMember(aid, c["lv"].I > 0 ? c["lv"].I : mon ? a["lv"].I : 0, a["name"].S); return null;
                     }
                 case "leave":
                     {

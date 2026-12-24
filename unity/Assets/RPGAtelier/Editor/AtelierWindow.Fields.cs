@@ -295,6 +295,7 @@ namespace RPGAtelier.Tools
                 {
                     case "item": s = NameOf(P["items"], v.S); break;
                     case "actor": s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S); break;
+                    case "member": s = v.S.StartsWith("@") ? NameOf(P["enemies"], v.S.Substring(1)) : NameOf(P["actors"], v.S); break;
                     case "var": s = "変数" + v.I + (P["varNames"][v.S].B ? ":" + P["varNames"][v.S].S : ""); break;
                     case "sw": s = "スイッチ" + v.I + (P["swNames"][v.S].B ? ":" + P["swNames"][v.S].S : ""); break;
                     case "bool": s = v.B ? "✓" + Short(f["l"].S, 8) : null; break;
@@ -436,6 +437,11 @@ namespace RPGAtelier.Tools
                     case "sw": PopupJV(l, c, k, SwList("(えらぶ)")); break;
                     case "item": PopupJV(l, c, k, IdList("items")); break;
                     case "actor": PopupJV(l, c, k, IdList("actors", "(えらばない)")); break;
+                    case "member":
+                        {
+                            var ml = IdList("actors"); foreach (var e in P["enemies"].Items) ml.Add(("@" + e["id"].S, "モンスター: " + (e["jn"].S != "" ? e["jn"].S : e["name"].S)));
+                            PopupJV(l, c, k, ml); break;
+                        }
                     case "enemies": MultiF(l, c, k, "enemies", 6); break;
                     case "itemsM": MultiF(l, c, k, "items"); break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;

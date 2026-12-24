@@ -37,7 +37,10 @@ const ENG = (() => {
   const accOf = m => { const x = IT(m.acc); return x && x.kind === 'acc' ? x : null; };
   const skillsOf = m => ((A(m.a) || {}).skills || []).filter(s => s.lv <= m.lv).map(s => SK(s.s)).filter(Boolean);
   // 仲間を くわえる (いっぱいなら 酒場へ)
-  const addMember = async (aid, lv, name) => { if (st.party.length >= PMAX(P)) { if (RES().length >= RMAX(P)) return message('なかまが いっぱいで くわわれなかった…'); RES().push(newMember(aid, lv)); AU.se('lvup'); return message(`${name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)`); } st.party.push(newMember(aid, lv)); AU.se('lvup'); await message(`${name}が なかまに くわわった！`); };
+  const joinData = aid => (aid && aid[0] === '@' ? EN(aid.slice(1)) : P.actors.find(a => a.id === aid)) || {};
+  const canJoin = aid => { const d = joinData(aid); return !(d.jsw && !st.sw[d.jsw]); };
+  const joinedSw = aid => { const d = joinData(aid); if (d.onsw) { st.sw[d.onsw] = true; refresh(); } };
+  const addMember = async (aid, lv, name) => { if (!canJoin(aid)) return; if ((st.party.length < PMAX(P) || RES().length < RMAX(P))) joinedSw(aid); if (st.party.length >= PMAX(P)) { if (RES().length >= RMAX(P)) return message('なかまが いっぱいで くわわれなかった…'); RES().push(newMember(aid, lv)); AU.se('lvup'); return message(`${name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)`); } st.party.push(newMember(aid, lv)); AU.se('lvup'); await message(`${name}が なかまに くわわった！`); };
   const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, lv: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, wpn: '', arm: '', acc: '', tac: a.tac || 'manual' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
   // → 話しかけた相手が イラストのキャラなら その顔
@@ -214,7 +217,8 @@ const ENG = (() => {
       if (q) return; Q.push({ n, d: c.desc || '', done: false }); if (c.show !== false) { AU.se('item'); await message(`📜 クエスト「${n}」を うけた！`); }
     },
     timer: c => { st.timer = c.k === 'stop' ? null : { t: Math.max(1, c.t | 0), sw: c.sw | 0 }; },
-    join: async c => { const a = A(c.a); if (!a || st.party.some(m => m.a === c.a) || RES().some(m => m.a === c.a)) return; await addMember(c.a, c.lv, a.name); },
+    join: async c => { const a = A(c.a); if (!a) return; const n = [...st.party, ...RES()].filter(m => m.a === c.a).length;
+      if (c.a[0] === '@' ? n >= Math.max(1, a.mon.jmax | 0) : n > 0) return; await addMember(c.a, c.lv || (c.a[0] === '@' ? a.lv : 0), a.name); },
     leave: async c => { const ri = RES().findIndex(m => m.a === c.a); if (ri >= 0) { const n = stat(RES()[ri]).name; RES().splice(ri, 1); return message(`${n}が パーティから はなれた`); } const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
     heal: async () => { [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
     if: async (c, e) => { let ok = false; if (c.k === 'item') ok = (st.items[c.id] || 0) > 0; else if (c.k === 'var') { const x = V()[c.vn] | 0, y = c.val | 0; ok = { eq: x === y, ne: x !== y, ge: x >= y, le: x <= y, gt: x > y, lt: x < y }[c.cmp || 'eq']; } else if (c.k === 'self') ok = !!(e && st.self[skey(e, c.sk)]) === (c.on !== false); else if (c.k === 'timer') ok = !!st.timer; else if (c.k === 'rand') ok = Math.random() * 100 < (c.pct | 0); else if (c.k === 'dir') ok = pl.dir === (c.dir | 0); else if (c.k === 'gold') ok = st.gold >= (c.n || 0); else if (c.k === 'party') ok = st.party.some(m => m.a === c.a) || RES().some(m => m.a === c.a); else if (c.k === 'quest') { const q = (st.quests || []).find(x => x.n === (c.qn || '').trim()); ok = c.qs === 'none' ? !q : c.qs === 'doing' ? !!q && !q.done : !!q && !!q.done; } else ok = !!st.sw[c.n] === (c.on !== false); return run((c.br || [])[ok ? 0 : 1], e); },
@@ -645,7 +649,7 @@ const ENG = (() => {
   const recruit = async () => {
     if (!B.join) return; const cnt = id => [...st.party, ...RES()].filter(m => m.a === '@' + id).length, done = new Set();
     for (const b of B.en) {
-      const e = b.e; if (done.has(e.id) || !(e.jr > 0) || cnt(e.id) >= Math.max(1, e.jmax | 0) || (e.jsw && !st.sw[e.jsw])) continue; done.add(e.id); if (Math.random() * 100 >= e.jr) continue;
+      const e = b.e; if (done.has(e.id) || !(e.jr > 0) || cnt(e.id) >= Math.max(1, e.jmax | 0) || !canJoin('@' + e.id)) continue; done.add(e.id); if (Math.random() * 100 >= e.jr) continue;
       b.rise = performance.now(); AU.se('heal'); await sleep(700); await message(`${e.name}は ゆっくり おきあがると、\n${e.jmsg ? fill(e.jmsg) : 'なにか いいたそうに こちらを みている…'}`);
       const w = showMsg(`${e.name}を なかまに しますか？`, '', true), i = await choose(['はい', 'いいえ'], { cancel: false, x: W - 8, alignR: true, y: H - 60, up: true }); rmUI(w);
       if (i === 0) await addMember('@' + e.id, e.jlv || 1, e.jn || e.name); else { b.rise = 0; b.dead = performance.now(); await message(`${e.name}は すこし さみしそうに さっていった。`); }

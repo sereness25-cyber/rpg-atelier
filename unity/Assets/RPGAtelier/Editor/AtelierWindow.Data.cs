@@ -75,6 +75,10 @@ namespace RPGAtelier.Tools
             EditorGUILayout.Space(6);
             SpriteField("マップで 歩く すがた", a, "spr");
             PopupJV("はじめの さくせん", a, "tac", Pairs(L("tacs")));
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("仲間に なる スイッチ", EditorStyles.boldLabel);
+            PopupJV("この スイッチが ON の ときだけ 仲間に できる", a, "jsw", SwList("(いつでも)"));
+            PopupJV("仲間に なったら ON に する スイッチ", a, "onsw", SwList("(なし)"));
         }
 
         // 成長曲線と おぼえる わざ (仲間と、仲間に なる 敵で つかう)
@@ -150,11 +154,13 @@ namespace RPGAtelier.Tools
             EditorGUILayout.Space(6);
             EditorGUILayout.LabelField("仲間に なる", EditorStyles.boldLabel);
             IntF("たおしたあと 仲間に なりたがる 確率 (%)", e, "jr", 0, 100);
-            if (e["jr"].I > 0)
+            if (e["jr"].I <= 0) BoolF("イベントの「仲間がふえる」で 仲間に する", e, "jev");
+            if (e["jr"].I > 0) IntF("おなじ 敵が 仲間に なれる 数", e, "jmax", 1, 9);
+            PopupJV("この スイッチが ON の ときだけ 仲間に できる (戦闘でも イベントでも)", e, "jsw", SwList("(いつでも)"));
+            PopupJV("仲間に なったら ON に する スイッチ", e, "onsw", SwList("(なし)"));
+            if (e["jr"].I > 0 || e["jsw"].I > 0 || e["onsw"].I > 0 || e["jev"].B)
             {
-                IntF("おなじ 敵が 仲間に なれる 数", e, "jmax", 1, 9);
-                PopupJV("この スイッチが ON のときだけ", e, "jsw", SwList("(いつでも)"));
-                TextF("おきあがったときの ことば (からで いつもの)", e, "jmsg");
+                if (e["jr"].I > 0) TextF("おきあがったときの ことば (からで いつもの)", e, "jmsg");
                 TextF("仲間に なったときの 名前 (からで 敵の 名前)", e, "jn");
                 IntF("仲間に なったときの レベル", e, "jlv", 1, 99);
                 PopupJV("仲間に なったときの さくせん", e, "jtac", Pairs(L("tacs")));
