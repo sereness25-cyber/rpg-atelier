@@ -81,7 +81,7 @@ const Form = (o, spec, P, onCh) => {
             x.onclick = e => { e.preventDefault(); L.splice(i, 1); set(L, 1); }; r.append(s1, pc, h('<span class="note">%</span>'), s2, x); inp.append(r); });
           const ad = h('<button class="btn sm">＋ 効果を ふやす</button>'); ad.onclick = e => { e.preventDefault(); if (L.length >= 8) return toast('8こ までです'); L.push({ k: AO[0][0], p: 100, to: 'foe' }); set(L, 1); };
           inp.append(ad, h('<p class="note">どく・ねむり や 自分で つくった 状態 (バフ・デバフ) を いくつでも。「じぶんに」で つかった 人に かかります</p>')); break; }
-        case 'bool': row.classList.add('chk'); inp = h(`<input type="checkbox" ${v ? 'checked' : ''}>`); inp.onchange = () => set(inp.checked); row.prepend(inp); inp = null; break;
+        case 'bool': { row.classList.add('chk'); const cb = h(`<input type="checkbox" ${v ? 'checked' : ''}>`); cb.onchange = () => set(cb.checked); row.prepend(cb); inp = null; break; }
         case 'color': inp = h(`<input type="color" class="col" value="${esc(v || '#4ab0e0')}">`); inp.oninput = () => set(inp.value); break;
         case 'item': inp = sel([['', '(えらぶ)'], ...P.items.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
         case 'actor': inp = sel([['', '(えらぶ)'], ...P.actors.map(i => [i.id, i.name])], v); inp.onchange = () => set(inp.value); break;
