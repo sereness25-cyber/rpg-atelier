@@ -207,7 +207,7 @@ namespace RPGAtelier
 
         // ---------- つながる 地形 (data.js の tileAuto と おなじ: 水・道・砂などの ふちに となりの 地面を まぜる) ----------
         static readonly Dictionary<int, int> AC = new Dictionary<int, int> { { 6, 0 }, { 5, 1 }, { 22, 1 }, { 21, 2 }, { 3, 4 }, { 4, 4 }, { 16, 5 } };
-        static readonly Dictionary<int, int> SOFTB = new Dictionary<int, int> { { 1, 1 }, { 2, 2 }, { 24, 24 }, { 17, 17 }, { 7, 1 }, { 8, 1 } };
+        static readonly Dictionary<int, int> SOFTB = new Dictionary<int, int> { { 1, 1 }, { 2, 2 }, { 24, 24 }, { 17, 17 }, { 7, 1 }, { 8, 1 }, { 470, 470 }, { 471, 471 }, { 472, 472 }, { 473, 473 } };
         static readonly int[][] NB8 = { new[] { 0, -1 }, new[] { 1, 0 }, new[] { 0, 1 }, new[] { -1, 0 }, new[] { 1, -1 }, new[] { 1, 1 }, new[] { -1, 1 }, new[] { -1, -1 } };
         static int AcSrc(int self, int nb) { if (nb < 0 || nb == self) return 0; if (AC.TryGetValue(nb, out var h)) return h > AC[self] ? nb : 0; return SOFTB.TryGetValue(nb, out var b) ? b : 0; }
         static int AcNoise(int i, int s) => 3 + ((i * 5 + s * 7) % 4 == 0 ? 1 : 0) - ((i * 3 + s) % 5 == 0 ? 1 : 0);

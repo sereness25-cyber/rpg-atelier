@@ -74,7 +74,7 @@ const tileCv = (id, f = 0) => {
 
 // つながる 地形: 水・道・砂などの ふちに となりの 地面を まぜて しぜんに つなげる (地図の データは そのまま、描くときだけ)
 // AC = つなげる 地形と 高さ (高い ほうが ひくい ほうに はみだす) / SOFTB = はみだす 地面 (森・岩山は 草)
-const AC = { 6: 0, 5: 1, 22: 1, 21: 2, 3: 4, 4: 4, 16: 5 }, SOFTB = { 1: 1, 2: 2, 24: 24, 17: 17, 7: 1, 8: 1 }, FOAM = { 5: 1, 6: 1 };
+const AC = { 6: 0, 5: 1, 22: 1, 21: 2, 3: 4, 4: 4, 16: 5 }, SOFTB = { 1: 1, 2: 2, 24: 24, 17: 17, 7: 1, 8: 1, 470: 470, 471: 471, 472: 472, 473: 473 }, FOAM = { 5: 1, 6: 1 };
 const acSrc = (self, nb) => nb == null || nb < 0 || nb === self ? 0 : AC[nb] != null ? (AC[nb] > AC[self] ? nb : 0) : (SOFTB[nb] || 0);
 const acNoise = (i, s) => 3 + ((i * 5 + s * 7) % 4 === 0 ? 1 : 0) - ((i * 3 + s) % 5 === 0 ? 1 : 0);
 // どの ピクセルを どの となりから とるか (-1 = じぶん)。s: 上右下左の となり、d: 右上 右下 左下 左上
@@ -96,7 +96,7 @@ const tileAuto = (id, f, n) => {
   const s = [0, 1, 2, 3].map(k => acSrc(id, n[k])), d = [4, 5, 6, 7].map(k => acSrc(id, n[k]));
   if (!s.some(Boolean) && !d.some(Boolean)) return tileCv(id, f);
   const t = TILES[id], ff = t.anim ? f % t.anim : 0, key = id + ':' + ff + ':' + s.join(',') + ':' + d.join(','); let c = ACC.get(key); if (c) return c;
-  c = mkc(TS, TS); const x = c.getContext('2d'); x.drawImage(tileCv(id, ff), 0, 0); const im = x.getImageData(0, 0, TS, TS), src = [...s, ...d].map(k => k ? tileCv(k, ff).getContext('2d').getImageData(0, 0, TS, TS).data : null);
+  c = mkc(TS, TS); const x = c.getContext('2d'); x.drawImage(tileCv(id, ff), 0, 0); const im = x.getImageData(0, 0, TS, TS), src = [...s, ...d].map(k => { if (!k) return null; const sc = tileCv(k, ff); if (sc.width === TS) return sc.getContext('2d').getImageData(0, 0, TS, TS).data; const q = mkc(TS, TS), qx = q.getContext('2d'); qx.drawImage(sc, 0, 0, TS, TS); return qx.getImageData(0, 0, TS, TS).data; });
   const bs = s.map(Boolean), ds = d.map(Boolean), band = new Uint8Array(256);
   for (let yy = 0; yy < 16; yy++) for (let xx = 0; xx < 16; xx++) { const k = acPick(xx, yy, bs, ds); if (k < 0) continue; band[yy * 16 + xx] = 1; const i = (yy * 16 + xx) * 4, q = src[k]; im.data[i] = q[i]; im.data[i + 1] = q[i + 1]; im.data[i + 2] = q[i + 2]; im.data[i + 3] = 255; }
   if (FOAM[id]) for (let yy = 0; yy < 16; yy++) for (let xx = 0; xx < 16; xx++) { if (band[yy * 16 + xx]) continue; const nb = (xx > 0 && band[yy * 16 + xx - 1]) || (xx < 15 && band[yy * 16 + xx + 1]) || (yy > 0 && band[(yy - 1) * 16 + xx]) || (yy < 15 && band[(yy + 1) * 16 + xx]); if (!nb) continue; const i = (yy * 16 + xx) * 4; im.data[i] = Math.round(im.data[i] * 0.4 + 230 * 0.6); im.data[i + 1] = Math.round(im.data[i + 1] * 0.4 + 244 * 0.6); im.data[i + 2] = Math.round(im.data[i + 2] * 0.4 + 255 * 0.6); }
