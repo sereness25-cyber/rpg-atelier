@@ -658,6 +658,31 @@ namespace RPGAtelier
             var L = new List<string>(); if (r["gold"].I > 0) L.Add($"{r["gold"].I}{GN()}"); if (r["exp"].I > 0) L.Add($"{TM("exp")} {r["exp"].I}");
             var it = IT(r["rid"].S); if (it != null) L.Add(it["name"].S + (r["rn"].I > 1 ? "×" + r["rn"].I : "")); return L.Count > 0 ? string.Join("、", L) : "なし";
         }
+        bool IsWanted(JV r) => r["c"].S == "kill" && r["wanted"].B && EN(r["en"].S) != null;
+        List<JV> WantedHere() => P["reqs"].Items.Where(r => IsWanted(r) && ReqSt(r) == "on" && (r["wmap"].S == "" || r["wmap"].S == st["map"].S)).ToList();
+        // 手配書の はり紙
+        UIEl Poster(JV r)
+        {
+            var e = EN(r["en"].S); var mp = r["wmap"].S != "" ? P["maps"].Items.FirstOrDefault(m => m["id"].S == r["wmap"].S) : null;
+            var u = new UIEl();
+            u.draw = () =>
+            {
+                float w = Math.Min(W - 40, 130), x0 = (float)Math.Round((W - w) / 2), h = Math.Min(H - 66, (float)Math.Round(w * 1.4)), y0 = Math.Max(4, (float)Math.Round((H - 62 - h) / 2));
+                Gfx.Rect(x0 - 2, y0 - 2, w + 4, h + 4, "#5a3a1a"); Gfx.Rect(x0, y0, w, h, "#ead6a4");
+                for (int i = 0; i < 9; i++) Gfx.Rect(x0 + (i * 37) % (w - 6), y0 + (i * 53) % (h - 6), 3, 2, "#d8bf86");
+                Tx("WANTED", W / 2f, y0 + 4, "#5a2a0a", 15, 1); Gfx.Rect(x0 + 10, y0 + 22, w - 20, 1, "#5a2a0a");
+                float S = Math.Max(40, Math.Min(w - 24, h - (mp != null ? 80 : 68))); var img = e != null ? G.Enemy(e) : null; if (img != null) Gfx.Img(img, W / 2f - S / 2, y0 + 27, S, S, 1, false);
+                Tx(e != null ? e["name"].S : "？", W / 2f, y0 + 30 + S, "#2a1a0a", 10, 1); Tx($"賞金 {r["gold"].I} {GN()}", W / 2f, y0 + 43 + S, "#a01a0a", 11, 1);
+                if (mp != null) Tx($"{mp["name"].S} に あらわれる", W / 2f, y0 + h - 10, "#5a3a1a", 8, 1);
+            };
+            return u;
+        }
+        async Task WantedJob(JV r)
+        {
+            busy = true; AU.SE("buzz"); flashA = 0.5f; var e = EN(r["en"].S); await Message($"⚠ 手配中の {e["name"].S}が あらわれた！");
+            var res = await Battle(new List<string> { r["en"].S }, new BO { esc = !r["wnoesc"].B, boss = true, bg = map["bbg"].S }); busy = false;
+            if (res == "lose") await GameOver(); else if (ReqSt(r) == "ready") { AU.SE("item"); await Message($"🎯 {e["name"].S}を たおした！\nけいじばんで ほうこくしよう。"); }
+        }
         async Task ReqGive(JV r)
         {
             int g = r["gold"].I, x = r["exp"].I, rn = Math.Max(1, r["rn"].I); var it = IT(r["rid"].S); var lv = new List<string>();

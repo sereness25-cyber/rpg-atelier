@@ -721,7 +721,16 @@ namespace RPGAtelier.Tools
             PopupJV("たっせいの じょうけん", o, "c", REQ_C.Select(x => ((JV)x.Item1, x.Item2)).ToList());
             string c = o["c"].S;
             if (c == "item") { PopupJV("あつめる アイテム", o, "it", IdList("items")); IntF("いくつ", o, "n", 1, 999); BoolF("ほうこくすると アイテムを わたす (なくなる)", o, "take"); }
-            else if (c == "kill") { PopupJV("たおす モンスター", o, "en", IdList("enemies")); IntF("いくつ", o, "n", 1, 999); }
+            else if (c == "kill")
+            {
+                PopupJV("たおす モンスター", o, "en", IdList("enemies")); IntF("いくつ", o, "n", 1, 999);
+                BoolF("🎯 手配書に する (WANTED の はり紙・うけると その マップに あらわれる)", o, "wanted");
+                if (o["wanted"].B)
+                {
+                    var mo = new List<(JV, string)> { ("", "どこでも (敵が でる マップ)") }; foreach (var mp in P["maps"].Items) mo.Add((mp["id"].S, mp["name"].S)); PopupJV("あらわれる マップ", o, "wmap", mo);
+                    IntF("出やすさ (戦闘の なんパーセントが この敵に なるか・からで 25)", o, "wp", 0, 100); BoolF("にげられない", o, "wnoesc");
+                }
+            }
             else if (c == "sw") SwPopup("スイッチ", o, "sw", "(えらぶ)");
             EditorGUILayout.Space(4); EditorGUILayout.LabelField("ごほうび", EditorStyles.boldLabel);
             IntF("お金", o, "gold", 0, 9999999); IntF("経験値 (仲間 みんなに)", o, "exp", 0, 9999999);

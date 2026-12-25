@@ -428,8 +428,11 @@ namespace RPGAtelier
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
             var en = map["enc"]; var q = EncSrc(); int rate = Math.Min(3, q["rate"].I);
-            if (!dbgNoEnc && rate > 0 && !(ReferenceEquals(q, en) && en["sym"].B) && EncOk(en) && EncOk(q) && EncHas(q) && Rand() < ENC[rate])
+            var WT = dbgNoEnc ? new List<JV>() : WantedHere(); bool norm = !dbgNoEnc && rate > 0 && !(ReferenceEquals(q, en) && en["sym"].B) && EncOk(en) && EncOk(q) && EncHas(q);
+            if (!norm && WT.Any(r => r["wmap"].S != "") && Rand() < 1 / 30.0) { Guard(WantedJob(WT.First(r => r["wmap"].S != ""))); return; }
+            if (norm && Rand() < ENC[rate])
             {
+                var wr = WT.FirstOrDefault(r => Rand() * 100 < (r["wp"].I > 0 ? r["wp"].I : 25)); if (wr != null) { Guard(WantedJob(wr)); return; }
                 var ids = EncPick(q, 1 + (int)Math.Floor(Rand() * Math.Min(3, 1 + st["steps"].I % 3)));
                 if (ids != null && ids.Count > 0) Guard(EncounterJob(ids));
             }
@@ -588,14 +591,16 @@ namespace RPGAtelier
                         if (!st["reqs"].IsObj) st["reqs"] = JV.Obj(); var R = st["reqs"]; string ttl = c["title"].S != "" ? c["title"].S : "依頼の けいじばん";
                         for (;;)
                         {
-                            int i = await Choose(L.Select(r => { string s0 = ReqSt(r); return new CI { t = (s0 == "ready" ? "❗ " : s0 == "on" ? "・" : s0 == "done" ? "✓ " : "　") + r["name"].S, r = s0 == "ready" ? "ほうこく" : s0 == "on" ? ReqProg(r) : s0 == "done" ? "おわり" : "", h = r["desc"].S != "" ? r["desc"].S : ReqGoal(r) }; }).ToList(), new CO { x = 12, y = 30, w = 216, title = ttl, rows = 6, help = true });
+                            int i = await Choose(L.Select(r => { string s0 = ReqSt(r); return new CI { t = (s0 == "ready" ? "❗ " : s0 == "on" ? "・" : s0 == "done" ? "✓ " : "　") + (IsWanted(r) ? "🎯" : "") + r["name"].S, r = s0 == "ready" ? "ほうこく" : s0 == "on" ? ReqProg(r) : s0 == "done" ? "おわり" : IsWanted(r) ? $"{r["gold"].I}{GN()}" : "", h = r["desc"].S != "" ? r["desc"].S : ReqGoal(r) }; }).ToList(), new CO { x = 12, y = 30, w = 216, title = ttl, rows = 6, help = true });
                             if (i < 0) return null;
                             var r1 = L[i]; string s = ReqSt(r1), id = r1["id"].S;
                             if (s == "done") { await Message($"「{r1["name"].S}」は もう おわった 依頼だ。"); continue; }
                             if (s == "on") { await Message($"「{r1["name"].S}」\n{ReqGoal(r1)}  (いま {ReqProg(r1)})"); continue; }
                             if (s == "new")
                             {
-                                if (!await AskYN($"「{r1["name"].S}」\n{ReqGoal(r1)}\nごほうび: {ReqRw(r1)}")) continue;
+                                var pu = IsWanted(r1) ? Poster(r1) : null; if (pu != null) UI.Add(pu);
+                                bool yes = await AskYN(pu != null ? $"「{r1["name"].S}」\n{(r1["desc"].S != "" ? r1["desc"].S : ReqGoal(r1))}\nこの 手配書を うけますか？" : $"「{r1["name"].S}」\n{ReqGoal(r1)}\nごほうび: {ReqRw(r1)}");
+                                if (pu != null) RmUI(pu); if (!yes) continue;
                                 int c0 = R[id].IsObj ? R[id]["c"].I : 0; var o = JV.Obj(); o["s"] = "on"; o["k0"] = st["book"][r1["en"].S].I; o["c"] = c0; R[id] = o;
                                 if (!st["quests"].IsArr) st["quests"] = JV.Arr(); var q = st["quests"].Items.FirstOrDefault(x => x["n"].S == r1["name"].S);
                                 if (q != null) { q["done"] = false; q["rq"] = id; } else { q = JV.Obj(); q["n"] = r1["name"].S; q["d"] = (r1["desc"].S != "" ? r1["desc"].S + "\n" : "") + ReqGoal(r1); q["done"] = false; q["rq"] = id; st["quests"].Add(q); }

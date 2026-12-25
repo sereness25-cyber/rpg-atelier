@@ -497,7 +497,7 @@ const SELFK = [['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']];
 const STATK = [['hp', 'さいだいHP'], ['mp', 'さいだいMP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ']];
 const TINTK = [['normal', 'ふつう'], ['night', '夜'], ['evening', '夕方'], ['sepia', 'セピア (むかし)'], ['dark', 'くらい'], ['red', '赤い (きけん)']];
 const REQ_C = [['item', 'アイテムを あつめて とどける'], ['kill', 'モンスターを たおす'], ['sw', 'スイッチが ONに なる'], ['none', 'イベントで きめる (「クエスト」コマンドの たっせい)']];
-const reqTxt = (P, r) => r.c === 'item' ? `${(P.items.find(i => i.id === r.it) || { name: '？' }).name}を ${r.n || 1}こ` : r.c === 'kill' ? `${(P.enemies.find(e => e.id === r.en) || { name: '？' }).name}を ${r.n || 1}たい` : (REQ_C.find(c => c[0] === r.c) || ['', ''])[1];
+const reqTxt = (P, r) => r.wanted && r.c === 'kill' ? `🎯 手配: ${(P.enemies.find(e => e.id === r.en) || { name: '？' }).name} (賞金 ${r.gold | 0})` : r.c === 'item' ? `${(P.items.find(i => i.id === r.it) || { name: '？' }).name}を ${r.n || 1}こ` : r.c === 'kill' ? `${(P.enemies.find(e => e.id === r.en) || { name: '？' }).name}を ${r.n || 1}たい` : (REQ_C.find(c => c[0] === r.c) || ['', ''])[1];
 const QOPS = [['add', 'うける'], ['done', 'たっせい'], ['del', 'けす']];
 const QSTATE = [['done', 'たっせいした'], ['doing', 'うけていて まだ'], ['none', 'まだ うけていない']];
 const WEATHERK = [['none', 'なし'], ['rain', '雨'], ['storm', 'あらし'], ['snow', '雪']];
@@ -1145,6 +1145,8 @@ const Editor = {
         { t: 'hdr', l: 'かまえている あいだの 特殊効果' }, ...TR_F(() => true), { t: 'hdr', l: 'この 構えが つかえる キャラ・職業は、仲間 / 職業の 設定で えらびます' }],
       reqs: [{ k: 'name', t: 'text', l: '依頼の 名前' }, { k: 'desc', t: 'text', l: 'せつめい (だれからの おねがい など)' }, { k: 'c', t: 'sel', l: 'たっせいの じょうけん', opts: REQ_C, wide: true },
         { k: 'it', t: 'sel', l: 'あつめる アイテム', opts: () => Editor.P.items.map(i => [i.id, i.name]), when: x => x.c === 'item' }, { k: 'en', t: 'sel', l: 'たおす モンスター', opts: () => Editor.P.enemies.map(e => [e.id, e.name]), when: x => x.c === 'kill' },
+        { k: 'wanted', t: 'bool', l: '🎯 手配書に する (WANTED の はり紙・うけると その マップに あらわれる)', wide: true, when: x => x.c === 'kill' }, { k: 'wmap', t: 'sel', l: 'あらわれる マップ', opts: () => [['', 'どこでも (敵が でる マップ)'], ...Editor.P.maps.map(m => [m.id, m.name])], when: x => x.c === 'kill' && x.wanted },
+        { k: 'wp', t: 'num', l: '出やすさ (戦闘の なんパーセントが この敵に なるか・からで 25)', min: 1, max: 100, when: x => x.c === 'kill' && x.wanted }, { k: 'wnoesc', t: 'bool', l: 'にげられない', when: x => x.c === 'kill' && x.wanted },
         { k: 'n', t: 'num', l: 'いくつ', min: 1, max: 999, when: x => x.c === 'item' || x.c === 'kill' }, { k: 'take', t: 'bool', l: 'ほうこくすると アイテムを わたす (なくなる)', when: x => x.c === 'item' }, { k: 'sw', t: 'sw', l: 'スイッチ', when: x => x.c === 'sw' },
         { t: 'hdr', l: 'ごほうび' }, { k: 'gold', t: 'num', l: 'お金', min: 0, max: 9999999 }, { k: 'exp', t: 'num', l: '経験値 (仲間 みんなに)', min: 0, max: 9999999 },
         { k: 'rid', t: 'sel', l: 'アイテム', opts: () => [['', 'なし'], ...Editor.P.items.map(i => [i.id, i.name])] }, { k: 'rn', t: 'num', l: 'アイテムの 数 (からで 1)', min: 1, max: 99, when: x => !!x.rid }, { k: 'rsw', t: 'sw', l: 'ほうこくしたら ONに する スイッチ' },

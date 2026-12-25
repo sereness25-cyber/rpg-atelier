@@ -298,7 +298,12 @@ const ENG = (() => {
     if (st.flying) return;
     const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
     if (st.riding) return;
-    const en = map.enc || {}, q = encSrc(); if (!dbg.noenc && q.rate > 0 && !(q === en && en.sym) && encOk(en) && encOk(q) && encHas(q) && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][q.rate]) {
+    const en = map.enc || {}, q = encSrc(), WT = dbg.noenc ? [] : wantedHere(), norm = !dbg.noenc && q.rate > 0 && !(q === en && en.sym) && encOk(en) && encOk(q) && encHas(q);
+    const wBattle = r => guard((async () => { busy = true; AU.se('buzz'); flashA = 0.5; await message(`⚠ 手配中の ${EN(r.en).name}が あらわれた！`); const res = await battle([r.en], { esc: !r.wnoesc, boss: true, bg: q.bbg || map.bbg }); busy = false; if (res === 'lose') await gameOver(); else if (reqSt(r) === 'ready') { AU.se('item'); await message(`🎯 ${EN(r.en).name}を たおした！\nけいじばんで ほうこくしよう。`); } })());
+    const wPick = () => WT.find(r => Math.random() * 100 < (r.wp > 0 ? r.wp : 25));
+    if (!norm && WT.some(r => r.wmap) && Math.random() < 1 / 30) wBattle(WT.find(r => r.wmap));
+    else if (norm && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][q.rate]) {
+      const wr = wPick(); if (wr) { wBattle(wr); return; }
       const ids = encPick(q, 1 + Math.floor(Math.random() * Math.min(3, 1 + (st.steps % 3))));
       if (ids && ids.length) guard((async () => { busy = true; const r = await battle(ids, { esc: true, bg: q.bbg || map.bbg }); busy = false; if (r === 'lose') await gameOver(); })());
     }
@@ -379,11 +384,11 @@ const ENG = (() => {
       const L = (P.reqs || []).filter(r => !(c.rs || []).length || c.rs.includes(r.id)); if (!L.length) { await message('いまは 依頼が ない。'); return; }
       const R = st.reqs || (st.reqs = {}), ttl = c.title || '依頼の けいじばん';
       for (;;) {
-        const i = await choose(L.map(r => { const s = reqSt(r); return { t: { ready: '❗ ', on: '・', done: '✓ ', new: '　' }[s] + r.name, r: s === 'ready' ? 'ほうこく' : s === 'on' ? reqProg(r) : s === 'done' ? 'おわり' : '', h: r.desc || reqGoal(r) }; }), { x: 12, y: 30, w: 216, title: ttl, rows: 6, help: true }); if (i < 0) return;
+        const i = await choose(L.map(r => { const s = reqSt(r); return { t: { ready: '❗ ', on: '・', done: '✓ ', new: '　' }[s] + (isWanted(r) ? '🎯' : '') + r.name, r: s === 'ready' ? 'ほうこく' : s === 'on' ? reqProg(r) : s === 'done' ? 'おわり' : isWanted(r) ? `${r.gold | 0}${GN()}` : '', h: r.desc || reqGoal(r) }; }), { x: 12, y: 30, w: 216, title: ttl, rows: 6, help: true }); if (i < 0) return;
         const r = L[i], s = reqSt(r);
         if (s === 'done') { await message(`「${r.name}」は もう おわった 依頼だ。`); continue; }
         if (s === 'on') { await message(`「${r.name}」\n${reqGoal(r)}  (いま ${reqProg(r)})`); continue; }
-        if (s === 'new') { if (!(await askYN(`「${r.name}」\n${reqGoal(r)}\nごほうび: ${reqRw(r)}`))) continue;
+        if (s === 'new') { const pu = isWanted(r) ? poster(r) : null; if (pu) UI.push(pu); const yes = await askYN(pu ? `「${r.name}」\n${r.desc || reqGoal(r)}\nこの 手配書を うけますか？` : `「${r.name}」\n${reqGoal(r)}\nごほうび: ${reqRw(r)}`); if (pu) rmUI(pu); if (!yes) continue;
           R[r.id] = { s: 'on', k0: (st.book || {})[r.en] | 0, c: R[r.id] ? R[r.id].c | 0 : 0 }; const Q = st.quests || (st.quests = []); let q = Q.find(x => x.n === r.name);
           if (q) { q.done = false; q.rq = r.id; } else Q.push({ n: r.name, d: (r.desc ? r.desc + '\n' : '') + reqGoal(r), done: false, rq: r.id }); AU.se('item'); await message(`📜 依頼「${r.name}」を うけた！`); continue; }
         // ほうこく
@@ -761,6 +766,15 @@ const ENG = (() => {
   const reqSt = r => { const q = (st.reqs || {})[r.id]; if (!q) return 'new'; if (q.s === 'done') return r.again ? 'new' : 'done'; return reqHave(r) >= reqNeed(r) ? 'ready' : 'on'; };
   const reqGoal = r => r.c === 'item' ? `${(IT(r.it) || { name: '？' }).name}を ${reqNeed(r)}こ とどける` : r.c === 'kill' ? `${(EN(r.en) || { name: '？' }).name}を ${reqNeed(r)}たい たおす` : r.desc || 'おねがいを はたす';
   const reqRw = r => [r.gold > 0 && `${r.gold}${GN()}`, r.exp > 0 && `${TM('exp')} ${r.exp}`, IT(r.rid) && IT(r.rid).name + ((r.rn | 0) > 1 ? '×' + r.rn : '')].filter(Boolean).join('、') || 'なし';
+  const isWanted = r => r.c === 'kill' && r.wanted && EN(r.en);
+  const wantedHere = () => (P.reqs || []).filter(r => isWanted(r) && reqSt(r) === 'on' && (!r.wmap || r.wmap === st.map));
+  const poster = r => { const e = EN(r.en), mp = r.wmap && P.maps.find(m => m.id === r.wmap); return { draw: c => {
+    const w = Math.min(W - 40, 130), x0 = Math.round((W - w) / 2), h = Math.min(H - 66, Math.round(w * 1.4)), y0 = Math.max(4, Math.round((H - 62 - h) / 2)); c.fillStyle = '#5a3a1a'; c.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); c.fillStyle = '#ead6a4'; c.fillRect(x0, y0, w, h);
+    c.fillStyle = '#d8bf86'; for (let i = 0; i < 9; i++) c.fillRect(x0 + ((i * 37) % (w - 6)), y0 + ((i * 53) % (h - 6)), 3, 2);
+    tx(c, 'WANTED', W / 2, y0 + 4, '#5a2a0a', 15, 'center'); c.fillStyle = '#5a2a0a'; c.fillRect(x0 + 10, y0 + 22, w - 20, 1);
+    const img = e && enemyCv(e, P), S = Math.max(40, Math.min(w - 24, h - (mp ? 80 : 68))); if (img) { c.save(); c.imageSmoothingEnabled = img.width > 64; c.drawImage(img, W / 2 - S / 2, y0 + 27, S, S); c.restore(); }
+    tx(c, e ? e.name : '？', W / 2, y0 + 30 + S, '#2a1a0a', 10, 'center'); tx(c, `賞金 ${r.gold | 0} ${GN()}`, W / 2, y0 + 43 + S, '#a01a0a', 11, 'center');
+    if (mp) tx(c, `${mp.name} に あらわれる`, W / 2, h - 10 + y0, '#5a3a1a', 8, 'center'); } }; };
   const reqGive = async r => {
     const g = r.gold | 0, x = r.exp | 0, it = IT(r.rid), rn = Math.max(1, r.rn | 0), lv = [];
     if (g) st.gold += g; if (it) st.items[it.id] = (st.items[it.id] || 0) + rn; if (r.rsw) st.sw[r.rsw] = true;
