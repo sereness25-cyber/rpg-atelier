@@ -261,7 +261,7 @@ const ORIENTS = [['', 'おまかせ (スマホの 向きに あわせる)'], ['p
 const EXM = ['', '♪', 'anger', 'tear', '！', 'sweat', 'blush', '…', '♪', '…', '…', '…', 'sweat', 'anger', '！', '♪'];
 const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ', 'ウインク', 'よこめ', 'しらけ', '目をとじる', '青ざめる', 'いたい', 'さけぶ', 'にやり'];
 // 表情 8〜15 の 絵が ある キャラ
-const PEX2 = new Set(['suitman', 'coatlady', 'craftsman', 'apgirl', 'hoodboy', 'hoodgirl', 'silverboy', 'capgirl']);
+const PEX2 = new Set(['suitman', 'coatlady', 'craftsman', 'apgirl', 'hoodboy', 'hoodgirl', 'silverboy', 'capgirl', 'alchemist', 'baker', 'bard', 'bookgirl', 'carpenter', 'catmaid', 'cook', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'farmgirl', 'fisher', 'florist', 'forestboy', 'fruit', 'grandma', 'grandpa', 'hero', 'lady', 'mayor', 'merchant', 'miner', 'monk', 'ninja', 'nun', 'pinkwitch', 'pirate', 'postman', 'priest', 'prince', 'queen', 'ranger', 'rogue', 'sage', 'sailor', 'samurai', 'squire', 'sunny', 'tailor', 'traveler', 'villageboy', 'waitress', 'wintergirl', 'witch']);
 const exHas = (k, i) => !i || (i < 8 ? PEX : PEX2).has(k);
 const PEX = new Set(['craftsman', 'apgirl', 'suitman', 'coatlady', 'hoodboy', 'hoodgirl', 'alchemist', 'cook', 'bard', 'waitress', 'forestboy', 'carpenter', 'catmaid', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'fisher', 'florist', 'fruit', 'sunny', 'grandma', 'grandpa', 'squire', 'postman', 'monk', 'farmgirl', 'ninja', 'pirate', 'queen', 'bard', 'baker', 'hero', 'witch', 'merchant', 'priest', 'prince', 'ranger', 'sage', 'sailor', 'samurai']);
 const hasEx = k => !!k && k.startsWith('pc:') && (PEX.has(k.slice(3)) || PEX2.has(k.slice(3)));
