@@ -1357,7 +1357,8 @@ const ENG = (() => {
     const pf = gs.some(g => P2(g, 5)); if (pf && !padFast) toggleFast(); padFast = pf;
     for (const k of now) if (!padOld.has(k)) down(k); for (const k of padOld) if (!now.has(k)) up(k); padOld.clear(); now.forEach(k => padOld.add(k));
   };
-  const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; padPoll(); update(dt); render(); raf = requestAnimationFrame(loop); };
+  let loopErr = 0;
+  const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; try { padPoll(); update(dt); render(); } catch (e) { console.error(e); if (!loopErr++ && opts.test && typeof toast === 'function') toast('⚠ エラー: ' + ((e && e.message) || e)); } raf = requestAnimationFrame(loop); };
   const fit = () => { const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1); let w = box.width, h = w * H / W; if (h > box.height) { h = box.height; w = h * W / H; } cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W; };
 
   return {
@@ -1365,7 +1366,7 @@ const ENG = (() => {
     start: async (proj, el, o = {}) => {
       P = proj; opts = o; alive = true; fast = false; waiters = []; held.clear(); UI = []; B = null; fadeA = 0; flashA = 0; mode = 'title';
       cv = el.querySelector('canvas'); cx = cv.getContext('2d'); buf = mkc(W * K, H * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
-      SC.clear(); EC.clear(); await loadImgs(P); try { await document.fonts.load('10px "DotGothic16"', 'あア'); } catch {}
+      SC.clear(); EC.clear(); await loadImgs(P); try { await Promise.race([document.fonts.load('10px "DotGothic16"', 'あア'), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
       last = performance.now(); raf = requestAnimationFrame(loop);
       if (o.resume) { try { st = JSON.parse(o.resume); } catch (e) { st = newGame(); } if (!P.maps.find(m => m.id === st.map)) { st.map = P.start.map; st.x = P.start.x; st.y = P.start.y; } guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
