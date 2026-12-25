@@ -124,7 +124,7 @@ namespace RPGAtelier
         readonly HashSet<string> padNow = new HashSet<string>(), padOld = new HashSet<string>();
         void PollPad()
         {
-            Pad.Read(padNow);
+            Pad.Read(padNow); ReadTouch(padNow);
             foreach (var k in padNow) if (!padOld.Contains(k)) { if (k == "fast") ToggleFast(); else Down(k); }
             foreach (var k in padOld) if (!padNow.Contains(k) && k != "fast") Up(k);
             padOld.Clear(); padOld.UnionWith(padNow);
@@ -247,7 +247,7 @@ namespace RPGAtelier
                 return;
             }
             if (ev.type != EventType.Repaint || !alive || G == null) return;
-            UpdateView(); Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1; Gfx.SetTheme(P["winTheme"].S, P["winA"].I, P["winSq"].B);
+            UpdateView(); Gfx.Fit(Screen.width, Mathf.RoundToInt(Screen.height - PadZone)); Gfx.Alpha = 1; Gfx.SetTheme(P["winTheme"].S, P["winA"].I, P["winSq"].B);
             GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
             float bx = Gfx.OX, by = Gfx.OY;
             if (shakeT > 0) { Gfx.OX += Mathf.Round(((float)Rand() - 0.5f) * 6 * Gfx.S); Gfx.OY += Mathf.Round(((float)Rand() - 0.5f) * 4 * Gfx.S); }
@@ -275,6 +275,7 @@ namespace RPGAtelier
                 if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));
             }
             finally { GUI.EndClip(); Gfx.OX = bx; Gfx.OY = by; }
+            DrawTouchPad();
         }
         void DrawMap()
         {

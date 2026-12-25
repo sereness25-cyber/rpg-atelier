@@ -24,7 +24,7 @@ namespace RPGAtelier
         static int BY => Math.Max(0, (int)Math.Round((H - H0) * 0.55));
         void UpdateView()
         {
-            string o = P["orient"].S; float asp = (float)Screen.height / Math.Max(1, Screen.width); int h = H0;
+            string o = P["orient"].S; float asp = (Screen.height - PadZone) / Math.Max(1, Screen.width); int h = H0;
             if (o != "land" && asp > (float)H0 / W * 1.08f) h = Mathf.RoundToInt(W * asp); else if (o == "port") h = Mathf.RoundToInt(W * 16f / 9f);
             H = Gfx.H = h; VH = Mathf.CeilToInt(h / (float)TS);
         }

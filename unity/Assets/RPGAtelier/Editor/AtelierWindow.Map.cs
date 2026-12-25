@@ -9,7 +9,7 @@ namespace RPGAtelier.Tools
 {
     public partial class AtelierWindow
     {
-        int mi, layer, tool, curTile = 1; float zoom = 2; bool grid = true;
+        int mi, layer, tool, curTile = 1; float zoom = 2; bool grid = true, showView; Vector2Int? viewC;
         JV selEv; int selPage; Vector2Int? selCell; bool movePushed;
         EventEditWindow editWin; static JV evClip, pageClip;
         Vector2Int? dragStart; Vector2Int dragCur; bool dragging, movingEv;
@@ -75,7 +75,7 @@ namespace RPGAtelier.Tools
         void ZoomRow()
         {
             EditorGUILayout.BeginHorizontal();
-            GUILayout.Label("大きさ", GUILayout.Width(40)); zoom = GUILayout.HorizontalSlider(zoom, 1, 4); grid = GUILayout.Toggle(grid, "線", GUILayout.Width(36));
+            GUILayout.Label("大きさ", GUILayout.Width(40)); zoom = GUILayout.HorizontalSlider(zoom, 1, 4); grid = GUILayout.Toggle(grid, "線", GUILayout.Width(36)); showView = GUILayout.Toggle(showView, new GUIContent("📐", "ゲームで 見える はんい (クリックした ところが まんなか)"), GUILayout.Width(40));
             EditorGUILayout.EndHorizontal();
         }
         void EndPick() { pickTarget = null; tab = pickBackTab; mi = pickBackMap; if (editWin != null) editWin.Focus(); }
@@ -360,6 +360,16 @@ namespace RPGAtelier.Tools
                 }
                 // 敵の エリア
                 foreach (var a in map["enc"]["areas"].Items) { if (a["w"].I <= 0 || a["h"].I <= 0) continue; var col = a["rate"].I > 0 ? new Color(1, 0.35f, 0.35f, 0.9f) : new Color(0.47f, 0.86f, 0.55f, 0.9f); var r = new Rect(area.x + a["x"].I * ts, area.y + a["y"].I * ts, a["w"].I * ts, a["h"].I * ts); EditorGUI.DrawRect(r, new Color(col.r, col.g, col.b, 0.08f)); Frame(r, col, 1); GUI.Label(new Rect(r.x + 2, r.y, r.width, 16), (a["rate"].I > 0 ? "👾 " : "🛡 ") + a["name"].S, new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = col } }); }
+                if (showView)
+                {   // ゲームで 見える はんい (よこ 15×11 / たて 15×24)
+                    string o = P["orient"].S; var vc = viewC ?? (P["start"]["map"].S == map["id"].S ? new Vector2Int(P["start"]["x"].I, P["start"]["y"].I) : new Vector2Int(w / 2, h / 2));
+                    foreach (var (k, vw, vh, col, lb) in new[] { ("land", 15, 11, new Color(0.35f, 0.78f, 1f), "🖥 よこ向き"), ("port", 15, 24, new Color(1f, 0.78f, 0.27f), "📱 たて向き") })
+                    {
+                        if (o != "" && o != k) continue;
+                        int vx = Mathf.Max(0, Mathf.Min(Mathf.Max(0, w - vw), vc.x - vw / 2)), vy = Mathf.Max(0, Mathf.Min(Mathf.Max(0, h - vh), vc.y - vh / 2));
+                        var r = new Rect(area.x + vx * ts, area.y + vy * ts, vw * ts, vh * ts); Frame(r, col, 2); GUI.Label(new Rect(r.x + 3, r.y + 1, 120, 16), lb, new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = col } });
+                    }
+                }
                 if (areaPick != null && dragging && dragStart != null) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), Color.yellow, 2); }
                 // スタート地点
                 if (P["start"]["map"].S == map["id"].S) { var r = new Rect(area.x + P["start"]["x"].I * ts, area.y + P["start"]["y"].I * ts, ts, ts); Frame(r, new Color(0.3f, 1, 0.4f), 2); GUI.Label(r, "S", new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.3f, 1, 0.4f) } }); }
@@ -372,6 +382,7 @@ namespace RPGAtelier.Tools
             if (area.Contains(e.mousePosition) || dragging)
             {
                 var c = Cell(e.mousePosition);
+                if (showView && e.type == EventType.MouseDown && e.button == 0) viewC = new Vector2Int(c.x, c.y);
                 if (e.type == EventType.MouseDown && e.button == 1 && pickTarget == null) { if (evMode) { selCell = c; selEv = EventAt(map, c); EventMenu(map, c); } else CellMenu(map, c); e.Use(); }
                 else if (e.type == EventType.MouseDown && e.button == 0)
                 {

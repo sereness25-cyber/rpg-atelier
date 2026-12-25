@@ -103,7 +103,10 @@ namespace RPGAtelier
         // 選ぶまど
         async Task<int> Choose(List<CI> its, CO o)
         {
-            int cols = o.cols, rows = Math.Min((int)Math.Ceiling(its.Count / (double)cols), o.rows);
+            int cols = o.cols, nrow = (int)Math.Ceiling(its.Count / (double)cols), mr = o.rows;
+            // たて長の 画面では、上から ひらく リストの 行を ふやす
+            if (H > H0 && !o.up && nrow > o.rows) { float yy0 = o.y ?? 4; mr = Math.Max(o.rows, Math.Min(24, (int)Math.Floor((H - yy0 - (o.help ? 32 : 8) - 10) / 13f))); }
+            int rows = Math.Min(nrow, mr);
             var u = new UIEl(); int sel = Math.Min(o.sel, its.Count - 1), off = 0;
             float io = its.Any(x => !string.IsNullOrEmpty(x.ic)) ? 13 : 0;
             float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Mw(x.t, 10) + (x.r != null ? Mw(x.r, 10) + 16 : 0))) + 26 + io), h = rows * 13 + 10;

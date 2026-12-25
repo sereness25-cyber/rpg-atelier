@@ -156,6 +156,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 #mapCv { position: absolute; inset: 0; touch-action: none; }
 #zoomBtns { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
 #zoomBtns button { width: 36px; height: 36px; border-radius: 10px; border: 0; background: #0009; font-size: 20px; }
+#zoomBtns button.on { background: #ffb43acc; }
 #hint { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fffa; background: #0007; padding: 2px 8px; border-radius: 10px; pointer-events: none; }
 #tools { display: flex; gap: 2px; padding: 6px 6px 4px; overflow-x: auto; align-items: center; background: var(--bg2); border-top: 1px solid var(--line); scrollbar-width: none; }
 #tools::-webkit-scrollbar { display: none; }
@@ -192,8 +193,10 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 #gameBox canvas { image-rendering: pixelated; display: block; }
 #pad { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + 64px); display: flex; align-items: center; justify-content: space-between; padding: 0 18px; pointer-events: none; z-index: 2; }
 #pad > * { pointer-events: auto; }
-#dpad, .abtn { opacity: .55; }
-#dpad:active, .abtn.on { opacity: .8; }
+#dpad, .abtn { opacity: var(--padA, .55); }
+#dpad:active, .abtn.on { opacity: min(1, calc(var(--padA, .55) + .25)); }
+#dpad { transform: scale(var(--padS, 1)); transform-origin: left bottom; }
+#ab { transform: scale(var(--padS, 1)); transform-origin: right bottom; }
 #dpad { width: 160px; height: 160px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); position: relative; touch-action: none; }
 .dp { background: #2c2d3e; color: #8a8cab; display: grid; place-items: center; font-size: 16px; pointer-events: none; }
 .dp.u { grid-area: 1 / 2; border-radius: 12px 12px 0 0; } .dp.l { grid-area: 2 / 1; border-radius: 12px 0 0 12px; } .dp.c { grid-area: 2 / 2; } .dp.r { grid-area: 2 / 3; border-radius: 0 12px 12px 0; } .dp.d { grid-area: 3 / 2; border-radius: 0 0 12px 12px; }
@@ -209,7 +212,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
   #gameBox { inset: var(--st) var(--sr) var(--sb) var(--sl); align-items: center; }
   #pad { position: absolute; inset: 0; bottom: 0; padding: 0 calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px); pointer-events: none; }
   #pad > * { pointer-events: auto; }
-  #ab { flex-direction: column-reverse; transform: none; gap: 18px; }
+  #ab { flex-direction: column-reverse; transform: scale(var(--padS, 1)); transform-origin: right center; gap: 18px; }
+  #dpad { transform-origin: left center; }
   #bA { margin: 0 0 0 30px; }
   #playHint { display: none; }
   #playX { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 14px); }

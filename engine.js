@@ -410,7 +410,10 @@ const ENG = (() => {
   const message = async (text, name, face, emote) => { const u = showMsg(text, name, false, face, emote); await u.done; rmUI(u); };
   // 選ぶまど
   const choose = async (items, o = {}) => {
-    const its = items.map(x => (typeof x === 'string' ? { t: x } : x)), cols = o.cols || 1, rows = Math.min(Math.ceil(its.length / cols), o.rows || 7);
+    const its = items.map(x => (typeof x === 'string' ? { t: x } : x)), cols = o.cols || 1, base = o.rows || 7;
+    // たて長の 画面では、上から ひらく リストの 行を ふやして 一度に たくさん 見せる
+    let mr = base; if (H > H0 && !o.up && Math.ceil(its.length / cols) > base) { const y0 = o.y != null ? o.y : 4; mr = Math.max(base, Math.min(24, Math.floor((H - y0 - (o.help ? 32 : 8) - 10) / 13))); }
+    const rows = Math.min(Math.ceil(its.length / cols), mr);
     const u = { type: 'choose', sel: Math.min(o.sel || 0, its.length - 1), off: 0 };
     cx.font = FONT(10); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => mw(x.t) + (x.r ? mw(x.r) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
     const x = o.alignR ? (o.x != null ? o.x : W - 4) - w : (o.x != null ? o.x : 4), y = o.up ? (o.y != null ? o.y : H - 4) - h : (o.y != null ? o.y : 4);

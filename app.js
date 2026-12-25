@@ -170,7 +170,7 @@ const PLAYER_JS = `(${(() => {
   const gd = document.getElementById('gameData');
   if (gd) {   // 書き出したファイルのとき
     const P = JSON.parse(gd.textContent), el = document.getElementById('play');
-    showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el);
+    showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el); if (typeof padStyle === 'function') padStyle(el, P);
     const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
     const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f) }); };
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
@@ -181,7 +181,7 @@ const Play = {
   ready: false,
   open(p, o) {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
-    showScr('play'); const back = o.back || (() => Home.show());
+    showScr('play'); padStyle(el, p); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
     $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
     requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f) }));
