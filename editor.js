@@ -85,6 +85,15 @@ const Form = (o, spec, P, onCh) => {
           break; }
         case 'num': inp = h(`<input class="inp num" type="number" inputmode="numeric" min="${f.min != null ? f.min : ''}" max="${f.max != null ? f.max : ''}">`); inp.value = v == null ? '' : v; inp.oninput = () => { let n = parseInt(inp.value, 10); if (isNaN(n)) n = 0; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); o[f.k] = n; onCh && onCh(f.k); live(f.k); }; break;
         case 'sel': inp = sel(typeof f.opts === 'function' ? f.opts() : f.opts, v); inp.onchange = () => { const r = inp.value; set(f.numv && r !== '' ? +r : r); }; break;
+        case 'bbgsel': { // 背景: 見本の 絵を おして えらぶ
+          row.classList.add('wide'); const op = typeof f.opts === 'function' ? f.opts() : f.opts; inp = h(`<button class="pkbtn"><canvas width="160" height="90"></canvas><span class="pkn"></span><i>かえる ›</i></button>`);
+          const upd = () => { bbgThumb($('canvas', inp), o[f.k] || '', P); $('.pkn', inp).textContent = bgmName(op, o[f.k] || '').replace(/^🖼 /, ''); }; upd();
+          inp.onclick = async e => { e.preventDefault(); const r = await pickBbg(P, op, o[f.k] || ''); if (r == null) return; set(r); upd(); }; break; }
+        case 'bgmsel': { // BGM: ▶ で きいて えらぶ
+          row.classList.add('wide'); const op = typeof f.opts === 'function' ? f.opts() : f.opts; inp = h(`<div class="pkrow"><button class="pkplay" aria-label="きく">▶</button><button class="pkbtn pkb2"><span class="pkn"></span><i>かえる ›</i></button></div>`);
+          const pb = $('.pkplay', inp), upd = () => { $('.pkn', inp).textContent = '🎵 ' + bgmName(op, o[f.k] || ''); const k = o[f.k] || f.def; pb.disabled = !k || k === 'none'; pb.textContent = k && AU.cur() === k ? '⏹' : '▶'; }; upd();
+          pb.onclick = e => { e.preventDefault(); AU.unlock(); const k = o[f.k] || f.def; if (!k || k === 'none') return; if (AU.cur() === k) AU.stop(); else AU.bgm(k); upd(); };
+          $('.pkb2', inp).onclick = async e => { e.preventDefault(); const r = await pickBgm(op, o[f.k] || '', f.def); if (r == null) return; set(r); upd(); }; break; }
         case 'fxsel': { // エフェクト: えらぶと 見本が うごく
           row.classList.add('wide'); const sl = sel(typeof f.opts === 'function' ? f.opts() : f.opts, v), cv = h('<canvas width="96" height="96" class="fxprev"></canvas>'); inp = h('<div class="fxrow"></div>'); inp.append(sl, cv);
           const cx = cv.getContext('2d'); let t0 = performance.now(); sl.onchange = () => { t0 = performance.now(); set(sl.value); };
@@ -526,7 +535,7 @@ const CMDS = {
   item: { n: 'アイテム', i: '🎁', f: [{ k: 'id', t: 'item', l: 'アイテム' }, { k: 'n', t: 'num', l: 'かず (マイナスで へらす)' }], d: P => ({ id: (P.items[0] || {}).id, n: 1 }), s: (c, P) => `${nm(P.items, c.id)} ${c.n >= 0 ? '+' : ''}${c.n}` },
   gold: { n: 'お金', i: '💰', f: [{ k: 'n', t: 'num', l: 'ゴールド (マイナスで へらす)' }], d: () => ({ n: 50 }), s: c => `${c.n >= 0 ? '+' : ''}${c.n} G` },
   move: { n: '場所移動', i: '🚪', f: [{ k: 'pos', t: 'pos', l: 'いく場所' }, { k: 'dir', t: 'sel', l: 'むき', opts: DIRS, numv: 1 }], d: P => ({ map: P.maps[0].id, x: 0, y: 0, dir: '' }), s: (c, P) => `${nm(P.maps, c.map)} (${c.x}, ${c.y})` },
-  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'noJoin', t: 'bool', l: '敵が 仲間に ならない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'sel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }, { k: 'bgm', t: 'sel', l: 'BGM', opts: [['', 'いつもの (マップの設定・ボス戦は ボスの曲)'], ...BGMS] }, { k: 'lv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99 }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
+  battle: { n: '戦闘', i: '⚔️', f: [{ k: 'en', t: 'enemies', l: 'でてくる敵' }, { k: 'boss', t: 'bool', l: 'ボス戦 (にげられない・ボスの曲)' }, { k: 'noEsc', t: 'bool', l: 'にげられない' }, { k: 'noJoin', t: 'bool', l: '敵が 仲間に ならない' }, { k: 'cont', t: 'bool', l: '負けても ゲームオーバーにしない' }, { k: 'bg', t: 'bbgsel', l: '背景', opts: [['', 'マップの設定'], ...BBGS] }, { k: 'bgm', t: 'bgmsel', l: 'BGM', opts: [['', 'いつもの (マップの設定・ボス戦は ボスの曲)'], ...BGMS] }, { k: 'lv', t: 'num', l: '敵の レベル (0 = 敵の設定のまま)', min: 0, max: 99 }], d: P => ({ en: [(P.enemies[0] || {}).id].filter(Boolean), boss: false }), s: (c, P) => (c.en || []).map(id => nm(P.enemies, id)).join('・') + (c.boss ? ' (ボス)' : '') },
   shop: { n: 'お店', i: '🏪', f: [{ k: 'items', t: 'itemsM', l: '売るもの' }], d: P => ({ items: P.items.filter(i => i.kind !== 'key').slice(0, 4).map(i => i.id) }), s: (c, P) => (c.items || []).map(id => nm(P.items, id)).join('・') },
   inn: { n: '宿屋', i: '🛏', f: [{ k: 'price', t: 'num', l: 'ねだん', min: 0 }], d: () => ({ price: 10 }), s: c => `${c.price}G` },
   sw: { n: 'スイッチ', i: '🔘', f: [{ k: 'n', t: 'sw', l: 'スイッチ', none: '(えらぶ)' }, { k: 'on', t: 'bool', l: 'ONにする (チェックなしで OFF)' }], d: () => ({ n: 1, on: true }), s: (c, P) => `${swName(P, c.n)} を ${c.on ? 'ON' : 'OFF'}`, note: 'スイッチは「イベントのページ」の条件に つかえます。' },
@@ -567,7 +576,7 @@ const CMDS = {
   leave: { n: '仲間がはなれる', i: '👋', f: [{ k: 'a', t: 'member', l: '仲間 (キャラ または モンスター)' }], d: P => ({ a: (P.actors[1] || {}).id }), s: (c, P) => `${memName(P, c.a)} が はなれる` },
   heal: { n: '全回復', i: '💖', f: [], d: () => ({}), s: () => 'みんなの HP・MP を まんたんに' },
   se: { n: '効果音', i: '🔔', f: [{ k: 's', t: 'sel', l: '音', opts: SES }], d: () => ({ s: 'chest' }), s: c => (SES.find(x => x[0] === c.s) || ['', c.s])[1] },
-  bgm: { n: 'BGM', i: '🎵', f: [{ k: 's', t: 'sel', l: '曲', opts: BGMS }], d: () => ({ s: 'town' }), s: c => (BGMS.find(x => x[0] === c.s) || ['', c.s])[1] },
+  bgm: { n: 'BGM', i: '🎵', f: [{ k: 's', t: 'bgmsel', l: '曲', opts: BGMS }], d: () => ({ s: 'town' }), s: c => (BGMS.find(x => x[0] === c.s) || ['', c.s])[1] },
   wait: { n: 'まつ', i: '⏳', f: [{ k: 't', t: 'num', l: '秒', min: 1, max: 30 }], d: () => ({ t: 1 }), s: c => `${c.t}秒` },
   erase: { n: 'きえる', i: '💨', f: [], d: () => ({}), s: () => 'このイベントを けす (マップに 入りなおすと もどる)' },
   face: { n: 'むき', i: '🧭', f: [{ k: 'dir', t: 'sel', l: 'むき', opts: DIRS.slice(1), numv: 1 }], d: () => ({ dir: 0 }), s: c => (DIRS.find(x => x[0] === c.dir) || ['', ''])[1] + 'を むく' },
@@ -616,6 +625,33 @@ const CmdList = (P, list, onCh) => {
   const redraw = () => { el.innerHTML = ''; render(list, el, 0); onCh && onCh(); };
   redraw(); return el;
 };
+
+/* ---------- 背景・BGM を 絵と 音で えらぶ ---------- */
+// 戦闘の 背景の 見本を canvas に かく (色の 背景は engine.js の drawBattle と おなじ 形、絵の 背景は 絵を うめる)
+const bbgThumb = (cv, k, P) => {
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+  if (!k) { c.fillStyle = '#3a3f55'; c.fillRect(0, 0, W, H); c.fillStyle = '#fffc'; c.font = `bold ${Math.round(H / 6)}px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('マップの 設定', W / 2, H / 2); if (document.fonts && !cv._fw) { cv._fw = 1; document.fonts.load(c.font, 'マップの 設定').then(() => bbgThumb(cv, k, P)).catch(() => {}); } return; }
+  if (BBGI.some(a => a[0] === k)) { c.fillStyle = '#222'; c.fillRect(0, 0, W, H); const im = new Image(); im.onload = () => { const s = Math.max(W / im.width, H / im.height); c.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s); }; im.src = pcSrc('bg_' + k, P); return; }
+  const B = (typeof ENG !== 'undefined' && ENG._bbg) || {}, g = B[k] || B.field || ['#7ec8f0', '#cfeefc', '#5cab3e', '#4c9832'], gy = H * 0.62;
+  const gr = c.createLinearGradient(0, 0, 0, gy); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, gy);
+  c.fillStyle = g[2]; c.fillRect(0, gy - 2, W, H - gy + 2); c.fillStyle = g[3]; for (let i = 0; i < 6; i++) c.fillRect(0, gy + i * i * H / 90, W, Math.max(1, H / 90));
+  if (k === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 24; i++) c.fillRect((i * 53) % W, (i * 31) % (gy - 4), 1, 1); }
+};
+const pickBbg = (P, opts, cur) => new Promise(ok => {
+  let done = false; const body = h(`<div class="bbgpick">${opts.map(([k, n]) => `<button class="bbgcell ${String(k) === String(cur ?? '') ? 'on' : ''}" data-k="${esc(k)}"><canvas width="192" height="108"></canvas><small>${esc(n.replace(/^🖼 /, ''))}</small></button>`).join('')}</div>`);
+  $$('.bbgcell', body).forEach(b => bbgThumb($('canvas', b), b.dataset.k, P));
+  const s = sheet({ title: '🖼 背景を えらぶ', body, full: true, onClose: () => { if (!done) ok(null); } });
+  $$('.bbgcell', body).forEach(b => (b.onclick = () => { done = true; s.close(); ok(b.dataset.k); }));
+});
+const bgmName = (opts, k) => (opts.find(x => String(x[0]) === String(k ?? '')) || ['', k || ''])[1];
+const pickBgm = (opts, cur, def) => new Promise(ok => {
+  let done = false, playing = null; AU.unlock(); const was = AU.cur();
+  const body = h(`<div><p class="note">▶ を おすと 曲が ながれます。曲の 名前を おすと えらびます。</p><div class="bgmpick">${opts.map(([k, n]) => `<div class="bgmrow ${String(k) === String(cur ?? '') ? 'on' : ''}">${(k || def) && k !== 'none' ? `<button class="bgmplay" data-p="${esc(k || def)}" aria-label="きく">▶</button>` : '<span class="bgmplay off">－</span>'}<button class="bgmname" data-k="${esc(k)}">${esc(n)}${String(k) === String(cur ?? '') ? ' <b>✓</b>' : ''}</button></div>`).join('')}</div></div>`);
+  const stopAll = () => { $$('.bgmplay', body).forEach(x => x.dataset.p && (x.textContent = '▶')); playing = null; };
+  $$('[data-p]', body).forEach(b => (b.onclick = () => { const k = b.dataset.p; if (playing === k) { AU.stop(); stopAll(); return; } stopAll(); AU.bgm(k); playing = k; b.textContent = '⏹'; }));
+  const s = sheet({ title: '🎵 曲を えらぶ', body, full: true, onClose: () => { if (playing) { if (was && was !== 'none') AU.bgm(was); else AU.stop(); } if (!done) ok(null); } });
+  $$('[data-k]', body).forEach(b => (b.onclick = () => { done = true; s.close(); ok(b.dataset.k); }));
+});
 
 /* ---------- イベントのひな形 ---------- */
 const pg = (o = {}) => ({ cond: { sw: 0, self: false, item: '' }, spr: 'c:man', trig: 'talk', walk: false, dir: 0, cmds: [], ...o });
@@ -1128,8 +1164,8 @@ const Editor = {
     const body = h('<div></div>');
     body.append(Form(o, TABS([
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
-      { k: 'bgm', t: 'sel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'sel', l: '戦闘の背景', opts: BBGS },
-      { k: 'bbgm', t: 'sel', l: '戦闘の BGM', opts: [['', 'たたかい (いつもの)'], ...BGMS] },
+      { k: 'bgm', t: 'bgmsel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'bbgsel', l: '戦闘の背景', opts: BBGS },
+      { k: 'bbgm', t: 'bgmsel', def: 'battle', l: '戦闘の BGM', opts: [['', 'たたかい (いつもの)'], ...BGMS] },
       { k: 'noMini', t: 'bool', l: 'このマップでは ミニマップを 出さない' },
       { k: 'elUp', t: 'sel', l: 'この ばしょで つよく なる 属性 (1.3ばい)', opts: elOpts }, { k: 'elDn', t: 'sel', l: 'この ばしょで よわく なる 属性 (0.7ばい)', opts: elOpts },
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
@@ -1282,11 +1318,11 @@ const Editor = {
     const prev = h(`<div class="tprev"><canvas width="240" height="176"></canvas></div>`); box.append(prev);
     const drawT = () => { const c = $('canvas', prev).getContext('2d'), g = { field: ['#7ec8f0', '#cfeefc'], forest: ['#3a7a5a', '#8ac8a0'], cave: ['#1a1410', '#3d322a'], castle: ['#2a2040', '#5a4a7a'], night: ['#0a0f2a', '#2a3a6a'], sea: ['#6ac0f0', '#d0f0ff'], lava: ['#3a0a0a', '#8a2a1a'] }[P.title.bg] || ['#0a0f2a', '#2a3a6a']; const gr = c.createLinearGradient(0, 0, 0, 176); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, 240, 176); const im = P.title.img && IMGS.get(P.images[P.title.img]); if (im) { const k = Math.max(240 / im.width, 176 / im.height); c.imageSmoothingEnabled = false; c.drawImage(im, (240 - im.width * k) / 2, (176 - im.height * k) / 2, im.width * k, im.height * k); } c.font = '20px "DotGothic16", monospace'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#18161f'; c.strokeText(P.title.name, 120, 60); c.fillStyle = '#ffe680'; c.fillText(P.title.name, 120, 60); c.font = '10px "DotGothic16", monospace'; c.fillStyle = '#fff'; c.fillText(P.title.sub || '', 120, 80); c.fillText('▶ はじめから', 120, 140); };
     box.append(h('<div class="sgrp">タイトル画面</div>'));
-    box.append(Form(P.title, [{ k: 'name', t: 'text', l: 'ゲームの タイトル' }, { k: 'sub', t: 'text', l: 'サブタイトル', ph: 'なくてもOK' }, { k: 'bg', t: 'sel', l: '背景', opts: BBGS }, { k: 'bgm', t: 'sel', l: 'BGM', opts: BGMS }], P, () => { drawT(); Editor.save(); }));
+    box.append(Form(P.title, [{ k: 'name', t: 'text', l: 'ゲームの タイトル' }, { k: 'sub', t: 'text', l: 'サブタイトル', ph: 'なくてもOK' }, { k: 'bg', t: 'bbgsel', l: '背景', opts: BBGS }, { k: 'bgm', t: 'bgmsel', l: 'BGM', opts: BGMS }], P, () => { drawT(); Editor.save(); }));
     const ib = h(`<div class="row2"><button class="btn sm">🖼 写真を 背景にする</button>${P.title.img ? '<button class="btn sm">写真を はずす</button>' : ''}</div>`); box.append(ib);
     $$('button', ib)[0].onclick = async () => { const f = await pickFile('image/*'); if (!f) return; const im = await readImg(f), id = 't' + uid(); P.images[id] = pixelize(im, 176, false); await loadImgs(P); P.title.img = id; Editor.save(); Editor.settings(); };
     if (P.title.img) $$('button', ib)[1].onclick = () => { delete P.images[P.title.img]; P.title.img = ''; Editor.save(); Editor.settings(); };
-    const lt = h(`<button class="btn sm">🔊 BGMを きく</button>`); lt.onclick = () => { AU.unlock(); if (AU.cur() === P.title.bgm) { AU.stop(); lt.textContent = '🔊 BGMを きく'; } else { AU.bgm(P.title.bgm); lt.textContent = '⏹ とめる'; } }; box.append(lt);
+
     box.append(h('<div class="sgrp">📲 アプリの アイコン <small>(ホーム画面に おいたときの 絵)</small></div>'));
     { const ai = { f: (P.appIcon || {}).f || '', bg: (P.appIcon || {}).bg || '#4a6cd4' }, pv = h('<div class="aicon"></div>');
       const drawI = () => appIconLoad(P).then(() => { pv.innerHTML = ''; const c = drawAppIcon(P, 96); c.className = 'aiconc'; pv.append(c, h(`<span>${esc(P.title.name || P.name)}</span>`)); });

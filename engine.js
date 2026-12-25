@@ -1583,6 +1583,7 @@ const ENG = (() => {
     stop: () => { if (opts.test && !opts.battle && st && map && ['map', 'battle'].includes(mode)) { try { const q = { ...st, map: map.id, x: pl.x, y: pl.y, dir: pl.dir }; sessionStorage.setItem('rpgResume:' + P.id, JSON.stringify(q)); } catch (e) { } } alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
     fast: () => toggleFast(), isFast: () => fast,
+    _bbg: BBG,
     _cam: () => [cam[0], cam[1], FH, H], _pl: () => pl, _mode: () => mode, _ui: () => UI.length,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
