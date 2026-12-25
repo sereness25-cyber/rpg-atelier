@@ -82,8 +82,29 @@ namespace RPGAtelier.Tools
             return n;
         }
 
+        bool svList; int svlKind = 1;
+        /// <summary>スイッチ・変数の 一覧 (Web 版 svListSheet と おなじ): 番号ごとに かえる 所と しらべる 所を かぞえる</summary>
+        void SvListView()
+        {
+            svlKind = GUILayout.Toolbar(svlKind - 1, new[] { "🔘 スイッチ", "🔢 変数" }) + 1; string t = svlKind == 1 ? "sw" : "var", w = svlKind == 1 ? "スイッチ" : "変数", setW = svlKind == 1 ? "ON/OFF に する" : "かえる";
+            var U = new SortedDictionary<int, int[]>();
+            EachField(x => { if (x.t != t) return; int n = x.o[x.k].I; if (n <= 0) return; if (!U.TryGetValue(n, out var u)) U[n] = u = new int[2]; if (x.cond || (x.c != null && x.c["c"].S == "if")) u[1]++; else if (x.c != null && (x.c["c"].S == "sw" || x.c["c"].S == "var")) u[0]++; else u[1]++; });
+            var tbl = P[svlKind == 1 ? "swNames" : "varNames"]; foreach (var kp in tbl.Pairs) if (int.TryParse(kp.Key, out var n) && n > 0 && kp.Value.S != "" && !U.ContainsKey(n)) U[n] = new int[2];
+            EditorGUILayout.LabelField($"名前を クリックすると、つかっている 場所が 見られます。⚠ は「{setW} 所が ない」か「しらべる 所が ない」{w}です。", EditorStyles.wordWrappedMiniLabel);
+            scF = EditorGUILayout.BeginScrollView(scF, GUILayout.ExpandHeight(true));
+            if (U.Count == 0) EditorGUILayout.LabelField($"まだ {w}を つかっていません。");
+            foreach (var kv in U)
+            {
+                int n = kv.Key; var u = kv.Value; string warn = u[0] == 0 && u[1] == 0 ? "どこでも つかっていません" : u[0] == 0 ? $"{setW} 所が ありません" : u[1] == 0 ? "しらべる 所が ありません" : "";
+                if (GUILayout.Button($"{n}: {tbl[n.ToString()].Or(w + n)}\n{setW} {u[0]}か所・しらべる {u[1]}か所" + (warn != "" ? "   ⚠ " + warn : ""), new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 34, wordWrap = true }))
+                { int nn = n; Do(() => { svList = false; findKind = svlKind; findSel = findToSel = nn; }); }
+            }
+            EditorGUILayout.EndScrollView();
+        }
         void FindView()
         {
+            if (GUILayout.Button(svList ? "← さがす・置きかえ に もどる" : "📋 スイッチ・変数の 一覧")) { svList = !svList; GUIUtility.keyboardControl = 0; }
+            if (svList) { SvListView(); return; }
             int nk = GUILayout.SelectionGrid(findKind, FIND_K2, 4); if (nk != findKind) { findKind = nk; findSel = findToSel = kind0(nk); }
             int kind0(int k) => k >= 3 ? 0 : 1;
             string[] Names()

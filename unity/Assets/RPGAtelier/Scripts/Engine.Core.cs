@@ -22,6 +22,8 @@ namespace RPGAtelier
         // 画面の 高さ: よこ向き = 176 / たて向き = 画面に あわせて たて長
         public static int VH = 11, H = H0;
         static int BY => Math.Max(0, (int)Math.Round((H - H0) * 0.55));
+        static bool BPort => H - H0 > 60;
+        static int BFY => BPort ? Math.Max(BY + 118, H - 72) : BY + 118;   // 戦闘の 敵の 足もと
         void UpdateView()
         {
             string o = P["orient"].S; float asp = (Screen.height - PadZone) / Math.Max(1, Screen.width); int h = H0;

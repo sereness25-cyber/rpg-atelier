@@ -345,9 +345,11 @@ namespace RPGAtelier
         }
         void LayoutEn()
         {
-            int n = B.en.Count; float Sz(BEn b) => b.e["big"].B ? 80 : n > 3 ? 48 : 64;
-            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2;
-            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY + 118 - w / 2; xx += w + 4; }
+            // たて長の 画面では 足もとを さげて 敵を 大きく する (engine.js の layoutEn と おなじ)
+            int n = B.en.Count; float ek = BPort ? 1.4f : 1; float Sz0(BEn b) => (b.e["big"].B ? 80 : n > 3 ? 48 : 64) * ek;
+            float fit = Math.Min(1f, (W - 8) / (B.en.Sum(Sz0) + (n - 1) * 4)); float Sz(BEn b) => Mathf.Round(Sz0(b) * fit);
+            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2; int fy = BFY;
+            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = fy - w / 2; xx += w + 4; }
         }
         // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ (engine.js の formChg と おなじ)
         async Task<bool> FormChg(BEn b, Func<string, double, Task> say)

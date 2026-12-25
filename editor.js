@@ -390,6 +390,27 @@ const eachField = (P, fn) => {
   P.maps.forEach(m => [...(m.events || []), ...(m.mevs || [])].forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) { COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); (pg.cond.swc || []).forEach(q => q && fn({ ...at, o: q, k: 'n', t: 'sw', cond: 1 })); (pg.cond.vrc || []).forEach(q => { if (!q) return; fn({ ...at, o: q, k: 'n', t: 'var', cond: 1 }); fn({ ...at, o: q, k: 'ref', t: 'var', cond: 1 }); }); } walk(pg.cmds, at); })));
   (P.commons || []).forEach(ce => walk(ce.cmds, { ce }));
 };
+// スイッチ・変数の 一覧: 番号ごとに「かえる (ON/OFF・代入)」と「しらべる (条件・もしも)」の 数を かぞえる
+const svUse = P => { const U = { sw: {}, var: {} };
+  eachField(P, x => { if (x.t !== 'sw' && x.t !== 'var') return; const n = +x.o[x.k]; if (!(n > 0)) return; const u = U[x.t][n] || (U[x.t][n] = { set: 0, chk: 0 });
+    if (x.cond || (x.c && x.c.c === 'if')) u.chk++; else if (x.c && (x.c.c === 'sw' || x.c.c === 'var')) u.set++; else u.chk++; });
+  return U; };
+const svListSheet = (P, kind0 = 'sw') => {
+  let kind = kind0; const body = h('<div></div>'), s = sheet({ title: '📋 スイッチ・変数の 一覧', body, full: true });
+  const render = () => {
+    const U = svUse(P)[kind], N = kind === 'sw' ? P.swNames || {} : P.varNames || {}, w = kind === 'sw' ? 'スイッチ' : '変数';
+    const ids = [...new Set([...Object.keys(U), ...Object.keys(N).filter(k => N[k])].map(Number))].filter(n => n > 0).sort((a, b) => a - b);
+    const setW = kind === 'sw' ? 'ON/OFF に する' : 'かえる';
+    body.innerHTML = `<div class="evmode"><button data-kd="sw" class="${kind === 'sw' ? 'on' : ''}">🔘 スイッチ</button><button data-kd="var" class="${kind === 'var' ? 'on' : ''}">🔢 変数</button></div>
+      <p class="note">名前を おすと、つかっている 場所の 一覧が ひらきます。⚠ は「${setW} 所が ない」か「しらべる 所が ない」${w}です。</p>
+      ${ids.length ? `<div class="list">${ids.map(n => { const u = U[n] || { set: 0, chk: 0 }, warn = !u.set && !u.chk ? 'どこでも つかっていません' : !u.set ? `${setW} 所が ありません` : !u.chk ? 'しらべる 所が ありません' : '';
+        return `<div class="svrow"><button class="li" data-n="${n}">${n}: ${esc(N[n] || w + n)}<small>${setW} ${u.set}か所・しらべる ${u.chk}か所${warn ? ` <b class="svw">⚠ ${warn}</b>` : ''}</small></button><button class="btn sm" data-rn="${n}" aria-label="名前を かえる">✏️</button></div>`; }).join('')}</div>` : `<p class="note">まだ ${w}を つかっていません。</p>`}`;
+    $$('[data-kd]', body).forEach(b => (b.onclick = () => { kind = b.dataset.kd; render(); }));
+    $$('[data-n]', body).forEach(b => (b.onclick = () => { s.close(); findSheet(P, { kind, q: +b.dataset.n, to: +b.dataset.n }); }));
+    $$('[data-rn]', body).forEach(b => (b.onclick = async () => { if (await renameSV(P, kind, +b.dataset.rn)) { Editor.save(); render(); } }));
+  };
+  render();
+};
 const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム'], ['actor', '👤 仲間'], ['enemy', '👾 敵'], ['common', '⚙️ コモン'], ['map', '🗺 マップ']];
 const FIND_RO = new Set(['actor', 'enemy', 'common', 'map']);   // さがすだけ (置きかえ なし)
 // データの 中で つかっている ところ (敵の おとしもの・合成・職業 など)
@@ -871,7 +892,7 @@ const Editor = {
     $('#mapCheck').onclick = () => checkSheet(Editor.P);
     $('#mapEv').onclick = () => mapEvSheet(Editor.P, Editor.m);
     // もっと: あまり つかわない ボタンを 名前つきで ならべる
-    $('#mapMore').onclick = () => { const body = h(`<div class="list"><button class="li" data-b="mapWorld">🗺 ワールドの 地図<small>マップどうしの つながりを 見る・マップを ひらく</small></button><button class="li" data-b="mapFind">🔍 さがす・置きかえ<small>ことば・スイッチ・アイテムを ぜんぶの イベントから さがす</small></button><button class="li" data-b="mapCheck">🩺 ゲームの 健康診断<small>まちがいや わすれものを さがす</small></button><button class="li" data-b="mapEv">🎬 マップの イベント<small>マップに 入ったとき・ずっと うごく イベント</small></button></div>`), s = sheet({ title: '⋯ もっと', body }); $$('[data-b]', body).forEach(b => (b.onclick = () => { s.close(); $('#' + b.dataset.b).click(); })); };
+    $('#mapMore').onclick = () => { const body = h(`<div class="list"><button class="li" data-b="mapWorld">🗺 ワールドの 地図<small>マップどうしの つながりを 見る・マップを ひらく</small></button><button class="li" data-b="mapFind">🔍 さがす・置きかえ<small>ことば・スイッチ・アイテムを ぜんぶの イベントから さがす</small></button><button class="li" data-b="svList">📋 スイッチ・変数の 一覧<small>どの 番号を 何か所で つかっているか 見る</small></button><button class="li" data-b="mapCheck">🩺 ゲームの 健康診断<small>まちがいや わすれものを さがす</small></button><button class="li" data-b="mapEv">🎬 マップの イベント<small>マップに 入ったとき・ずっと うごく イベント</small></button></div>`), s = sheet({ title: '⋯ もっと', body }); $$('[data-b]', body).forEach(b => (b.onclick = () => { s.close(); if (b.dataset.b === 'svList') svListSheet(Editor.P); else $('#' + b.dataset.b).click(); })); };
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zfull').onclick = () => Editor.setFull(!$('#edit').classList.contains('mapfull')); $('#fUndo').onclick = () => Editor.undo(); $('#fRedo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);

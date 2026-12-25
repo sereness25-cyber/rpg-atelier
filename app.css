@@ -542,3 +542,8 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .bgmrow .bgmname { flex: 1; min-height: 48px; border: 1px solid var(--bg3); border-radius: 12px; background: var(--bg2); color: inherit; font: inherit; font-weight: 700; text-align: left; padding: 0 14px; }
 .bgmrow.on .bgmname { border-color: var(--pri); }
 .bgmplay.off { display: grid; place-items: center; background: var(--bg3); color: #fff6; }
+
+.svrow { display: flex; gap: 6px; align-items: stretch; }
+.svrow .li { flex: 1; }
+.svrow .btn { flex: none; }
+.svw { color: #ffcf5a; font-weight: 700; }

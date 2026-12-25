@@ -1041,7 +1041,9 @@ const ENG = (() => {
   };
   // ブレイク: 弱点で 敵の 回数を へらし、0に なると つぎの ターンまで うごけず ダメージ 1.5ばい
   const brkHit = async (b, say) => { if (!(b.e.brk > 0) || b.brkT || b.hp <= 0) return; b.bk = Math.max(0, (b.bk | 0) - 1); if (b.bk > 0) return; b.brkT = (B.turn || 1) + 1; flashA = 0.5; shakeT = 0.3; AU.se('crit'); pop(b.x, b.cy - 18, 'BREAK!', '#ffa040', 'crit'); await say(`${b.name}は くずれた！ ブレイク！`, 750); };
-  const layoutEn = () => { const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY() + 118 - w / 2; xx += w + 4; }); };
+  // たて長の 画面では 敵の 足もとを コマンドの まどの すこし 上まで さげて、敵を 大きく する (画面の 下はんぶんも つかう)
+  const BPORT = () => H - H0 > 60, BFY = () => (BPORT() ? Math.max(BY() + 118, H - 72) : BY() + 118);
+  const layoutEn = () => { const n = B.en.length, ek = BPORT() ? 1.4 : 1, sz0 = b => (b.e.big ? 80 : n > 3 ? 48 : 64) * ek, tw0 = B.en.reduce((a, b) => a + sz0(b), 0) + (n - 1) * 4, fit = Math.min(1, (W - 8) / tw0), sz = b => Math.round(sz0(b) * fit), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4, fy = BFY(); let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = fy - w / 2; xx += w + 4; }); };
   // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ
   const formChg = async (b, say) => {
     const e = b.e; if (!e.f2 || b.hp > (e.f2hp > 0 ? e.hp * e.f2hp / 100 : 0)) return false;
@@ -1377,24 +1379,24 @@ const ENG = (() => {
   // 絵の 背景: 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下の 色を のばす
   const drawBgImg = (c, im, R) => { const k = Math.max(W / im.width, R / im.height), dw = im.width * k, dh = im.height * k, dx = (W - dw) / 2, dy = R - dh; c.imageSmoothingEnabled = true; c.drawImage(im, dx, dy, dw, dh); c.drawImage(im, 0, im.height - 2, im.width, 2, dx, R - 0.5, dw, FH - R + 1); };
   const drawBattle = c => {
-    const oy = BY(), g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110 + oy); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110 + oy);
-    const gr2 = c.createLinearGradient(0, 0, 0, 110 + oy); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100 + oy); c.fillStyle = g[2]; c.fillRect(0, 96 + oy, W, FH - 96 - oy); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + oy + i * i * 1.6, W, 1);
-    if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % (90 + oy), 1, 1); }
-    { const im = bgImg(B.bg, P); if (im) drawBgImg(c, im, 150 + oy); }
+    const oy = BY(), fy = BFY(), go = BPORT() ? Math.max(oy, fy - 150) : oy, g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110 + go); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110 + go);
+    const gr2 = c.createLinearGradient(0, 0, 0, 110 + go); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100 + go); c.fillStyle = g[2]; c.fillRect(0, 96 + go, W, FH - 96 - go); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + go + i * i * 1.6, W, 1);
+    if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % (90 + go), 1, 1); }
+    { const im = bgImg(B.bg, P); if (im) drawBgImg(c, im, BPORT() ? FH : 150 + oy); }
     const now = performance.now();
     B.en.forEach((b, i) => {
-      const img = enemyCv(b.e, P); let w = b.w, h = w, y = (118 + oy) - h, a = 1, dx = 0;
-      const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
+      const img = enemyCv(b.e, P); let w = b.w, h = w, y = fy - h, a = 1, dx = 0;
+      const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = fy - h; } else y -= 8 * (1 - ik); }
       if (b.sh && now - b.sh < 300) dx = Math.sin((now - b.sh) / 18) * 3 * (1 - (now - b.sh) / 300);
-      if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = (118 + oy) - h; }
-      else if (b.morph && now - b.morph < 800) { const rk = (now - b.morph) / 800; a = Math.min(1, rk * 2); h = b.w * (0.3 + 0.7 * (1 - (1 - rk) ** 3)); y = (118 + oy) - h; }
-      else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = (118 + oy) - h; }
+      if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = fy - h; }
+      else if (b.morph && now - b.morph < 800) { const rk = (now - b.morph) / 800; a = Math.min(1, rk * 2); h = b.w * (0.3 + 0.7 * (1 - (1 - rk) ** 3)); y = fy - h; }
+      else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = fy - h; }
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
       c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead && !b.rise) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
       if (B.sel === i) tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center');
-      if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, (118 + oy), 'center'); }
-      if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = (118 + oy) - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
+      if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, fy, 'center'); }
+      if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
     });
     if (B.sum) { const sl = `🔮 ${B.sum.name} あと${B.sum.t}ターン`; c.font = FONT(8); winBox(c, 4, 45, Math.min(W - 8, c.measureText(sl).width + 16), 15); tx(c, sl, 9, 48, '#a0ffa0', 8); }
     if (B.ally != null && B.ally >= 0) { const { w, x0 } = pwLay(st.party.length, true); tx(c, '▲', x0 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }

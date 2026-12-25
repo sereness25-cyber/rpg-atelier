@@ -364,26 +364,26 @@ namespace RPGAtelier
         void DrawBattle()
         {
             var g = BBG.TryGetValue(B.bg, out var gg) ? gg : BBG["field"];
-            int oy = BY; Gfx.VGrad(0, 0, W, 100 + oy, g[0], g[1]); Gfx.Rect(0, 96 + oy, W, H - 96 - oy, g[2]);
-            for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + oy + i * i * 1.6f, W, 1, g[3]);
-            if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % (90 + oy), 1, 1, Color.white);
-            { var bim = BgImg(B.bg); if (bim != null) DrawBgImg(bim, 150 + oy); }
+            int oy = BY, fy = BFY, go = BPort ? Math.Max(oy, fy - 150) : oy; Gfx.VGrad(0, 0, W, 100 + go, g[0], g[1]); Gfx.Rect(0, 96 + go, W, H - 96 - go, g[2]);
+            for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + go + i * i * 1.6f, W, 1, g[3]);
+            if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % (90 + go), 1, 1, Color.white);
+            { var bim = BgImg(B.bg); if (bim != null) DrawBgImg(bim, BPort ? H : 150 + oy); }
             double now = Now;
             for (int i = 0; i < B.en.Count; i++)
             {
-                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = (118 + oy) - h, a = 1, dx = 0;
+                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = fy - h, a = 1, dx = 0;
                 float ik = Mathf.Min(1, (float)((now - B.it0) / B.itD));
-                if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
+                if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = fy - h; } else y -= 8 * (1 - ik); }
                 if (b.sh > 0 && now - b.sh < 300) dx = Mathf.Sin((float)(now - b.sh) / 18) * 3 * (1 - (float)(now - b.sh) / 300);
-                if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = (118 + oy) - h; }
-                else if (b.morph > 0 && now - b.morph < 800) { float rk = (float)(now - b.morph) / 800; a = Mathf.Min(1, rk * 2); h = b.w * (0.3f + 0.7f * (1 - (1 - rk) * (1 - rk) * (1 - rk))); y = (118 + oy) - h; }
-                else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = (118 + oy) - h; }
+                if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = fy - h; }
+                else if (b.morph > 0 && now - b.morph < 800) { float rk = (float)(now - b.morph) / 800; a = Mathf.Min(1, rk * 2); h = b.w * (0.3f + 0.7f * (1 - (1 - rk) * (1 - rk) * (1 - rk))); y = fy - h; }
+                else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = fy - h; }
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
-                if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, (118 + oy), 1); }
-                if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = (118 + oy) - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
+                if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, fy, 1); }
+                if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
             if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
             if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
