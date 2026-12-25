@@ -35,6 +35,7 @@ const UnityExport = (() => {
     for (const id of sp) { const s = spriteSheet(id, p); if (s) add('sprites/' + id.replace(':', '_') + '.png', await png(s)); }
     // イラストのキャラ
     for (const n of iconsUsed(p)) { try { add('icons/' + n + '.png', (p.iconData && p.iconData[n]) ? await urlBytes(p.iconData[n]) : await urlBytes('icons/' + n + '.png')); } catch {} }
+    for (const n of bgUsed(p)) { try { add('pc/' + n + '.png', (p.pcData && p.pcData[n]) ? await urlBytes(p.pcData[n]) : await urlBytes(pcSrc(n, p))); } catch {} }
     for (const n of pcUsed(p).flatMap(pcFiles)) { try { add('pc/' + n + '.png', (p.pcData && p.pcData[n]) ? await urlBytes(p.pcData[n]) : await urlBytes(pcSrc(n, p))); } catch {} }
     // 敵
     for (const e of p.enemies) add('enemies/' + safe(e.id) + '.png', await png((() => { const im = enemyCv(e, p); if (im instanceof HTMLCanvasElement) return im; const c = mkc(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); return c; })()));

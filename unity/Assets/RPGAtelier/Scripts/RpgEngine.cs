@@ -239,7 +239,17 @@ namespace RPGAtelier
             ["cave"] = new[] { "#1a1410", "#3d322a", "#5a493b", "#3d322a" }, ["castle"] = new[] { "#2a2040", "#5a4a7a", "#8a8090", "#6f6f7c" },
             ["night"] = new[] { "#0a0f2a", "#2a3a6a", "#2a4a3a", "#1a3a2a" }, ["sea"] = new[] { "#6ac0f0", "#d0f0ff", "#3a7bd5", "#2650a0" },
             ["lava"] = new[] { "#3a0a0a", "#8a2a1a", "#5a2a1a", "#d8461c" },
+            ["arcade"] = new[] { "#916352", "#e08a50", "#b45839", "#a04e32" }, ["park"] = new[] { "#7ab8e8", "#cfe6f0", "#aa9176", "#9a8266" },
+            ["rainst"] = new[] { "#283459", "#3a3a6a", "#333658", "#2a2c4a" }, ["ruinst"] = new[] { "#2b403c", "#3a5550", "#435958", "#354a48" },
         };
+        // 絵の 背景 (chars/bg_<key>.png): 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下を のばす (engine.js の drawBgImg と おなじ)
+        static readonly HashSet<string> BBGI = new HashSet<string> { "arcade", "park", "rainst", "ruinst" };
+        Texture2D BgImg(string k) => k != null && BBGI.Contains(k) ? G.PC("bg_" + k) : null;
+        void DrawBgImg(Texture2D im, float R)
+        {
+            float k = Mathf.Max((float)W / im.width, R / im.height), dw = im.width * k, dh = im.height * k, dx = (W - dw) / 2, dy = R - dh;
+            Gfx.Img(im, dx, dy, dw, dh, 1, false); Gfx.Img(im, 0, im.height - 2, im.width, 2, dx, R - 0.5f, dw, H - R + 1, 1, false);
+        }
         void OnGUI()
         {
             var ev = Event.current;
@@ -357,6 +367,7 @@ namespace RPGAtelier
             int oy = BY; Gfx.VGrad(0, 0, W, 100 + oy, g[0], g[1]); Gfx.Rect(0, 96 + oy, W, H - 96 - oy, g[2]);
             for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + oy + i * i * 1.6f, W, 1, g[3]);
             if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % (90 + oy), 1, 1, Color.white);
+            { var bim = BgImg(B.bg); if (bim != null) DrawBgImg(bim, 150 + oy); }
             double now = Now;
             for (int i = 0; i < B.en.Count; i++)
             {
@@ -404,8 +415,9 @@ namespace RPGAtelier
         {
             var T = P["title"]; var g = BBG.TryGetValue(T["bg"].S, out var gg) ? gg : BBG["night"];
             Gfx.VGrad(0, 0, W, H, g[0], g[1]);
-            var im = G.Image(T["img"].S);
-            if (im != null) { float k = Mathf.Max((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, 1, false); Gfx.Rect(0, 0, W, H, new Color(0, 0, 0, 0.25f)); }
+            var im = G.Image(T["img"].S); var bgi = BgImg(T["bg"].S);
+            if (im == null && bgi != null) { DrawBgImg(bgi, H); Gfx.Rect(0, 0, W, H, new Color(0, 0, 0, 0.15f)); }
+            else if (im != null) { float k = Mathf.Max((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, 1, false); Gfx.Rect(0, 0, W, H, new Color(0, 0, 0, 0.25f)); }
             else
             {
                 for (int x = 0; x < W; x += 2) { float h = 30 + Mathf.Sin(x / 23f) * 8 + Mathf.Sin(x / 7f) * 3; Gfx.Rect(x, H - h, 2, h, g[2]); }

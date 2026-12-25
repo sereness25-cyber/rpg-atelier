@@ -1372,11 +1372,15 @@ const ENG = (() => {
   const BBG = {
     field: ['#7ec8f0', '#cfeefc', '#5cab3e', '#4c9832'], forest: ['#3a7a5a', '#8ac8a0', '#2f7a2a', '#245e20'], cave: ['#1a1410', '#3d322a', '#5a493b', '#3d322a'], castle: ['#2a2040', '#5a4a7a', '#8a8090', '#6f6f7c'],
     night: ['#0a0f2a', '#2a3a6a', '#2a4a3a', '#1a3a2a'], sea: ['#6ac0f0', '#d0f0ff', '#3a7bd5', '#2650a0'], lava: ['#3a0a0a', '#8a2a1a', '#5a2a1a', '#d8461c'],
+    arcade: ['#916352', '#e08a50', '#b45839', '#a04e32'], park: ['#7ab8e8', '#cfe6f0', '#aa9176', '#9a8266'], rainst: ['#283459', '#3a3a6a', '#333658', '#2a2c4a'], ruinst: ['#2b403c', '#3a5550', '#435958', '#354a48'],
   };
+  // 絵の 背景: 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下の 色を のばす
+  const drawBgImg = (c, im, R) => { const k = Math.max(W / im.width, R / im.height), dw = im.width * k, dh = im.height * k, dx = (W - dw) / 2, dy = R - dh; c.imageSmoothingEnabled = true; c.drawImage(im, dx, dy, dw, dh); c.drawImage(im, 0, im.height - 2, im.width, 2, dx, R - 0.5, dw, FH - R + 1); };
   const drawBattle = c => {
     const oy = BY(), g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110 + oy); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110 + oy);
     const gr2 = c.createLinearGradient(0, 0, 0, 110 + oy); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100 + oy); c.fillStyle = g[2]; c.fillRect(0, 96 + oy, W, FH - 96 - oy); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + oy + i * i * 1.6, W, 1);
     if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % (90 + oy), 1, 1); }
+    { const im = bgImg(B.bg, P); if (im) drawBgImg(c, im, 150 + oy); }
     const now = performance.now();
     B.en.forEach((b, i) => {
       const img = enemyCv(b.e, P); let w = b.w, h = w, y = (118 + oy) - h, a = 1, dx = 0;
@@ -1408,7 +1412,9 @@ const ENG = (() => {
   };
   const drawTitle = c => {
     const g = BBG[P.title.bg] || BBG.night, gr = c.createLinearGradient(0, 0, 0, FH); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, FH);
-    if (P.title.img && P.images && IMGS.get(P.images[P.title.img])) { const im = IMGS.get(P.images[P.title.img]); const k = Math.max(W / im.width, FH / im.height); c.drawImage(im, (W - im.width * k) / 2, (FH - im.height * k) / 2, im.width * k, im.height * k); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, W, FH); }
+    const bgi = bgImg(P.title.bg, P);
+    if (!P.title.img && bgi) { drawBgImg(c, bgi, FH); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(0, 0, W, FH); }
+    else if (P.title.img && P.images && IMGS.get(P.images[P.title.img])) { const im = IMGS.get(P.images[P.title.img]); const k = Math.max(W / im.width, FH / im.height); c.drawImage(im, (W - im.width * k) / 2, (FH - im.height * k) / 2, im.width * k, im.height * k); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, W, FH); }
     else { c.fillStyle = g[2]; for (let x = 0; x < W; x += 2) { const h = 30 + Math.sin(x / 23) * 8 + Math.sin(x / 7) * 3; c.fillRect(x, H - h, 2, h + FH - H); } c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) if ((i * 7 + Math.floor(t * 2)) % 9) c.fillRect((i * 61) % W, (i * 37) % 80, 1, 1); }
     const ttl = P.title.name || 'RPG', sz = Math.min(22, (W - 20) / Math.max(1, [...ttl].length) * 1.05);
     c.font = FONT(sz); c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 4; c.strokeStyle = '#18161f'; c.strokeText(ttl, W / 2, 40); tx(c, ttl, W / 2, 40, '#ffe680', sz, 'center');

@@ -185,6 +185,7 @@ const Exporter = {
       const [d, a, e, css] = await Promise.all(['data.js', 'audio.js', 'engine.js', 'app.css'].map(f => fetch(f).then(r => r.text())));
       const q = clone(p); q.pcData = {}; const toURL = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
       for (const n of pcUsed(p).flatMap(pcFiles)) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
+      for (const n of bgUsed(p)) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
       if (texUsed(p)) { try { q.pcData.tiles_ex = await toURL(await (await fetch('chars/tiles_ex.png')).blob()); } catch {} }
       q.iconData = {}; for (const n of iconsUsed(p)) { try { q.iconData[n] = await toURL(await (await fetch('icons/' + n + '.png')).blob()); } catch {} }
       const data = JSON.stringify(q).replace(/<\//g, '<\\/');

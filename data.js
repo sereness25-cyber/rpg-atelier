@@ -505,4 +505,8 @@ const defaultDB = () => ({
   ],
 });
 const BGMS = [['title', 'タイトル'], ['town', '町'], ['field', 'フィールド'], ['dungeon', 'ダンジョン'], ['castle', 'お城'], ['battle', 'たたかい'], ['boss', 'ボス戦'], ['sad', 'しんみり'], ['village', '村'], ['shop', 'お店'], ['night', '夜の町'], ['sea', '海'], ['snow', '雪の町'], ['forest', '森'], ['mystery', 'なぞ・神殿'], ['festival', 'おまつり'], ['none', 'なし']];
-const BBGS = [['field', '草原'], ['forest', '森'], ['cave', '洞くつ'], ['castle', 'お城'], ['night', '夜'], ['sea', '海'], ['lava', '火山']];
+// 絵の 背景 (chars/bg_<key>.png)
+const BBGI = [['arcade', '🖼 夕やけの 商店街'], ['park', '🖼 さくらの 公園'], ['rainst', '🖼 雨の 夜の 路地'], ['ruinst', '🖼 はいきょの 駅']];
+const BBGS = [['field', '草原'], ['forest', '森'], ['cave', '洞くつ'], ['castle', 'お城'], ['night', '夜'], ['sea', '海'], ['lava', '火山'], ...BBGI];
+const bgUsed = P => { const s = JSON.stringify(P || {}); return BBGI.map(a => a[0]).filter(k => s.includes('"' + k + '"')).map(k => 'bg_' + k); };
+const BGIM = {}, bgImg = (k, P) => { if (!BBGI.some(a => a[0] === k)) return null; const src = pcSrc('bg_' + k, P); let im = BGIM[k]; if (!im || im.src0 !== src) { im = BGIM[k] = new Image(); im.src0 = src; im.src = src; } return im.complete && im.naturalWidth ? im : null; };
