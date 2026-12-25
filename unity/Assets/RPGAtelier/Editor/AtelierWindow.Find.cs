@@ -120,7 +120,7 @@ namespace RPGAtelier.Tools
                 else if (EditorUtility.DisplayDialog("RPGアトリエ", $"{hits.Count}か所 ぜんぶ 置きかえますか？", "置きかえる", "やめる"))
                     Do(() =>
                     {
-                        Pushundo(); int n = FindReplace(findKind, q, to); ShowNotification(new GUIContent($"{n}か所 置きかえました"));
+                        Backup("before", "まとめて置きかえ"); Pushundo(); int n = FindReplace(findKind, q, to); ShowNotification(new GUIContent($"{n}か所 置きかえました"));
                         if (findKind == 0) findQ = to; else findSel = findToSel;
                     });
             }

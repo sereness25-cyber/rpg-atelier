@@ -110,7 +110,7 @@ namespace RPGAtelier.Tools
             }
             if (GUILayout.Button("⧉ コピー")) Do(() => { var m = CurMap.Clone(); m["id"] = Uid(); m["name"] = m["name"].S + " のコピー"; foreach (var e in m["events"].Items) e["id"] = Uid(); maps.Items.Insert(mi + 1, m); mi++; });
             GUI.enabled = maps.Count > 1;
-            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { Backup("before", "マップを けす"); maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
             if (CurMap != null && CurMap["gen"].IsObj && GUILayout.Button("🎲 べつの かたちに する (自動で つくった マップ)")) Do(() => { Pushundo(); RegenMap(CurMap); });

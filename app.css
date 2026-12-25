@@ -489,3 +489,18 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .frow.hc-err { border-left: 3px solid #ff6b6b; } .frow.hc-warn { border-left: 3px solid #ffa94d; } .frow.hc-tip { border-left: 3px solid #74c0fc; }
 
 .wused { margin: 0 0 8px; }
+
+/* はじめてガイド */
+#coach { position: fixed; inset: 0; z-index: 9000; }
+#coach .cHole { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62); border: 2px solid #ffd43b; transition: all .25s; pointer-events: none; }
+#coach .cBub { position: fixed; left: 12px; right: 12px; max-width: 460px; margin: 0 auto; background: #fff; color: #222; border-radius: 14px; padding: 14px 14px 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+#coach .cBub p { margin: 0 0 10px; line-height: 1.6; font-size: 15px; }
+#coach .cBtns { display: flex; gap: 8px; align-items: center; } #coach .cBtns small { flex: 1; color: #888; }
+.gtask.ok { opacity: .7; } .gtask span b { font-size: 14px; } .gprog { margin-bottom: 10px; }
+.bkrow { display: block; text-align: left; } .bkb { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.bknote { display: block; color: #ffa94d; cursor: pointer; }
+.bkrow small, .bkrow span { display: block; } .bkrow span { margin-top: 2px; }
+
+/* 長おしで 画像を 保存 させない */
+#edit img, #sheets img, #home img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.exbig { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .exbig .exb img { width: 100%; height: auto; }

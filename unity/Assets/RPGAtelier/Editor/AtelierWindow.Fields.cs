@@ -233,7 +233,16 @@ namespace RPGAtelier.Tools
             else items.Add(new PickWindow.Item { label = "(なし)", value = "", group = "" });
             foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var kk = key; items.Add(new PickWindow.Item { label = key, value = key, group = "自分の絵", tex = () => g.Face(kk, 0) }); }
             foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストの キャラ", tex = () => g.Face(v, 0) }); }
-            PickWindow.Open("顔を えらぶ", items, cur, v => Set(o, k, v),
+            // 会話の 顔: イラストの キャラを えらぶと、表情の 絵が 出て そこから えらべる (Web版と おなじ)
+            void PickEx(string v)
+            {
+                var names = L("ex").Items.Select(x => x.S).ToList(); var key = v.Substring(3);
+                var idx = Enumerable.Range(0, names.Count).Where(i => i == 0 || g.PC(key + "_e" + i) != null).ToList();
+                if (idx.Count <= 1) { Set(o, k, v); return; }
+                var ex = idx.Select(i => new PickWindow.Item { label = names[i], value = i.ToString(), group = SprName(v) + " の 表情", tex = () => g.Face(v, i) }).ToList();
+                PickWindow.Open("表情を えらぶ", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
+            }
+            PickWindow.Open("顔を えらぶ", items, cur, v => { if (auto && v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
                 new List<(string, Action)> { ("＋ 画像ファイルから 追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
         }
         /// <summary>表情を 顔の絵で えらぶ</summary>

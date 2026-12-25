@@ -46,23 +46,53 @@ const ago = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'いま' :
 /* ---------- 保存(IndexedDB) ---------- */
 const DB = (() => {
   let dbp = null; const LS = 'rpg-atelier-projects';
-  const open = () => dbp || (dbp = new Promise((ok, ng) => { const r = indexedDB.open('rpg-atelier', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }));
-  const tx = async (mode, f) => { const db = await open(); return new Promise((ok, ng) => { const t = db.transaction('p', mode), s = t.objectStore('p'), r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => ng(t.error); }); };
+  const open = () => dbp || (dbp = new Promise((ok, ng) => { const r = indexedDB.open('rpg-atelier', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('p')) d.createObjectStore('p', { keyPath: 'id' }); if (!d.objectStoreNames.contains('b')) d.createObjectStore('b', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }));
+  const tx = async (mode, f, st = 'p') => { const db = await open(); return new Promise((ok, ng) => { const t = db.transaction(st, mode), s = t.objectStore(st), r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => ng(t.error); }); };
   const lsAll = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
   return {
     all: async () => { try { return await tx('readonly', s => s.getAll()); } catch { return Object.values(lsAll()); } },
     get: async id => { try { return await tx('readonly', s => s.get(id)); } catch { return lsAll()[id]; } },
     put: async p => { p.updated = Date.now(); try { await tx('readwrite', s => s.put(p)); } catch { const a = lsAll(); a[p.id] = p; localStorage.setItem(LS, JSON.stringify(a)); } },
+    tx,
     del: async id => { try { await tx('readwrite', s => s.delete(id)); } catch { const a = lsAll(); delete a[id]; localStorage.setItem(LS, JSON.stringify(a)); } },
   };
 })();
 let saveT = 0;
-const saveSoon = P => { clearTimeout(saveT); saveT = setTimeout(() => DB.put(P), 500); };
+const saveSoon = P => { clearTimeout(saveT); saveT = setTimeout(() => { DB.put(P); Backup.snap(P, 'auto'); if (typeof Guide !== 'undefined') Guide.watch(P); }, 500); };
+
+/* ---------- 自動バックアップ: 10分に 1回 と、あぶない そうさの まえに 写しを とる (ゲームごとに 20こまで) ---------- */
+const Backup = {
+  KEEP: 20, GAP: 10 * 60 * 1000, last: {},
+  WHY: { auto: '🕘 じどう', open: '📂 ひらいたとき', before: '⚠️ そうさの まえ', restore: '↩️ もどす まえ' },
+  async list(pid) { try { return (await DB.tx('readonly', s => s.getAll(), 'b')).filter(b => b.pid === pid).sort((a, b) => b.t - a.t); } catch { return []; } },
+  async snap(p, why = 'auto', note = '') {
+    if (!p || !p.id) return; const now = Date.now();
+    if (why === 'auto' || why === 'open') { if (now - (Backup.last[p.id] || 0) < Backup.GAP) return; const L0 = await Backup.list(p.id); if (L0[0] && now - L0[0].t < Backup.GAP) { Backup.last[p.id] = L0[0].t; return; } }
+    Backup.last[p.id] = now;
+    try {
+      const data = JSON.stringify(p); await DB.tx('readwrite', s => s.put({ id: p.id + '@' + now, pid: p.id, t: now, why, note, name: p.name, maps: p.maps.length, size: data.length, data }), 'b');
+      const L = await Backup.list(p.id); for (const b of L.slice(Backup.KEEP)) await DB.tx('readwrite', s => s.delete(b.id), 'b');
+    } catch (e) { console.warn('backup', e); }
+  },
+  async sheet(p, after) {
+    const L = await Backup.list(p.id), kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1000)) + 'KB';
+    const tm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const s = sheet({ title: '🕘 バックアップから もどす', body: `<p class="note">へんしゅう ちゅうに 10分ごと と、まとめて 置きかえ・マップを けす などの まえに、じどうで 写しを とっています (さいきんの ${Backup.KEEP}こ)。この 端末の 中だけに あるので、だいじな ゲームは「ファイルに 書き出す」でも のこしてね。</p>
+      <div class="flist">${L.map((b, i) => `<div class="frow bkrow"><small>${Backup.WHY[b.why] || b.why}${b.note ? '・' + esc(b.note) : ''}</small><span><b>${tm(b.t)}</b> (${ago(b.t)})・マップ ${b.maps}・${kb(b.size)}</span><div class="bkb"><button class="btn sm pri" data-r="${i}">↩️ この ときに もどす</button><button class="btn sm" data-c="${i}">⧉ べつの ゲームで ひらく</button></div></div>`).join('') || '<p class="note">まだ バックアップは ありません。へんしゅう すると じどうで できます。</p>'}</div>` });
+    $$('[data-r]', s).forEach(b => b.onclick = async () => {
+      const x = L[+b.dataset.r]; if (!(await ask(`${tm(x.t)} の じょうたいに もどしますか？ いまの じょうたいも バックアップに のこします。`, 'もどす'))) return;
+      clearTimeout(saveT); const cur = (typeof Editor !== 'undefined' && Editor.P && Editor.P.id === p.id) ? Editor.P : (await DB.get(p.id)) || p; await Backup.snap(cur, 'restore');
+      const q = fixProject(JSON.parse(x.data)); q.id = p.id; await DB.put(q); s.close(); toast('もどしました'); after && after(q);
+    });
+    $$('[data-c]', s).forEach(b => b.onclick = async () => { const x = L[+b.dataset.c], q = fixProject(JSON.parse(x.data)); q.id = uid(); q.name = (q.name || 'ゲーム') + ` (${tm(x.t)})`; await DB.put(q); s.close(); toast('べつの ゲームとして ふやしました'); after && after(null); });
+  },
+};
+
 
 /* ---------- プロジェクト ---------- */
 const blankProject = () => {
   const m = newMap('はじまりの村', 20, 15, 1);
-  return { id: uid(), name: 'あたらしいゲーム', updated: Date.now(), title: { name: 'あたらしいゲーム', sub: '', bg: 'night', bgm: 'title', img: '' }, start: { map: m.id, x: 10, y: 7 }, party: ['a1'], gold: 50, images: {}, swNames: {}, maps: [m], ...defaultDB() };
+  return { made: Date.now(), id: uid(), name: 'あたらしいゲーム', updated: Date.now(), title: { name: 'あたらしいゲーム', sub: '', bg: 'night', bgm: 'title', img: '' }, start: { map: m.id, x: 10, y: 7 }, party: ['a1'], gold: 50, images: {}, swNames: {}, maps: [m], ...defaultDB() };
 };
 const fixProject = p => {   // ふるい・こわれたデータでも うごくように
   const d = defaultDB(); ['actors', 'enemies', 'items', 'skills'].forEach(k => (p[k] = Array.isArray(p[k]) ? p[k] : d[k]));
@@ -83,9 +113,9 @@ const Home = {
     box.innerHTML = L.length ? '' : `<div class="empty"><div class="emBig">🗡️</div><p>まだ ゲームが ありません。<br>「＋ あたらしく作る」から はじめよう！<br>サンプルゲームから 作るのが おすすめです。</p></div>`;
     for (const p of L) {
       const m = p.maps.find(m => m.id === p.start.map) || p.maps[0];
-      const card = h(`<div class="pcard"><canvas class="pthumb" width="120" height="88"></canvas><div class="pinfo"><b>${esc(p.name)}</b><small>マップ ${p.maps.length}・${ago(p.updated)}</small><div class="pbtns"><button class="btn pri sm" data-a="play">▶ あそぶ</button><button class="btn sm" data-a="edit">✏️ つくる</button><button class="btn sm ic" data-a="more">…</button></div></div></div>`);
+      const card = h(`<div class="pcard"><canvas class="pthumb" width="120" height="88"></canvas><div class="pinfo"><b>${esc(p.name)}</b><small>マップ ${p.maps.length}・${ago(p.updated)}</small>${Date.now() - (p.savedFile || p.made || 0) > 7 * 864e5 && p.updated - (p.savedFile || 0) > 864e5 ? `<small class="bknote" data-a="save">💾 しばらく ファイルに のこして いません (タップで 書き出す)</small>` : ''}<div class="pbtns"><button class="btn pri sm" data-a="play">▶ あそぶ</button><button class="btn sm" data-a="edit">✏️ つくる</button><button class="btn sm ic" data-a="more">…</button></div></div></div>`);
       Home.thumb($('canvas', card), p, m);
-      card.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return Editor.open(p); if (a.dataset.a === 'play') Play.open(p, {}); if (a.dataset.a === 'edit') Editor.open(p); if (a.dataset.a === 'more') Home.more(p); };
+      card.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return Editor.open(p); if (a.dataset.a === 'play') Play.open(p, {}); if (a.dataset.a === 'edit') Editor.open(p); if (a.dataset.a === 'more') Home.more(p); if (a.dataset.a === 'save') Exporter.json(p); };
       box.append(card);
     }
   },
@@ -111,7 +141,7 @@ const Home = {
     catch (e) { toast('このファイルは 読みこめませんでした'); return null; }
   },
   more(p) {
-    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="app">📲 スマホアプリの形で書き出す (.zip)<small>ネットに おくと、リンクを ひらくだけで 遊べて、ホーム画面に アイコンで おけます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li danger" data-k="del">🗑 けす</button></div>` });
+    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="app">📲 スマホアプリの形で書き出す (.zip)<small>ネットに おくと、リンクを ひらくだけで 遊べて、ホーム画面に アイコンで おけます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li" data-k="bk">🕘 バックアップから もどす<small>じどうで とった 写しから もとに もどせます</small></button><button class="li danger" data-k="del">🗑 けす</button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); const k = b.dataset.k;
       if (k === 'html') Exporter.html(p);
@@ -119,6 +149,7 @@ const Home = {
       if (k === 'json') Exporter.json(p);
       if (k === 'unity') UnityExport.run(p);
       if (k === 'unitykit') { const l = document.createElement('a'); l.href = 'rpg-atelier-unity.zip'; l.download = 'rpg-atelier-unity.zip'; document.body.appendChild(l); l.click(); l.remove(); }
+      if (k === 'bk') Backup.sheet(p, () => Home.show());
       if (k === 'dup') { const q = clone(p); q.id = uid(); q.name += ' のコピー'; await DB.put(q); Home.show(); }
       if (k === 'ren') { const n = await prompt2('ゲームの名前', p.name); if (n && n.trim()) { p.name = n.trim(); await DB.put(p); Home.show(); } }
       if (k === 'del') { if (await ask(`「${p.name}」を けしますか？ もとに もどせません。`, 'けす', 'やめる', true)) { await DB.del(p.id); Home.show(); } }
@@ -128,9 +159,10 @@ const Home = {
 
 /* ---------- 書き出し ---------- */
 const Exporter = {
-  json(p) { shareOrDownload(`${p.name}.rpg.json`, new Blob([JSON.stringify(p)], { type: 'application/json' })); },
+  json(p) { p.savedFile = Date.now(); DB.put(p); if (typeof Guide !== 'undefined') Guide.mark('export'); shareOrDownload(`${p.name}.rpg.json`, new Blob([JSON.stringify(p)], { type: 'application/json' })); },
   async html(p) {
     toast('じゅんびちゅう…');
+    if (typeof Guide !== 'undefined') Guide.mark('export');
     try { const html = await Exporter.page(p, false); shareOrDownload(`${p.title.name || p.name}.html`, new Blob([html], { type: 'text/html' })); }
     catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
   },
@@ -220,4 +252,5 @@ addEventListener('DOMContentLoaded', () => {
   Home.show();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('contextmenu', e => { if (e.target.closest('img, canvas, .scell, .exb')) e.preventDefault(); });
 });

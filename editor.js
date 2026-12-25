@@ -192,7 +192,7 @@ const Form = (o, spec, P, onCh) => {
         case 'skillLv': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = []); inp = h(`<div class="skl"></div>`); a.forEach((x, i) => { const r = h(`<div class="sklr"></div>`), s = sel(P.skills.map(s => [s.id, s.name]), x.s), n = h(`<input class="inp num" type="number" min="1" max="99" value="${x.lv}">`), d = h(`<button class="btn sm ic">✕</button>`); s.onchange = () => { x.s = s.value; onCh && onCh(f.k); }; n.oninput = () => { x.lv = Math.max(1, +n.value || 1); onCh && onCh(f.k); }; d.onclick = e => { e.preventDefault(); a.splice(i, 1); set(a, 1); }; r.append(s, h('<span>レベル</span>'), n, h('<span>で</span>'), d); inp.append(r); }); const add = h(`<button class="btn sm">＋ おぼえる わざ</button>`); add.onclick = e => { e.preventDefault(); if (P.skills[0]) { a.push({ s: P.skills[0].id, lv: 1 }); set(a, 1); } }; inp.append(add); break; }
         case 'opts': { row.classList.add('wide'); const a = Array.isArray(v) ? v : (o[f.k] = ['はい', 'いいえ']); inp = h(`<div class="optl"></div>`); a.forEach((x, i) => { const r = h(`<div class="sklr"><input class="inp" value="${esc(x)}"></div>`); $('input', r).oninput = e => { a[i] = e.target.value; onCh && onCh(f.k); }; if (a.length > 2) { const d = h(`<button class="btn sm ic">✕</button>`); d.onclick = e => { e.preventDefault(); a.splice(i, 1); if (o.br) o.br.splice(i, 1); set(a, 1); }; r.append(d); } inp.append(r); }); if (a.length < 4) { const add = h(`<button class="btn sm">＋ せんたくし</button>`); add.onclick = e => { e.preventDefault(); a.push('?'); if (o.br) o.br.push([]); set(a, 1); }; inp.append(add); } break; }
         case 'pos': { row.classList.add('wide'); const m = P.maps.find(m => m.id === o.map); inp = h(`<button class="btn posb">📍 ${esc(m ? m.name : '(えらんでね)')} ${m ? `(${o.x}, ${o.y})` : ''}</button>`); inp.onclick = async e => { e.preventDefault(); const r = await pickPos(P, o.map, o.x, o.y); if (r) { o.map = r.map; o.x = r.x; o.y = r.y; onCh && onCh('pos'); draw(); } }; break; }
-        case 'msgFace': { row.classList.add('wide'); const a = !v && o.name && P.actors.find(x => x.name === o.name || (o.name.includes('{主人公}') && x.id === P.party[0])); const key = v === '-' ? '' : v || (a && faceKey(a)) || ''; inp = h(`<button class="btn faceb sm"><span class="fbox s"></span><span class="ftx"><b>${v === '-' ? '顔なし' : v ? 'えらんだ顔' : key ? 'じどう (' + esc(a.name) + 'の顔)' : 'じどう'}</b><small>${v ? 'タップで かえる' : '仲間の名前か イラストのキャラなら 顔が 出ます'}</small></span></button>`); const fb = $('.fbox', inp); if (key) fb.append(h(`<img src="${faceSrc(key, P, o.ex | 0)}" alt="">`)); else fb.append(h('<span class="fnone">なし</span>')); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v === '-' ? '' : v, true); if (r != null) set(r, 1); }; break; }
+        case 'msgFace': { row.classList.add('wide'); const a = !v && o.name && P.actors.find(x => x.name === o.name || (o.name.includes('{主人公}') && x.id === P.party[0])); const key = v === '-' ? '' : v || (a && faceKey(a)) || ''; inp = h(`<button class="btn faceb sm"><span class="fbox s"></span><span class="ftx"><b>${v === '-' ? '顔なし' : v ? 'えらんだ顔' : key ? 'じどう (' + esc(a.name) + 'の顔)' : 'じどう'}</b><small>${v ? 'タップで かえる' : '仲間の名前か イラストのキャラなら 顔が 出ます'}</small></span></button>`); const fb = $('.fbox', inp); if (key) fb.append(h(`<img src="${faceSrc(key, P, o.ex | 0)}" alt="">`)); else fb.append(h('<span class="fnone">なし</span>')); inp.onclick = async e => { e.preventDefault(); const r = await pickFace(P, v === '-' ? '' : v, true); if (r != null) { if (pickFace.ex != null) o.ex = pickFace.ex; set(r, 1); } }; break; }
         case 'msgEx': { row.classList.add('wide'); const a = !o.face && o.name && P.actors.find(x => x.name === o.name || (o.name.includes('{主人公}') && x.id === P.party[0])); const fk = o.face === '-' ? '' : o.face || (a && faceKey(a)) || ''; const cur = v | 0;
           if (hasEx(fk)) { inp = h('<div class="exg"></div>'); EXN.forEach((n, i) => { if (!exHas(fk.slice(3), i)) return; const b = h(`<button class="exb ${cur === i ? 'on' : ''}"><img src="${faceSrc(fk, P, i)}" alt=""><small>${n}</small></button>`); b.onclick = e => { e.preventDefault(); set(i, 1); }; inp.append(b); }); }
           else { inp = sel(EXN.map((n, i) => [i, n]), cur); inp.onchange = () => set(+inp.value); row.append(h('<small class="note">表情の絵が ある顔だけ かわります</small>')); }
@@ -314,6 +314,7 @@ const pickIcon = (P, cur) => new Promise(ok => {
   const on = $('.iccell.on', body); if (on) setTimeout(() => on.scrollIntoView({ block: 'center' }), 60);
 });
 const pickFace = (P, cur, forMsg) => new Promise(ok => {
+  pickFace.ex = null;
   let done = false; const body = h(`<div><div class="sgrid fgrid" id="fg"></div><p class="note">画像は まんなかを 正方形に 切りとって つかいます。</p></div>`);
   const s = sheet({ title: '顔をえらぶ', body, full: true, onClose: () => { if (!done) ok(null); } });
   const g = $('#fg', body);
@@ -322,7 +323,10 @@ const pickFace = (P, cur, forMsg) => new Promise(ok => {
   if (forMsg) { const nf = h(`<button class="scell"><b class="fnone">顔なし</b><small>顔を 出さない</small></button>`); nf.onclick = () => { done = true; ok('-'); s.close(); }; g.append(nf); }
   Object.keys(P.images).filter(k => k.startsWith('f')).forEach(k => { const b = h(`<button class="scell ${cur === k ? 'on' : ''}"><img src="${P.images[k]}" alt=""><small>顔</small></button>`); b.onclick = () => { done = true; ok(k); s.close(); }; g.append(b); });
   const pg2 = h('<div class="sgrid fgrid"></div>'); body.insertBefore(h('<div class="sgrp">キャラクターの顔</div>'), body.querySelector('.note')); body.insertBefore(pg2, body.querySelector('.note'));
-  [...PCHARS, ...PFONLY].forEach(([k, n]) => { const id = 'pc:' + k, b = h(`<button class="scell ${cur === id ? 'on' : ''}"><img src="${pcSrc(k + '_face', P)}" alt="" loading="lazy"><small>${esc(n)}</small></button>`); b.onclick = () => { done = true; ok(id); s.close(); }; pg2.append(b); });
+  // 顔を おすと 表情の 絵が 出て、そこから えらべる (会話の 顔のとき)
+  const exSheet = (k, n) => { const id = 'pc:' + k, bx = h('<div><p class="note">表情を えらんでね</p><div class="exg exbig"></div></div>'), ss = sheet({ title: `${n} の 表情`, body: bx });
+    EXN.forEach((en, i) => { if (!exHas(k, i)) return; const b = h(`<button class="exb"><img src="${faceSrc(id, P, i)}" alt="" draggable="false"><small>${en}</small></button>`); b.onclick = () => { pickFace.ex = i; done = true; ok(id); ss.close(); s.close(); }; $('.exg', bx).append(b); }); };
+  [...PCHARS, ...PFONLY].forEach(([k, n]) => { const id = 'pc:' + k, b = h(`<button class="scell ${cur === id ? 'on' : ''}"><img src="${pcSrc(k + '_face', P)}" alt="" loading="lazy" draggable="false"><small>${esc(n)}</small></button>`); b.onclick = () => { if (forMsg && hasEx(id)) return exSheet(k, n); done = true; ok(id); s.close(); }; pg2.append(b); });
   add.onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { const im = await readImg(f), id = 'f' + uid(); P.images[id] = faceFromImg(im); await loadImgs(P); done = true; ok(id); s.close(); } catch { toast('画像を よめませんでした'); } };
 });
 
@@ -420,7 +424,7 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
   const go = $('#fGo', body); if (go) go.onclick = () => {
     if (String(st.to) === String(st.q)) return toast('おなじ ものには 置きかえられません');
     const lab = v => st.kind === 'text' ? `「${v}」` : esc(opts(st.kind).find(([a]) => String(a) === String(v))?.[1] || v);
-    ask(`${lab(st.q)} を ${lab(st.to)} に、${hits.length}か所 ぜんぶ 置きかえますか？`, '置きかえる').then(ok => { if (!ok) return; Editor.snap(); const n = findReplace(P, st.kind, st.q, st.kind === 'text' ? st.to : (st.kind === 'item' ? st.to : +st.to)); Editor.save(); Editor.draw(); toast(`${n}か所 置きかえました`); st.q = st.to; again(); });
+    ask(`${lab(st.q)} を ${lab(st.to)} に、${hits.length}か所 ぜんぶ 置きかえますか？`, '置きかえる').then(async ok => { if (!ok) return; await Backup.snap(P, 'before', 'まとめて 置きかえ'); Editor.snap(); const n = findReplace(P, st.kind, st.q, st.kind === 'text' ? st.to : (st.kind === 'item' ? st.to : +st.to)); Editor.save(); Editor.draw(); toast(`${n}か所 置きかえました`); st.q = st.to; again(); });
   };
   };
   render(); const f0 = $('.fq', body); if (f0 && f0.tagName === 'INPUT') setTimeout(() => f0.focus(), 50);
@@ -785,10 +789,11 @@ const editEvent = (P, m, ev, onDone) => {
 const Editor = {
   P: null, m: null, tool: 'pen', layer: 0, tile: { 0: 1, 1: 30 }, z: 2, ox: 0, oy: 0, undoS: [], redoS: [], clip: null, cell: null, inited: false, tab: 'Map', dset: 'actors',
   open(P) {
-    Editor.P = fixProject(P); Editor.m = P.maps.find(m => m.id === P.start.map) || P.maps[0]; Editor.undoS = []; Editor.redoS = [];
+    Backup.snap(P, 'open'); Editor.P = fixProject(P); Editor.m = P.maps.find(m => m.id === P.start.map) || P.maps[0]; Editor.undoS = []; Editor.redoS = [];
     showScr('edit'); if (!Editor.inited) Editor.init();
     $('#eName').value = P.name; loadImgs(P).then(() => { SC.clear(); EC.clear(); Editor.draw(); });
     Editor.setTab('Map'); Editor.maps(); Editor.palette(); Editor.tools(); requestAnimationFrame(() => { Editor.fit(true); });
+    Guide.base[P.id] = Guide.sig(Editor.P); Guide.first();
   },
   show() { showScr('edit'); requestAnimationFrame(() => Editor.fit()); },
   save() { saveSoon(Editor.P); if (Editor.tool === 'event') { clearTimeout(Editor._evpT); Editor._evpT = setTimeout(() => Editor.evPanel(), 60); } },
@@ -796,7 +801,8 @@ const Editor = {
     Editor.inited = true;
     $('#eBack').onclick = async () => { clearTimeout(saveT); await DB.put(Editor.P); Home.show(); };
     $('#eName').oninput = e => { Editor.P.name = e.target.value; Editor.save(); };
-    $('#eTest').onclick = () => Editor.testSheet();
+    $('#eTest').onclick = () => { Guide.mark('test'); Editor.testSheet(); };
+    $('#eHelp').onclick = () => Guide.sheet();
     $$('.etabs [data-tab]').forEach(b => (b.onclick = () => Editor.setTab(b.dataset.tab)));
     $('#mapSel').onchange = e => { Editor.m = Editor.P.maps.find(m => m.id === e.target.value); Editor.fit(true); if (Editor.tool === 'event') Editor.evPanel(); };
     $('#mapAdd').onclick = () => Editor.addMap();
@@ -1059,7 +1065,7 @@ const Editor = {
       Editor.maps(); Editor.fit(true); Editor.save(); s.close();
     };
     $('#msDup', s).onclick = () => { const c = clone(m); c.id = uid(); c.name += ' のコピー'; c.events.forEach(e => (e.id = uid())); Editor.P.maps.push(c); Editor.m = c; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); toast('コピーしました'); };
-    $('#msDel', s).onclick = async () => { if (Editor.P.maps.length < 2) return toast('さいごの マップは けせません'); if (!(await ask(`「${m.name}」を けしますか？`, 'けす', 'やめる', true))) return; const P = Editor.P; P.maps.splice(P.maps.indexOf(m), 1); if (P.start.map === m.id) P.start = { map: P.maps[0].id, x: 0, y: 0 }; Editor.m = P.maps[0]; Editor.undoS = Editor.undoS.filter(u => u.id !== m.id); Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
+    $('#msDel', s).onclick = async () => { if (Editor.P.maps.length < 2) return toast('さいごの マップは けせません'); if (!(await ask(`「${m.name}」を けしますか？`, 'けす', 'やめる', true))) return; await Backup.snap(Editor.P, 'before', `マップ「${m.name}」を けす`); const P = Editor.P; P.maps.splice(P.maps.indexOf(m), 1); if (P.start.map === m.id) P.start = { map: P.maps[0].id, x: 0, y: 0 }; Editor.m = P.maps[0]; Editor.undoS = Editor.undoS.filter(u => u.id !== m.id); Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
   },
   /* --- テスト --- */
   testSheet() {
@@ -1172,7 +1178,7 @@ const Editor = {
     const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ', commons: 'コモンイベント', classes: '職業', sets: 'セット', ails: '状態 (バフ・デバフ・状態異常)', recipes: '合成の レシピ', achs: 'じっせき', stances: '構え' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
     $('#dOk', s).onclick = () => { Object.assign(o, w); SC.clear(); EC.clear(); Editor.save(); done = true; s.close(); Editor.data(); };
     $('#dDup', s).onclick = () => { const c = clone(w); c.id = o.id[0] + uid(); c.name += '2'; P[k].push(c); Editor.save(); done = true; s.close(); Editor.data(); toast('コピーしました'); };
-    $('#dDel', s).onclick = async () => { if (['actors', 'enemies', 'items', 'skills'].includes(k) && P[k].length < 2) return toast('さいごの 1つは けせません'); if (!(await ask(`「${o.name}」を けしますか？`, 'けす', 'やめる', true))) return; P[k].splice(P[k].indexOf(o), 1); if (k === 'actors') { P.party = P.party.filter(id => id !== o.id); if (!P.party.length) P.party = [P.actors[0].id]; } Editor.save(); done = true; s.close(); Editor.data(); };
+    $('#dDel', s).onclick = async () => { if (['actors', 'enemies', 'items', 'skills'].includes(k) && P[k].length < 2) return toast('さいごの 1つは けせません'); if (!(await ask(`「${o.name}」を けしますか？`, 'けす', 'やめる', true))) return; await Backup.snap(P, 'before', `「${o.name}」を けす`); P[k].splice(P[k].indexOf(o), 1); if (k === 'actors') { P.party = P.party.filter(id => id !== o.id); if (!P.party.length) P.party = [P.actors[0].id]; } Editor.save(); done = true; s.close(); Editor.data(); };
   },
   /* --- 設定 --- */
   settings() {
@@ -1423,4 +1429,70 @@ const checkSheet = P => {
       if (g.data) { s.close(); Editor.setTab('Data'); return; }
       if (g.set) { s.close(); Editor.setTab('Set'); } }); };
   render();
+};
+
+// はじめてガイド: 画面の 案内 (スポットライト) と、はじめての ゲームづくり チェックリスト
+const Guide = {
+  K: 'rpg-atelier-guide',
+  st() { try { return JSON.parse(localStorage.getItem(Guide.K) || '{}'); } catch { return {}; } },
+  put(o) { localStorage.setItem(Guide.K, JSON.stringify({ ...Guide.st(), ...o })); },
+  mark(k) { const s = Guide.st(), d = s.done || {}; if (d[k]) return; d[k] = Date.now(); Guide.put({ done: d }); const t = Guide.TASKS.find(x => x.k === k); if (t && Guide.st().tour) toast(`✅ できた！「${t.n}」 (${Object.keys(d).filter(x => Guide.TASKS.some(y => y.k === x)).length}/${Guide.TASKS.length})`); },
+  // へんしゅうの ようすを 見て、チェックリストを すすめる
+  base: {},
+  sig(P) { let paint = 0; P.maps.forEach(m => { for (let i = 0; i < m.L0.length; i += 1) paint = (paint * 31 + m.L0[i] * 7 + (m.L1[i] || 0)) | 0; }); return { paint, ev: P.maps.reduce((a, m) => a + (m.events || []).length, 0), maps: P.maps.length, title: (P.title || {}).name, act: JSON.stringify(P.actors.map(a => [a.name, a.spr, a.face])), data: JSON.stringify([P.items.length, P.enemies.length, P.skills.length]) }; },
+  watch(P) {
+    const s = Guide.sig(P), b = Guide.base[P.id]; if (!b) { Guide.base[P.id] = s; return; }
+    if (s.paint !== b.paint) Guide.mark('paint'); if (s.ev > b.ev) Guide.mark('event'); if (s.maps > b.maps) Guide.mark('map');
+    if (s.title !== b.title) Guide.mark('title'); if (s.act !== b.act) Guide.mark('actor'); if (s.data !== b.data) Guide.mark('data');
+    Guide.base[P.id] = s;
+  },
+  TASKS: [
+    { k: 'paint', n: '地面を かく', h: 'したの タイルを えらんで、マップを なぞってみよう', go: () => { Editor.setTab('Map'); Guide.spot(['#palette', '#mapCv']); } },
+    { k: 'event', n: '人や 宝箱を おく', h: '「⭐ イベントを おく・なおす」に して、マップを タップ → 村人・宝箱 などを えらぶ', go: () => { Editor.setTab('Map'); Guide.spot(['#mmode [data-mm=ev]']); } },
+    { k: 'test', n: 'テストで 遊ぶ', h: '右上の ▶ テストで、いつでも 遊んで ためせる', go: () => Guide.spot(['#eTest']) },
+    { k: 'actor', n: '主人公を じぶんの キャラに する', h: 'データ → 仲間 で、名前や 見た目を かえよう', go: () => { Editor.setTab('Data'); Guide.spot(['#dseg [data-d=actors]']); } },
+    { k: 'title', n: 'タイトルを きめる', h: '設定 → タイトル画面 で ゲームの 名前を かえよう', go: () => { Editor.setTab('Set'); Guide.spot(['#setBody']); } },
+    { k: 'map', n: 'マップを ふやす', h: 'マップの となりの ＋ から。🎲 自動で つくる も べんり', go: () => { Editor.setTab('Map'); Guide.spot(['#mapAdd']); } },
+    { k: 'data', n: 'アイテムや 敵を ふやす', h: 'データ の タブで アイテム・敵・わざ を ふやせる', go: () => { Editor.setTab('Data'); Guide.spot(['#dseg']); } },
+    { k: 'export', n: '書き出して だれかに 遊んでもらう', h: 'ホームの「…」→ 遊べるファイルで 書き出す。ファイルに のこすと バックアップにも なる', go: () => toast('ホームに もどって、ゲームの「…」から 書き出してね') },
+  ],
+  STEPS: [
+    { s: '#mapCv', t: 'ここが マップ。🖌 の ときは 指で なぞって 地面を かき、2本指で うごかしたり 大きく したり できます。' },
+    { s: '#palette', t: 'ここで 草・水・木・家 などの タイルを えらびます。上の カテゴリで しゅるいを きりかえ。' },
+    { s: '#tools', t: 'ペン・四角・ぬる・けす などの 道具。「上」の そうに おくと、木や 家具を 地面の 上に かさねられます。' },
+    { s: '#mmode', t: '「⭐ イベントを おく・なおす」に すると、村人・宝箱・扉・お店 などを マップに おけます。' },
+    { s: '.mapbar', t: 'マップの きりかえと ＋ (ふやす / 🎲 自動で つくる)。⚙︎ 設定・🗺 地図・🔍 さがす・🩺 健康診断 も ここ。' },
+    { s: '.etabs [data-tab=Data]', t: 'データ: 仲間・敵・アイテム・わざ など、ゲームの なかみを つくります。' },
+    { s: '.etabs [data-tab=Set]', t: '設定: タイトル画面・はじまりの 場所・音・そうさ方法 など。' },
+    { s: '#eTest', t: '▶ テストで いつでも 遊べます。こまったら 右上の ❓ で この ガイドと チェックリストが 見られます。さあ、つくってみよう！' },
+  ],
+  // スポットライト つきの 案内
+  tour(steps = Guide.STEPS, done) {
+    Guide.close(); let i = 0; const ov = h('<div id="coach"><div class="cHole"></div><div class="cBub"><p></p><div class="cBtns"><small></small><button class="btn sm" data-x>やめる</button><button class="btn sm pri" data-n>つぎへ</button></div></div></div>');
+    document.body.append(ov); const hole = $('.cHole', ov), bub = $('.cBub', ov);
+    const show = () => {
+      const st = steps[i], el = $(st.s); if (!el || !el.offsetParent) { if (++i < steps.length) return show(); return end(); }
+      el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(), pad = 6, vh = innerHeight;
+      Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+      $('p', bub).textContent = st.t; $('small', bub).textContent = steps.length > 1 ? `${i + 1} / ${steps.length}` : ''; $('[data-n]', bub).textContent = i === steps.length - 1 ? 'はじめる！' : 'つぎへ';
+      $('[data-x]', bub).style.display = i === steps.length - 1 ? 'none' : '';
+      const below = r.bottom + 12 + 150 < vh || r.top < vh / 2; bub.style.top = below ? Math.min(vh - 160, r.bottom + 12) + 'px' : ''; bub.style.bottom = below ? '' : Math.max(8, vh - r.top + 12) + 'px';
+    };
+    const end = () => { ov.remove(); removeEventListener('resize', show); done && done(); };
+    $('[data-n]', bub).onclick = () => { if (++i >= steps.length) end(); else show(); }; $('[data-x]', bub).onclick = end; addEventListener('resize', show); show();
+  },
+  spot(sels) { Guide.tour(sels.map(s => ({ s, t: (Guide.TASKS.find(t => t.go && String(t.go).includes(s)) || {}).h || 'ここです' }))); },
+  close() { const c = $('#coach'); if (c) c.remove(); },
+  first() { const s = Guide.st(); if (s.tour) return; Guide.put({ tour: Date.now() }); setTimeout(() => Guide.tour(Guide.STEPS, () => toast('❓ で チェックリストが 見られます')), 500); },
+  sheet() {
+    const d = Guide.st().done || {}, n = Guide.TASKS.filter(t => d[t.k]).length;
+    const s = sheet({ title: '❓ ヘルプ・はじめてガイド', body: `<div class="gprog"><b>はじめての ゲームづくり ${n} / ${Guide.TASKS.length}</b><div class="simbar"><i style="width:${n / Guide.TASKS.length * 100}%;background:#69db7c"></i></div></div>
+      <div class="flist">${Guide.TASKS.map((t, i) => `<button class="frow gtask ${d[t.k] ? 'ok' : ''}" data-g="${i}"><small>${d[t.k] ? '✅ できた' : '⬜ まだ'}</small><span><b>${t.n}</b><br>${t.h}</span></button>`).join('')}</div>
+      <div class="sgrp">べんりな ボタン</div><div class="list"><button class="li" data-k="tour">📍 画面の ガイドを もういちど 見る</button><button class="li" data-k="hc">🩺 ゲームの 健康診断<small>まちがいや わすれものを さがす</small></button><button class="li" data-k="bk">🕘 バックアップから もどす<small>じどうで とった 写しから もとに もどす</small></button><button class="li" data-k="reset">↺ チェックリストを さいしょから</button></div>` });
+    $$('[data-g]', s).forEach(b => b.onclick = () => { s.close(); Guide.TASKS[+b.dataset.g].go(); });
+    $('[data-k=tour]', s).onclick = () => { s.close(); Editor.setTab('Map'); setTimeout(() => Guide.tour(), 200); };
+    $('[data-k=hc]', s).onclick = () => { s.close(); checkSheet(Editor.P); };
+    $('[data-k=bk]', s).onclick = () => { s.close(); clearTimeout(saveT); DB.put(Editor.P).then(() => Backup.sheet(Editor.P, q => { if (q) Editor.open(q); })); };
+    $('[data-k=reset]', s).onclick = () => { Guide.put({ done: {} }); s.close(); Guide.sheet(); };
+  },
 };

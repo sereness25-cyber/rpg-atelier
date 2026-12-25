@@ -95,7 +95,7 @@ namespace RPGAtelier.Tools
         void LoadGame(int i)
         {
             if (i < 0 || i >= games.Count) return;
-            try { if (editWin != null) { editWin.ev = null; editWin.Close(); } G = GameData.Load(games[i]); P = G.P; gi = i; dirty = false; mi = 0; selEv = null; selCmd = null; undo.Clear(); Fix(); }
+            try { if (editWin != null) { editWin.ev = null; editWin.Close(); } G = GameData.Load(games[i]); P = G.P; gi = i; dirty = false; mi = 0; selEv = null; selCmd = null; undo.Clear(); Fix(); gSig = null; GuideWatch(); Backup("open"); }
             catch (Exception e) { Debug.LogException(e); EditorUtility.DisplayDialog("RPGアトリエ", "読みこめませんでした:\n" + e.Message, "OK"); }
         }
         // たりない項目を 足しておく
@@ -111,6 +111,7 @@ namespace RPGAtelier.Tools
             if (P == null) return;
             P["updated"] = (double)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             File.WriteAllText(Path.Combine(G.dir, "game.json"), P.ToJson());
+            Backup("auto"); GuideWatch();
             dirty = false; ShowNotification(new GUIContent("保存しました"));
         }
         void Do(Action a) { pending.Add(a); Repaint(); if (editWin != null) editWin.Repaint(); }
@@ -133,6 +134,7 @@ namespace RPGAtelier.Tools
         void OnGUI()
         {
             Toolbar();
+            GuideFirst(); GuidePanel();
             if (P == null)
             {
                 EditorGUILayout.HelpBox("ゲームが ありません。\nRPGアトリエ (Webアプリ) で「Unity用に書き出す」をして、zip の中のフォルダを Assets/StreamingAssets/Games/ に入れてください。\nまたは 上の「Webの .rpg.json を読みこむ」も使えます。", MessageType.Info);
@@ -166,6 +168,7 @@ namespace RPGAtelier.Tools
             using (new EditorGUI.DisabledScope(!canRes)) if (GUILayout.Button(new GUIContent("⏯ つづきから", "さいごに テストを とめた 場所・じょうたいから"), EditorStyles.toolbarButton, GUILayout.Width(90))) Do(() => TestPlayAt("resume"));
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
+            if (P != null) showGuide = GUILayout.Toggle(showGuide, new GUIContent("❓ ガイド", "はじめてガイド・チェックリスト"), EditorStyles.toolbarButton, GUILayout.Width(70));
             if (GUILayout.Button("ゲーム ▾", EditorStyles.toolbarDropDown, GUILayout.Width(80)))
             {
                 var m = new GenericMenu();
@@ -173,6 +176,7 @@ namespace RPGAtelier.Tools
                 m.AddItem(new GUIContent("Webの .rpg.json を読みこむ…"), false, () => Do(ImportWeb));
                 if (P != null) m.AddItem(new GUIContent("Webアプリ用に書き出す (.rpg.json)…"), false, () => Do(ExportWeb));
                 m.AddSeparator("");
+                if (P != null) BackupMenu(m);
                 m.AddItem(new GUIContent("ゲームの フォルダを ひらく"), false, () => EditorUtility.RevealInFinder(G != null ? Path.Combine(G.dir, "game.json") : GameData.GamesRoot));
                 m.ShowAsContext();
             }
@@ -189,6 +193,7 @@ namespace RPGAtelier.Tools
         void TestPlayAt(string at)
         {
             if (P == null) return;
+            GMark("test");
             if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGアトリエ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
             Save();
             PlayerPrefs.SetString("RPGAtelier.play", G.dir); PlayerPrefs.SetString("RPGAtelier.at", at); PlayerPrefs.Save();
@@ -227,6 +232,7 @@ namespace RPGAtelier.Tools
         }
         void ExportWeb()
         {
+            GMark("export");
             if (dirty) Save();
             var path = EditorUtility.SaveFilePanel("Webアプリ用に書き出す", "", P["name"].Or("game") + ".rpg.json", "json"); if (string.IsNullOrEmpty(path)) return;
             var q = P.Clone(); q.Remove("_tiles"); q.Remove("_export"); var im = JV.Obj();
