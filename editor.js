@@ -480,7 +480,7 @@ const mapEvSheet = (P, m) => {
 };
 const drawMapTo = (c, m, P, o = {}) => {
   c.imageSmoothingEnabled = false; c.fillStyle = '#111'; c.fillRect(0, 0, m.w * 16, m.h * 16);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16, 16, 16); const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b), x * 16, y * 16, 16, 16); }
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16, 16, 16); const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileXY(b, x, y, 0), x * 16, y * 16, 16, 16); }
   if (o.events) m.events.forEach(ev => { const pg = ev.pages[0]; if (pg && pg.spr && pg.spr !== 'none') drawSprite(c, pg.spr, ev.x * 16, ev.y * 16, pg.dir || 0, 0, P); else { c.fillStyle = 'rgba(255,230,128,.45)'; c.fillRect(ev.x * 16 + 2, ev.y * 16 + 2, 12, 12); } });
 };
 
@@ -902,7 +902,7 @@ const Editor = {
     }
     (cur === 'r' ? RC : TILE_IDS.filter(id => inL(id) && okC(id) && !(EXC.includes(cur) && id >= 400))).forEach(id => {
       const T = TILES[id], b = h(`<button class="pt ${Editor.tile[L] === id && !Editor.stamp ? 'on' : ''}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}${T.over ? '<i class="ov">↑</i>' : ''}</button>`);
-      const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; if (L) c.drawImage(tileCv(1), 0, 0, 32, 32); c.drawImage(tileCv(id), 0, 0, 32, 32);
+      const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; if (L) c.drawImage(tileCv(1), 0, 0, 32, 32); if (TILES[id].quad) for (let q = 0; q < 4; q++) c.drawImage(tileCv(id, q), (q % 2) * 16, (q >> 1) * 16, 16, 16); else c.drawImage(tileCv(id), 0, 0, 32, 32);
       b.onclick = () => { Editor.stamp = null; Editor.tile[L] = id; Editor.recent = [id, ...(Editor.recent || []).filter(x => x !== id)].slice(0, 12); try { localStorage.setItem('rpgRecentTiles', JSON.stringify(Editor.recent)); } catch (_) { } if (cur !== 'r') Editor.palette(); else $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
       box.append(b);
     });
@@ -941,7 +941,7 @@ const Editor = {
     const ev = Editor.tool === 'event', up = Editor.layer === 1 && !ev;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileAt0(m, x, y, fr); if (a) c.drawImage(a, x * 16, y * 16); else { c.fillStyle = '#000'; c.fillRect(x * 16, y * 16, 16, 16); } }
     if (up) { c.fillStyle = 'rgba(20,20,40,.25)'; c.fillRect(0, 0, m.w * 16, m.h * 16); }
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b, fr), x * 16, y * 16, 16, 16); }
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileXY(b, x, y, fr), x * 16, y * 16, 16, 16); }
     if (Editor.preview) { const p = Editor.preview; c.fillStyle = 'rgba(255,230,128,.35)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.strokeStyle = '#ffe680'; c.lineWidth = 1 / z * 2; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); }
     // ゲームで 見える はんい (よこ 15×11 / たて 15×24 = パッドより 上)
     if (Editor.showView) { const P = Editor.P, o = P.orient || '', vc = Editor.vc || (P.start && P.start.map === m.id ? P.start : { x: m.w >> 1, y: m.h >> 1 }); c.save(); c.setLineDash([5 / z, 3 / z]); c.lineWidth = 2 / z; c.font = 'bold 8px sans-serif'; c.textAlign = 'left';

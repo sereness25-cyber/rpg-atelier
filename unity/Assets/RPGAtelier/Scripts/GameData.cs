@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace RPGAtelier
 {
-    public class TileInfo { public int id, row, anim; public bool pass, over; public string name; }
+    public class TileInfo { public int id, row, anim; public bool pass, over, quad; public string name; }
 
     public class GameData
     {
@@ -55,7 +55,7 @@ namespace RPGAtelier
             g.P = JV.Parse(File.ReadAllText(Path.Combine(dir, "game.json")));
             g.tiles = Tex(Path.Combine(dir, "tiles.png"), FilterMode.Point);
             foreach (var t in g.P["_tiles"].Items)
-                g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I, anim = t["anim"].I, pass = t["p"].B, over = t["over"].B, name = t["n"].S };
+                g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I, anim = t["anim"].I, pass = t["p"].B, over = t["over"].B, quad = t["quad"].B, name = t["n"].S };
             MergeTex(g);
             foreach (var f in Files(dir, "sprites"))
             {
@@ -84,7 +84,7 @@ namespace RPGAtelier
                 nt.SetPixels32(new Color32[W * (h1 + h2)]);
                 nt.SetPixels(0, h2, g.tiles.width, h1, g.tiles.GetPixels()); nt.SetPixels(0, 0, ex.width, h2, ex.GetPixels()); nt.Apply();
                 int off = h1 / 16;
-                foreach (var t in miss) g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I + off, anim = 0, pass = t["p"].B, over = t["over"].B, name = t["n"].S };
+                foreach (var t in miss) g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I + off, anim = 0, pass = t["p"].B, over = t["over"].B, quad = t["quad"].B, name = t["n"].S };
                 g.tiles = nt;
             }
             catch (Exception e) { Debug.LogWarning("RPGアトリエ: 絵の パーツを よみこめませんでした " + e.Message); }
@@ -196,10 +196,12 @@ namespace RPGAtelier
             int fr = id.StartsWith("o:") ? f % 2 : (f != 0 ? 1 : 0);
             Gfx.Img(s, fr * 16, dir * 16, 16, 16, Mathf.Round(x), Mathf.Round(y), 16, 16);
         }
+        // もようの 床 (quad): マスの 位置で 4分の1ずつ つかう (data.js の tileXY と おなじ)
+        public int QF(int id, int x, int y, int frame) => tileInfo.TryGetValue(id, out var t) && t.quad ? (x & 1) + (y & 1) * 2 : frame;
         public void DrawTile(int id, int frame, float x, float y)
         {
             if (!tileInfo.TryGetValue(id, out var t)) return;
-            int f = t.anim > 0 ? frame % t.anim : 0;
+            int f = t.quad ? frame % 4 : t.anim > 0 ? frame % t.anim : 0;
             Gfx.Img(tiles, f * 16, t.row * 16, 16, 16, x, y, 16, 16);
         }
 

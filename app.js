@@ -122,7 +122,7 @@ const Home = {
   thumb(cv, p, m) {
     if (!m) return; const c = cv.getContext('2d'), sx = Math.max(0, Math.min(m.w - 15, p.start.x - 7)), sy = Math.max(0, Math.min(m.h - 11, p.start.y - 5));
     const b = mkc(240, 176), x = b.getContext('2d');
-    for (let y = 0; y < 11; y++) for (let xx = 0; xx < 15; xx++) { const X = sx + xx, Y = sy + y; if (X >= m.w || Y >= m.h) continue; const t0 = tileCv(m.L0[Y * m.w + X]); if (t0) x.drawImage(t0, xx * 16, y * 16); const t1 = m.L1[Y * m.w + X]; if (t1 && TILES[t1]) x.drawImage(tileCv(t1), xx * 16, y * 16, 16, 16); }
+    for (let y = 0; y < 11; y++) for (let xx = 0; xx < 15; xx++) { const X = sx + xx, Y = sy + y; if (X >= m.w || Y >= m.h) continue; const t0 = tileXY(m.L0[Y * m.w + X], X, Y, 0); if (t0) x.drawImage(t0, xx * 16, y * 16); const t1 = m.L1[Y * m.w + X]; if (t1 && TILES[t1]) x.drawImage(tileXY(t1, X, Y, 0), xx * 16, y * 16, 16, 16); }
     c.imageSmoothingEnabled = false; c.drawImage(b, 0, 0, 120, 88);
   },
   newSheet() {
