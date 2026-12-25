@@ -9,7 +9,7 @@ namespace RPGAtelier.Tools
     public partial class AtelierWindow
     {
         int dseg; int dsel; int csel;
-        static readonly string[] DSEG = { "🧑 仲間", "🎓 職業", "🤺 構え", "👾 敵", "✨ わざ", "💫 状態", "🎁 アイテム", "🧩 セット", "⚒️ 合成", "🏆 じっせき" };
+        static readonly string[] DSEG = { "🧑 仲間", "🎓 職業", "🤺 構え", "👾 敵", "✨ わざ", "💫 状態", "🎁 アイテム", "🧩 セット", "⚒️ 合成", "🏆 じっせき", "📜 依頼" };
         // 編集の タブ (データの しゅるいごとに さいごに えらんだ タブを おぼえる)
         readonly Dictionary<string, int> tabMem = new Dictionary<string, int>();
         int TabBar(string key, string[] names)
@@ -18,7 +18,7 @@ namespace RPGAtelier.Tools
             int n = GUILayout.Toolbar(t, names, GUILayout.Height(24)); if (n != t) { tabMem[key] = n; GUI.FocusControl(null); }
             EditorGUILayout.Space(4); return n;
         }
-        static readonly string[] DKEY = { "actors", "classes", "stances", "enemies", "skills", "ails", "items", "sets", "recipes", "achs" };
+        static readonly string[] DKEY = { "actors", "classes", "stances", "enemies", "skills", "ails", "items", "sets", "recipes", "achs", "reqs" };
         // 属性・状態異常の えらび (自分で つくった ものも)
         List<(JV v, string n)> PL(string key)
         {
@@ -45,6 +45,7 @@ namespace RPGAtelier.Tools
                 case "sets": o["id"] = "q" + Uid(); o["name"] = "あたらしい セット"; o["items"] = JV.Arr(); break;
                 case "recipes": o["id"] = "r" + Uid(); o["out"] = P["items"].Count > 0 ? P["items"][0]["id"].S : ""; o["outN"] = 1; o["mats"] = JV.Arr(); o["gold"] = 0; break;
                 case "stances": o["id"] = "k" + Uid(); o["name"] = "あたらしい 構え"; o["s_atk"] = 100; o["s_def"] = 100; o["s_spd"] = 100; break;
+                case "reqs": o["id"] = "w" + Uid(); o["name"] = "あたらしい 依頼"; o["desc"] = ""; o["c"] = "item"; o["it"] = P["items"].Count > 0 ? P["items"][0]["id"].S : ""; o["en"] = P["enemies"].Count > 0 ? P["enemies"][0]["id"].S : ""; o["n"] = 3; o["take"] = true; o["gold"] = 100; o["exp"] = 0; break;
                 case "achs": o["id"] = "h" + Uid(); o["name"] = "あたらしい じっせき"; o["desc"] = ""; o["c"] = "wins"; o["v"] = 10; break;
                 case "ails": o["id"] = "al" + Uid(); o["name"] = "あたらしい 状態"; o["col"] = "#ff8a4a"; o["type"] = "none"; o["t"] = 3; o["sm_atk"] = 120; break;
                 default: o["id"] = "s" + Uid(); o["name"] = "あたらしい わざ"; o["kind"] = "atk"; o["mp"] = 3; o["power"] = 15; o["desc"] = ""; break;
@@ -85,6 +86,7 @@ namespace RPGAtelier.Tools
                     case "ails": AilForm(o); break;
                     case "recipes": RecipeForm(o); break;
                     case "achs": AchForm(o); break;
+                    case "reqs": ReqForm(o); break;
                     case "stances": StanceForm(o); break;
                     default: SkillForm(o); break;
                 }
@@ -579,7 +581,7 @@ namespace RPGAtelier.Tools
                     else {
                     PopupJV("かわる つよさ", o, "bst", new List<(JV, string)> { ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ") });
                     PopupJV("かわる 大きさ", o, "bn", new List<(JV, string)> { (1, "1だんかい (25%)"), (2, "2だんかい (50%)") });
-                    IntF("つづく ターン", o, "bt", 1, 9);
+                    IntF("アップ・ダウンが つづく ターン (からで 4)", o, "bt", 1, 99);
                     }
                 }
                 else if (kd != "cure") IntF(kd == "revive" ? "いきかえった時の HP(%)" : kd == "mpheal" ? "かいふくする MP" : kd.Contains("heal") ? "かいふくりょく" : "いりょく", o, "power", 0, 99999);
@@ -590,6 +592,7 @@ namespace RPGAtelier.Tools
                 if (atk) { PopupJV("とっこう (この 種族に つよい)", o, "slay", RaceOpts()); if (o["slay"].S != "") IntF("とっこうの ダメージ (%) からで 200", o, "slayM", 0, 1000); }
                 if (atk || kd == "heal" || kd == "healall") AddsField("わざの 追加効果 (状態・バフ・デバフ)", o);
                 if (atk) { PopupJV("状態異常を つける", o, "ail", PL("ails")); if (o["ail"].S != "") IntF("かかる 確率(%)", o, "ailP", 1, 100); }
+                if (o["sta"].S != "" || o["ail"].S != "" || o["adds"].Count > 0) IntF("つけた 状態が つづく ターン (0で 状態の せってい どおり)", o, "dur", 0, 99);
             }
             if (tb == 0)
             {
@@ -710,6 +713,22 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.LabelField("かまえている あいだの 特殊効果", EditorStyles.boldLabel); TraitFields(o);
                 EditorGUILayout.HelpBox("この 構えが つかえる キャラ・職業は、仲間 / 職業の 設定で えらびます", MessageType.None);
             }
+        }
+        static readonly (string, string)[] REQ_C = { ("item", "アイテムを あつめて とどける"), ("kill", "モンスターを たおす"), ("sw", "スイッチが ONに なる"), ("none", "イベントで きめる (「クエスト」コマンドの たっせい)") };
+        void ReqForm(JV o)
+        {
+            TextF("依頼の 名前", o, "name"); TextF("せつめい (だれからの おねがい など)", o, "desc");
+            PopupJV("たっせいの じょうけん", o, "c", REQ_C.Select(x => ((JV)x.Item1, x.Item2)).ToList());
+            string c = o["c"].S;
+            if (c == "item") { PopupJV("あつめる アイテム", o, "it", IdList("items")); IntF("いくつ", o, "n", 1, 999); BoolF("ほうこくすると アイテムを わたす (なくなる)", o, "take"); }
+            else if (c == "kill") { PopupJV("たおす モンスター", o, "en", IdList("enemies")); IntF("いくつ", o, "n", 1, 999); }
+            else if (c == "sw") SwPopup("スイッチ", o, "sw", "(えらぶ)");
+            EditorGUILayout.Space(4); EditorGUILayout.LabelField("ごほうび", EditorStyles.boldLabel);
+            IntF("お金", o, "gold", 0, 9999999); IntF("経験値 (仲間 みんなに)", o, "exp", 0, 9999999);
+            PopupJV("アイテム", o, "rid", IdList("items", "なし")); if (o["rid"].S != "") IntF("アイテムの 数 (からで 1)", o, "rn", 1, 99);
+            SwPopup("ほうこくしたら ONに する スイッチ", o, "rsw", "(なし)");
+            BoolF("なんども うけられる", o, "again");
+            EditorGUILayout.HelpBox("町に おくには イベントの コマンド「📋 依頼の けいじばん」を つかいます", MessageType.Info);
         }
         void AchForm(JV o)
         {

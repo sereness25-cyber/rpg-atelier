@@ -486,6 +486,7 @@ namespace RPGAtelier.Tools
                     case "itemsM": MultiF(l, c, k, "items"); break;
                     case "itemn": ItemNField(l, c, k, "", 10, 999); break;
                     case "checks":
+                        if (k == "rs") ChecksF(l, c, k, P["reqs"].Items.Select(r => (r["id"].S, r["name"].S)).ToList(), "「データ」→「📜 依頼」で 依頼を つくると えらべます");
                         if (k == "ids") ChecksF(l, c, k, P["recipes"].Items.Select(r => (r["id"].S, r["name"].S != "" ? r["name"].S : NameOf(P["items"], r["out"].S))).ToList(), "「データ」→「合成」で レシピを つくると えらべます");
                         break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;

@@ -581,6 +581,32 @@ namespace RPGAtelier
                         if (show) { AU.SE("item"); await Message($"📜 クエスト「{n}」を うけた！"); }
                         return null;
                     }
+                case "board":
+                    {
+                        var L = P["reqs"].Items.Where(r => c["rs"].Count == 0 || c["rs"].Items.Any(x => x.S == r["id"].S)).ToList();
+                        if (L.Count == 0) { await Message("いまは 依頼が ない。"); return null; }
+                        if (!st["reqs"].IsObj) st["reqs"] = JV.Obj(); var R = st["reqs"]; string ttl = c["title"].S != "" ? c["title"].S : "依頼の けいじばん";
+                        for (;;)
+                        {
+                            int i = await Choose(L.Select(r => { string s0 = ReqSt(r); return new CI { t = (s0 == "ready" ? "❗ " : s0 == "on" ? "・" : s0 == "done" ? "✓ " : "　") + r["name"].S, r = s0 == "ready" ? "ほうこく" : s0 == "on" ? ReqProg(r) : s0 == "done" ? "おわり" : "", h = r["desc"].S != "" ? r["desc"].S : ReqGoal(r) }; }).ToList(), new CO { x = 12, y = 30, w = 216, title = ttl, rows = 6, help = true });
+                            if (i < 0) return null;
+                            var r1 = L[i]; string s = ReqSt(r1), id = r1["id"].S;
+                            if (s == "done") { await Message($"「{r1["name"].S}」は もう おわった 依頼だ。"); continue; }
+                            if (s == "on") { await Message($"「{r1["name"].S}」\n{ReqGoal(r1)}  (いま {ReqProg(r1)})"); continue; }
+                            if (s == "new")
+                            {
+                                if (!await AskYN($"「{r1["name"].S}」\n{ReqGoal(r1)}\nごほうび: {ReqRw(r1)}")) continue;
+                                int c0 = R[id].IsObj ? R[id]["c"].I : 0; var o = JV.Obj(); o["s"] = "on"; o["k0"] = st["book"][r1["en"].S].I; o["c"] = c0; R[id] = o;
+                                if (!st["quests"].IsArr) st["quests"] = JV.Arr(); var q = st["quests"].Items.FirstOrDefault(x => x["n"].S == r1["name"].S);
+                                if (q != null) { q["done"] = false; q["rq"] = id; } else { q = JV.Obj(); q["n"] = r1["name"].S; q["d"] = (r1["desc"].S != "" ? r1["desc"].S + "\n" : "") + ReqGoal(r1); q["done"] = false; q["rq"] = id; st["quests"].Add(q); }
+                                AU.SE("item"); await Message($"📜 依頼「{r1["name"].S}」を うけた！"); continue;
+                            }
+                            if (r1["c"].S == "item" && r1["take"].NotFalse) st["items"][r1["it"].S] = Math.Max(0, st["items"][r1["it"].S].I - Math.Max(1, r1["n"].I));
+                            R[id]["s"] = "done"; R[id]["c"] = R[id]["c"].I + 1;
+                            if (st["quests"].IsArr) { var q2 = st["quests"].Items.FirstOrDefault(x => x["n"].S == r1["name"].S); if (q2 != null) q2["done"] = true; }
+                            await ReqGive(r1);
+                        }
+                    }
                 case "timer":
                     if (c["k"].S == "stop") st["timer"] = JV.Null;
                     else { var tm = JV.Obj(); tm["t"] = Math.Max(1, c["t"].I); tm["sw"] = c["sw"].I; st["timer"] = tm; }

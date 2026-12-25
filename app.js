@@ -96,7 +96,7 @@ const blankProject = () => {
 };
 const fixProject = p => {   // ふるい・こわれたデータでも うごくように
   const d = defaultDB(); ['actors', 'enemies', 'items', 'skills'].forEach(k => (p[k] = Array.isArray(p[k]) ? p[k] : d[k]));
-  p.commons = Array.isArray(p.commons) ? p.commons : []; ['classes', 'sets', 'ails', 'races', 'els', 'ecats', 'wtypes', 'recipes', 'achs', 'stances'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); fixEtypes(p); p.varNames = p.varNames || {}; defIcons(p);
+  p.commons = Array.isArray(p.commons) ? p.commons : []; ['classes', 'sets', 'ails', 'races', 'els', 'ecats', 'wtypes', 'recipes', 'achs', 'reqs', 'stances'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); fixEtypes(p); p.varNames = p.varNames || {}; defIcons(p);
   p.title = { name: p.name || 'RPG', sub: '', bg: 'night', bgm: 'title', img: '', ...(p.title || {}) }; p.images = p.images || {}; p.swNames = p.swNames || {};
   if (!Array.isArray(p.maps) || !p.maps.length) p.maps = [newMap('マップ1')];
   p.maps.forEach(m => { m.L0 = m.L0 || Array(m.w * m.h).fill(1); m.L1 = m.L1 || Array(m.w * m.h).fill(0); m.events = m.events || []; m.enc = m.enc || { rate: 0, list: [] }; });

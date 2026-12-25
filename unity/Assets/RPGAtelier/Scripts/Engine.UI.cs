@@ -639,6 +639,38 @@ namespace RPGAtelier
                 UI.Add(u); AU.SE("ok"); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("cancel");
             }
         }
+        // 依頼 (データ「依頼」と コマンド「依頼の けいじばん」 / engine.js と おなじ)
+        JV RQ(string id) => P["reqs"].Items.FirstOrDefault(r => r["id"].S == id);
+        int ReqNeed(JV r) => r["c"].S == "item" || r["c"].S == "kill" ? Math.Max(1, r["n"].I) : 1;
+        int ReqHave(JV r)
+        {
+            var q = st["reqs"][r["id"].S]; string c = r["c"].S;
+            if (c == "item") return st["items"][r["it"].S].I;
+            if (c == "kill") return Math.Max(0, st["book"][r["en"].S].I - q["k0"].I);
+            if (c == "sw") return st["sw"][r["sw"].S].B ? 1 : 0;
+            return st["quests"].IsArr && st["quests"].Items.Any(x => x["n"].S == r["name"].S && x["done"].B) ? 1 : 0;
+        }
+        string ReqProg(JV r) => r["c"].S == "item" || r["c"].S == "kill" ? $"{Math.Min(ReqNeed(r), ReqHave(r))} / {ReqNeed(r)}" : ReqHave(r) > 0 ? "できた" : "まだ";
+        string ReqSt(JV r) { var q = st["reqs"][r["id"].S]; if (!q.IsObj) return "new"; if (q["s"].S == "done") return r["again"].B ? "new" : "done"; return ReqHave(r) >= ReqNeed(r) ? "ready" : "on"; }
+        string ReqGoal(JV r) => r["c"].S == "item" ? $"{IT(r["it"].S)?["name"].S ?? "？"}を {ReqNeed(r)}こ とどける" : r["c"].S == "kill" ? $"{EN(r["en"].S)?["name"].S ?? "？"}を {ReqNeed(r)}たい たおす" : r["desc"].S != "" ? r["desc"].S : "おねがいを はたす";
+        string ReqRw(JV r)
+        {
+            var L = new List<string>(); if (r["gold"].I > 0) L.Add($"{r["gold"].I}{GN()}"); if (r["exp"].I > 0) L.Add($"{TM("exp")} {r["exp"].I}");
+            var it = IT(r["rid"].S); if (it != null) L.Add(it["name"].S + (r["rn"].I > 1 ? "×" + r["rn"].I : "")); return L.Count > 0 ? string.Join("、", L) : "なし";
+        }
+        async Task ReqGive(JV r)
+        {
+            int g = r["gold"].I, x = r["exp"].I, rn = Math.Max(1, r["rn"].I); var it = IT(r["rid"].S); var lv = new List<string>();
+            if (g > 0) st["gold"] = st["gold"].I + g; if (it != null) st["items"][it["id"].S] = st["items"][it["id"].S].I + rn; if (r["rsw"].S != "") st["sw"][r["rsw"].S] = true;
+            if (x > 0) foreach (var m in Party.ToList())
+            {
+                if (m["hp"].I <= 0) continue; var s0 = SkillsAll(m).Select(s => s["id"].S).ToList(); int l0 = m["lv"].I; m["exp"] = m["exp"].I + x;
+                while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99) { var a = StatOf(m); m["lv"] = m["lv"].I + 1; var b = StatOf(m); m["hp"] = m["hp"].I + b.hp - a.hp; m["mp"] = m["mp"].I + b.mp - a.mp; }
+                if (m["lv"].I > l0) lv.Add($"{StatOf(m).name}は {TM("lv")}{m["lv"].I}に あがった！"); foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); lv.Add($"{StatOf(m).name}は {s["name"].S}を おぼえた！"); }
+            }
+            Refresh(); AU.SE("lvup"); await Message($"🎉 依頼「{r["name"].S}」 たっせい！" + (g > 0 || x > 0 || it != null ? $"\nごほうび: {ReqRw(r)}" : ""));
+            foreach (var t in lv) { AU.SE("lvup"); await Message(t); }
+        }
         // クエスト (engine.js の questMenu と おなじ): すすめている ものを 上に。えらぶと せつめい
         async Task QuestMenu()
         {
@@ -646,7 +678,8 @@ namespace RPGAtelier
             {
                 var Q = st["quests"].IsArr ? st["quests"].Items.OrderBy(q => q["done"].B ? 1 : 0).ToList() : new List<JV>();
                 if (Q.Count == 0) { await Message("まだ クエストを うけていない。"); return; }
-                int i = await Choose(Q.Select(q => new CI { t = (q["done"].B ? "✓ " : "・") + q["n"].S, r = q["done"].B ? "たっせい" : "すすめている" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "クエスト" });
+                string QS(JV q) { var r = q["rq"].S != "" ? RQ(q["rq"].S) : null; if (r == null) return q["done"].B ? "たっせい" : "すすめている"; return st["reqs"][r["id"].S]["s"].S == "done" ? "ほうこくずみ" : ReqHave(r) >= ReqNeed(r) ? "ほうこく できる" : ReqProg(r); }
+                int i = await Choose(Q.Select(q => new CI { t = (q["done"].B ? "✓ " : "・") + q["n"].S, r = QS(q) }).ToList(), new CO { x = 12, y = 30, w = 216, title = "クエスト" });
                 if (i < 0) return;
                 await Message($"「{Q[i]["n"].S}」\n{(Q[i]["d"].S != "" ? Q[i]["d"].S : Q[i]["done"].B ? "たっせいした！" : "")}");
             }
