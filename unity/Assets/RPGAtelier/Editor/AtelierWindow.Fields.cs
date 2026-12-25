@@ -245,11 +245,14 @@ namespace RPGAtelier.Tools
             EditorGUILayout.PrefixLabel(label);
             EditorGUILayout.BeginVertical();
             const float sz = 44; int cols = 4;
-            for (int row = 0; row * cols < names.Count; row++)
+            // 絵の ない 表情は だささない
+            var idx = Enumerable.Range(0, names.Count).Where(i => i == 0 || G.PC(face.Substring(3) + "_e" + i) != null).ToList();
+            for (int row = 0; row * cols < idx.Count; row++)
             {
                 EditorGUILayout.BeginHorizontal();
-                for (int i = row * cols; i < Math.Min(names.Count, row * cols + cols); i++)
+                for (int j = row * cols; j < Math.Min(idx.Count, row * cols + cols); j++)
                 {
+                    int i = idx[j];
                     var r = GUILayoutUtility.GetRect(sz + 6, sz + 16, GUILayout.Width(sz + 6), GUILayout.Height(sz + 16));
                     bool on = c[k].I == i;
                     if (Event.current.type == EventType.Repaint)

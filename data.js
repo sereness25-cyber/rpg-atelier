@@ -246,12 +246,15 @@ const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', '�
 // まどの デザイン: [なかの 色 (r,g,b), ふちの 色]
 const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wood', '木'], ['pink', 'ピンク'], ['green', 'みどり'], ['sky', 'そら色'], ['gold', '金の ふち']];
 const WTC = { blue: ['8,12,40', '#ffffff'], black: ['12,12,14', '#d8d8d8'], wood: ['72,44,22', '#f0c890'], pink: ['96,32,74', '#ffc8e4'], green: ['14,52,32', '#b8f0c0'], sky: ['22,72,132', '#e6f6ff'], gold: ['22,16,42', '#ffd860'] };
-const EXM = ['', '♪', 'anger', 'tear', '！', 'sweat', 'blush', '…'];
-const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ'];
+const EXM = ['', '♪', 'anger', 'tear', '！', 'sweat', 'blush', '…', '♪', '…', '…', '…', 'sweat', 'anger', '！', '♪'];
+const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ', 'ウインク', 'よこめ', 'しらけ', '目をとじる', '青ざめる', 'いたい', 'さけぶ', 'にやり'];
+// 表情 8〜15 の 絵が ある キャラ
+const PEX2 = new Set(['suitman', 'coatlady', 'craftsman', 'apgirl', 'hoodboy', 'hoodgirl', 'silverboy', 'capgirl']);
+const exHas = (k, i) => !i || (i < 8 ? PEX : PEX2).has(k);
 const PEX = new Set(['craftsman', 'apgirl', 'suitman', 'coatlady', 'hoodboy', 'hoodgirl', 'alchemist', 'cook', 'bard', 'waitress', 'forestboy', 'carpenter', 'catmaid', 'cookgirl', 'dancer', 'darklord', 'doctor', 'dragoon', 'elf', 'farmboy', 'fisher', 'florist', 'fruit', 'sunny', 'grandma', 'grandpa', 'squire', 'postman', 'monk', 'farmgirl', 'ninja', 'pirate', 'queen', 'bard', 'baker', 'hero', 'witch', 'merchant', 'priest', 'prince', 'ranger', 'sage', 'sailor', 'samurai']);
-const hasEx = k => !!k && k.startsWith('pc:') && PEX.has(k.slice(3));
-const pcFaceFile = (k, ex) => k + (ex > 0 && PEX.has(k) ? '_e' + ex : '_face');
-const pcFiles = k => MONB.has(k) ? [...(MONW.some(a => a[0] === k) ? [k] : []), k + '_b'] : [...(PCS.has(k) ? [k] : []), k + '_face', ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : [])];
+const hasEx = k => !!k && k.startsWith('pc:') && (PEX.has(k.slice(3)) || PEX2.has(k.slice(3)));
+const pcFaceFile = (k, ex) => k + (ex > 0 && exHas(k, ex) ? '_e' + ex : '_face');
+const pcFiles = k => MONB.has(k) ? [...(MONW.some(a => a[0] === k) ? [k] : []), k + '_b'] : [...(PCS.has(k) ? [k] : []), k + '_face', ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : []), ...(PEX2.has(k) ? [8, 9, 10, 11, 12, 13, 14, 15].map(i => k + '_e' + i) : [])];
 const PCI = new Map();
 const pcSrc = (k, P) => (P && P.pcData && P.pcData[k]) || (window.PC_BASE || '') + 'chars/' + k + '.png';
 const pcImg = (k, P) => { let im = PCI.get(k); if (!im) { im = new Image(); im.src = pcSrc(k, P); PCI.set(k, im); } return im.complete && im.naturalWidth ? im : null; };

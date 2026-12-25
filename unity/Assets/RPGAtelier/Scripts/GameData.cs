@@ -166,13 +166,14 @@ namespace RPGAtelier
             return a;
         }
 
-        // イラストのキャラ: ゲームのフォルダ → 共通フォルダ (StreamingAssets/RPGAtelier/chars) の じゅんに さがす
+        // イラストのキャラ: 共通フォルダ (StreamingAssets/RPGAtelier/chars) → ゲームのフォルダ の じゅんに さがす
         public static string CharsRoot => Path.Combine(Application.streamingAssetsPath, "RPGAtelier", "chars");
         public Texture2D PC(string name)
         {
             if (pc.TryGetValue(name, out var t)) return t;
-            string f = Path.Combine(dir, "pc", name + ".png");
-            if (!File.Exists(f)) f = Path.Combine(CharsRoot, name + ".png");
+            // 共通フォルダの 絵が あれば そちらを つかう (絵の なおしが すぐ はんえい される)
+            string f = Path.Combine(CharsRoot, name + ".png");
+            if (!File.Exists(f)) f = Path.Combine(dir, "pc", name + ".png");
             t = File.Exists(f) ? Tex(f, FilterMode.Bilinear) : null;
             pc[name] = t; return t;
         }

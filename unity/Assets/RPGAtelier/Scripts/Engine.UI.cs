@@ -56,7 +56,7 @@ namespace RPGAtelier
 
         class MsgWin : UIEl { public string name, emote; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
         // 表情の マーク (表情の 絵が ない 顔や、顔なしの とき)
-        static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…" };
+        static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…", "♪", "…", "…", "…", "sweat", "anger", "！", "♪" };
         void DrawEmote(string k, float x, float y)
         {
             if (string.IsNullOrEmpty(k)) return; y += Mathf.Round(Mathf.Sin(t * 6) * 1.2f);
