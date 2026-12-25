@@ -240,10 +240,10 @@ namespace RPGAtelier
             ["night"] = new[] { "#0a0f2a", "#2a3a6a", "#2a4a3a", "#1a3a2a" }, ["sea"] = new[] { "#6ac0f0", "#d0f0ff", "#3a7bd5", "#2650a0" },
             ["lava"] = new[] { "#3a0a0a", "#8a2a1a", "#5a2a1a", "#d8461c" },
             ["arcade"] = new[] { "#916352", "#e08a50", "#b45839", "#a04e32" }, ["park"] = new[] { "#7ab8e8", "#cfe6f0", "#aa9176", "#9a8266" },
-            ["rainst"] = new[] { "#283459", "#3a3a6a", "#333658", "#2a2c4a" }, ["ruinst"] = new[] { "#2b403c", "#3a5550", "#435958", "#354a48" }, ["aqua"] = new[] { "#0f6992", "#125f8d", "#103a6a", "#114879" }, ["sewer"] = new[] { "#473a35", "#576254", "#5f504f", "#635351" }, ["skyclock"] = new[] { "#b38ab0", "#b49598", "#c5a9b2", "#d2b5bc" }, ["ruinpark"] = new[] { "#934c7a", "#5c3c52", "#5b344f", "#6c3e59" },
+            ["rainst"] = new[] { "#283459", "#3a3a6a", "#333658", "#2a2c4a" }, ["ruinst"] = new[] { "#2b403c", "#3a5550", "#435958", "#354a48" }, ["aqua"] = new[] { "#0f6992", "#125f8d", "#103a6a", "#114879" }, ["sewer"] = new[] { "#473a35", "#576254", "#5f504f", "#635351" }, ["skyclock"] = new[] { "#b38ab0", "#b49598", "#c5a9b2", "#d2b5bc" }, ["ruinpark"] = new[] { "#934c7a", "#5c3c52", "#5b344f", "#6c3e59" }, ["dusktown"] = new[] { "#be7458", "#865e4d", "#694a4c", "#7e5651" }, ["nightst"] = new[] { "#674a61", "#765d67", "#4b4154", "#5a4b59" }, ["crossing"] = new[] { "#5e83b0", "#7d7d8d", "#706d7e", "#636273" }, ["station"] = new[] { "#60a3c5", "#798680", "#c6afa6", "#d6bcac" },
         };
         // 絵の 背景 (chars/bg_<key>.png): 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下を のばす (engine.js の drawBgImg と おなじ)
-        static readonly HashSet<string> BBGI = new HashSet<string> { "arcade", "park", "rainst", "ruinst", "aqua", "sewer", "skyclock", "ruinpark" };
+        static readonly HashSet<string> BBGI = new HashSet<string> { "arcade", "park", "rainst", "ruinst", "aqua", "sewer", "skyclock", "ruinpark", "dusktown", "nightst", "crossing", "station" };
         Texture2D BgImg(string k) => k != null && BBGI.Contains(k) ? G.PC("bg_" + k) : null;
         void DrawBgImg(Texture2D im, float R)
         {
