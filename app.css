@@ -472,3 +472,20 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .bteq label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; opacity: .9; }
 .btest .bteq select.inp { width: 100%; }
 .btit { border-top: 1px dashed #fff3; padding-top: 6px; }
+
+.btest .btsim { flex-basis: 100%; margin-left: 0; }
+.simv .row2 { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; align-items: center; }
+.simv label { display: flex; gap: 4px; align-items: center; font-size: 13px; }
+.simbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #fff1; margin: 8px 0; }
+.simbar.sm { height: 10px; margin: 0; width: 100%; }
+.simgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.simgrid div { background: #fff1; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; }
+.simgrid small { font-size: 11px; opacity: .8; } .simgrid b { font-size: 17px; }
+.simv1 { font-size: 16px; margin: 10px 0 4px; } .simv1 small { font-size: 12px; opacity: .85; margin-left: 6px; }
+.simlv { width: 100%; border-collapse: collapse; font-size: 13px; } .simlv td { padding: 3px 4px; } .simlv td:nth-child(2) { width: 60%; }
+
+.genpv { margin-top: 8px; } .genpv canvas { width: 100%; image-rendering: pixelated; border-radius: 6px; display: block; margin-bottom: 6px; }
+
+.frow.hc-err { border-left: 3px solid #ff6b6b; } .frow.hc-warn { border-left: 3px solid #ffa94d; } .frow.hc-tip { border-left: 3px solid #74c0fc; }
+
+.wused { margin: 0 0 8px; }

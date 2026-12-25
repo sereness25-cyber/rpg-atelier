@@ -62,14 +62,17 @@ namespace RPGAtelier
         readonly HashSet<string> held = new HashSet<string>();
         string repKey; double repAt;
 
+        bool SIM;   // 戦闘バランスの しらべ: まちを ぜんぶ とばす
         Task<string> Key()
         {
+            if (SIM) return Task.FromResult("a");
             if (!alive) throw new QuitException();
             var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously) };
             waiters.Add(w); return w.tcs.Task;
         }
         Task Sleep(double ms)
         {
+            if (SIM) return Task.CompletedTask;
             if (!alive) throw new QuitException();
             var tc = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + (fast ? ms / 3 : ms), tc)); return tc.Task;
@@ -77,6 +80,7 @@ namespace RPGAtelier
         // ms の あいだに おされた キー (a か b)。なければ null
         async Task<string> KeyIn(double ms)
         {
+            if (SIM) return null;
             if (!alive) throw new QuitException();
             var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously), accept = k => k == "a" || k == "b" };
             waiters.Add(w); var s = Sleep(ms);
@@ -86,6 +90,7 @@ namespace RPGAtelier
         }
         async Task SleepOrKey(double ms)
         {
+            if (SIM) return;
             if (!alive) throw new QuitException();
             var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously), accept = k => k == "a" || k == "b" };
             waiters.Add(w); var s = Sleep(ms);
@@ -354,6 +359,7 @@ namespace RPGAtelier
         }
         async Task FadeTo(float v, double ms = 260)
         {
+            if (SIM) { fadeA = v; return; }
             float s = fadeA; double t0 = Now;
             for (;;) { float k = (float)Math.Min(1, (Now - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await Sleep(16); }
         }

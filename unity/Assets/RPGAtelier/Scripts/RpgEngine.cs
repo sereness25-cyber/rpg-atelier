@@ -18,6 +18,7 @@ namespace RPGAtelier
             battleOnly = false;
             if (Application.isMobilePlatform) Screen.orientation = P["orient"].S == "port" ? ScreenOrientation.Portrait : P["orient"].S == "land" ? ScreenOrientation.LandscapeLeft : ScreenOrientation.AutoRotation;
             if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
+            else if (atMap != null && atMap.StartsWith("sim:")) { var q = atMap.Substring(4).Split('|'); var en = EN(q[0]); int nn = q.Length > 1 && int.TryParse(q[1], out var t1) ? t1 : 1; battleOnly = true; Guard(SimTest(Enumerable.Repeat(q[0], Math.Max(1, nn)).ToList(), en != null && en["big"].B, ay, ax, q.Length > 2 ? q[2] : "")); }
             else if (atMap != null && atMap.StartsWith("battle:")) { var q = atMap.Substring(7).Split('|'); var en = EN(q[0]); battleOnly = true; Guard(BattleTest(Enumerable.Repeat(q[0], Math.Max(1, ax)).ToList(), en != null && en["big"].B, ay)); }
             else if (atMap != null) { st = NewGame(); fadeA = 1; Begin(atMap, ax, ay); Guard(FadeTo(0, 300)); }
             else Guard(Title());
@@ -276,7 +277,7 @@ namespace RPGAtelier
                 if (mode == "battle" && B != null) DrawFxB();
                 if (achPopN != null && Now - achPopT < 2600) { Gfx.Box(30, 4, W - 60, 22); Tx("★ じっせき たっせい！ " + achPopN, W / 2, 11, "#ffe680", 9, 1); }
                 if (flashA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(1, 1, 1, flashA));
-                if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));
+                if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));                if (simInfo != null) { Gfx.Rect(0, 0, W, H, new Color(0.06f, 0.07f, 0.12f, 1)); Gfx.Box(30, H / 2 - 14, W - 60, 28); Tx("📊 " + simInfo, W / 2, H / 2 - 5, "#ffffff", 10, 1); }
             }
             finally { GUI.EndClip(); Gfx.OX = bx; Gfx.OY = by; }
             DrawTouchPad();

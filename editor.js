@@ -373,10 +373,21 @@ const eachField = (P, fn) => {
   P.maps.forEach(m => [...(m.events || []), ...(m.mevs || [])].forEach(ev => (ev.pages || []).forEach((pg, pi) => { const at = { m, ev, pi }; if (pg.cond) { COND_F.forEach(f => fn({ ...at, o: pg.cond, k: f.k, t: f.t, cond: 1 })); (pg.cond.swc || []).forEach(q => q && fn({ ...at, o: q, k: 'n', t: 'sw', cond: 1 })); (pg.cond.vrc || []).forEach(q => { if (!q) return; fn({ ...at, o: q, k: 'n', t: 'var', cond: 1 }); fn({ ...at, o: q, k: 'ref', t: 'var', cond: 1 }); }); } walk(pg.cmds, at); })));
   (P.commons || []).forEach(ce => walk(ce.cmds, { ce }));
 };
-const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム']];
+const FIND_K = [['text', '💬 ことば'], ['sw', '🔘 スイッチ'], ['var', '🔢 変数'], ['item', '🎁 アイテム'], ['actor', '👤 仲間'], ['enemy', '👾 敵'], ['common', '⚙️ コモン'], ['map', '🗺 マップ']];
+const FIND_RO = new Set(['actor', 'enemy', 'common', 'map']);   // さがすだけ (置きかえ なし)
+// データの 中で つかっている ところ (敵の おとしもの・合成・職業 など)
+const dataRefs = (P, id) => { const r = [], K = { actors: '👤 仲間', enemies: '👾 敵', items: '🎁 アイテム', skills: '✨ わざ', classes: '🎓 職業', sets: '🧩 セット', recipes: '⚗ 合成', achs: '🏅 じっせき' };
+  const deep = v => Array.isArray(v) ? v.some(deep) : v && typeof v === 'object' ? Object.values(v).some(deep) : v === id;
+  Object.entries(K).forEach(([k, n]) => (P[k] || []).forEach(o => { if (o.id !== id && deep(Object.fromEntries(Object.entries(o).filter(([kk]) => kk !== 'id')))) r.push({ k, n, o }); }));
+  P.maps.forEach(m => { if (deep(m.enc || {})) r.push({ map: m, n: '🗺 エンカウント' }); }); if (deep(P.party) || deep(P.btParty || [])) r.push({ set: 1, n: '🏁 はじまりの 仲間' }); return r; };
 const findHits = (P, kind, q) => { const r = [];
   eachField(P, x => { const v = x.o[x.k];
     if (kind === 'text') { if (!q) return; if ((x.t === 'text' || x.t === 'area') && typeof v === 'string' && v.includes(q)) r.push({ ...x, s: v }); else if (x.t === 'opts' && Array.isArray(v) && v.some(s => String(s).includes(q))) r.push({ ...x, s: v.join(' / ') }); }
+    else if (kind === 'enemy') { if (x.t === 'enemies' && Array.isArray(v) && v.includes(q)) r.push(x); }
+    else if (kind === 'actor') { if ((x.t === 'actor' || x.t === 'member') && v === q) r.push(x); }
+    else if (kind === 'common') { if (x.c && x.c.c === 'common' && x.k === 'id' && v === q) r.push(x); }
+    else if (kind === 'map') { if (x.t === 'pos' && x.c && x.c.map === q) r.push(x); }
+    else if (kind === 'item' && x.t === 'itemsM' && Array.isArray(v) && v.some(z => z === q || (z && z.id === q))) r.push(x);
     else if (x.t === kind && v != null && v !== '' && String(v) === String(q)) r.push(x); });
   return r; };
 const findReplace = (P, kind, q, to) => { let n = 0;
@@ -388,7 +399,7 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
   const body = h('<div class="findv"></div>'), s = sheet({ title: '🔍 さがす・置きかえ', body, full: true }); const again = () => render();
   const render = () => {
   const NS = Math.max(50, ...(() => { const u = []; eachField(P, x => { if ((x.t === 'sw' || x.t === 'var') && +x.o[x.k]) u.push(+x.o[x.k]); }); return u; })());
-  const opts = k => k === 'item' ? P.items.map(i => [i.id, i.name]) : Array.from({ length: NS }, (_, i) => [i + 1, k === 'sw' ? swName(P, i + 1) : varName(P, i + 1)]);
+  const opts = k => k === 'item' ? P.items.map(i => [i.id, i.name]) : k === 'actor' ? P.actors.map(a => [a.id, a.name]) : k === 'enemy' ? P.enemies.map(e => [e.id, e.name]) : k === 'common' ? (P.commons || []).map(c => [c.id, c.name || 'コモン']) : k === 'map' ? P.maps.map(m => [m.id, m.name]) : Array.from({ length: NS }, (_, i) => [i + 1, k === 'sw' ? swName(P, i + 1) : varName(P, i + 1)]);
   const sel = (cls, k, v) => `<select class="inp ${cls}">${opts(k).map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   if (st.kind !== 'text') { const o = opts(st.kind); if (!o.some(([a]) => String(a) === String(st.q))) st.q = o.length ? o[0][0] : ''; if (!o.some(([a]) => String(a) === String(st.to))) st.to = st.q; }
   const hits = findHits(P, st.kind, st.q);
@@ -399,11 +410,13 @@ const findSheet = (P, st = { kind: 'text', q: '', to: '' }) => {
     <label class="note">さがす</label>${st.kind === 'text' ? `<input class="inp fq" placeholder="さがす ことば" value="${esc(st.q)}">` : sel('fq', st.kind, st.q)}
     <p class="note fcount">${st.kind === 'text' && !st.q ? 'ことばを 入れてね' : `<b>${hits.length}</b>こ 見つかりました${hits.length ? ' (タップで その イベントを ひらく)' : ''}`}</p>
     <div class="flist">${hits.map((x, i) => `<button class="frow" data-fi="${i}"><small>${where(x)}</small><span>${what(x)}</span></button>`).join('')}</div>
-    ${hits.length ? `<div class="sgrp">まとめて 置きかえ</div><div class="frep">${st.kind === 'text' ? `<input class="inp fto" placeholder="あたらしい ことば" value="${esc(st.to)}">` : sel('fto', st.kind, st.to)}<button class="btn pri sm" id="fGo">${hits.length}こ ぜんぶ 置きかえ</button></div>` : ''}`;
+    ${st.kind !== 'text' && st.kind !== 'sw' && st.kind !== 'var' ? (() => { const D = dataRefs(P, st.q); return D.length ? `<div class="sgrp">データで つかっている ところ</div><div class="flist">${D.map((d, i) => `<button class="frow" data-di="${i}"><small>${d.n}</small><span>${esc(d.o ? d.o.name || '' : d.map ? d.map.name : '')}</span></button>`).join('')}</div>` : ''; })() : ''}
+    ${hits.length && !FIND_RO.has(st.kind) ? `<div class="sgrp">まとめて 置きかえ</div><div class="frep">${st.kind === 'text' ? `<input class="inp fto" placeholder="あたらしい ことば" value="${esc(st.to)}">` : sel('fto', st.kind, st.to)}<button class="btn pri sm" id="fGo">${hits.length}こ ぜんぶ 置きかえ</button></div>` : ''}`;
   body.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { st.kind = b.dataset.fk; st.q = ''; st.to = ''; again(); });
   const fq = $('.fq', body); if (st.kind === 'text') { fq.onchange = () => { st.q = fq.value; again(); }; fq.onkeydown = e => { if (e.key === 'Enter') { st.q = fq.value; again(); } }; } else fq.onchange = () => { st.q = fq.value; st.to = fq.value; again(); };
   const fto = $('.fto', body); if (fto) fto.oninput = fto.onchange = () => { st.to = fto.value; };
   body.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { const x = hits[+b.dataset.fi]; if (x.ce) return toast('コモンイベントは データの タブで ひらいてね'); s.close(); Editor.m = x.m; Editor.maps(); Editor.fit(true); if (x.ev.mev) mapEvSheet(P, x.m); else Editor.eventAt({ x: x.ev.x, y: x.ev.y }); });
+  body.querySelectorAll('[data-di]').forEach(b => b.onclick = () => { const d = dataRefs(P, st.q)[+b.dataset.di]; if (d.o) Editor.editData(d.k, d.o); else if (d.map) { s.close(); Editor.m = d.map; Editor.maps(); Editor.fit(true); } else { s.close(); Editor.setTab('Set'); } });
   const go = $('#fGo', body); if (go) go.onclick = () => {
     if (String(st.to) === String(st.q)) return toast('おなじ ものには 置きかえられません');
     const lab = v => st.kind === 'text' ? `「${v}」` : esc(opts(st.kind).find(([a]) => String(a) === String(v))?.[1] || v);
@@ -790,6 +803,7 @@ const Editor = {
     $('#mapSet').onclick = () => Editor.mapSettings();
     $('#mapWorld').onclick = () => worldMap(Editor.P);
     $('#mapFind').onclick = () => findSheet(Editor.P);
+    $('#mapCheck').onclick = () => checkSheet(Editor.P);
     $('#mapEv').onclick = () => mapEvSheet(Editor.P, Editor.m);
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
@@ -1008,10 +1022,14 @@ const Editor = {
   },
   /* --- マップ --- */
   async addMap() {
-    const body = h('<div></div>'), o = { name: 'マップ' + (Editor.P.maps.length + 1), w: 20, h: 15, fill: 1 };
-    body.append(Form(o, [{ k: 'name', t: 'text', l: '名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 }, { k: 'fill', t: 'sel', l: 'はじめの地面', numv: 1, opts: [[1, '草'], [4, '砂'], [16, '雪'], [9, '石の床'], [10, '木の床'], [17, '洞くつの床'], [5, '水'], [20, 'やみ']] }], Editor.P));
+    const OR = Editor.P.orient || '', SZ = [...(OR !== 'port' ? [['15x11', '🖥 よこ向きの 画面 1まいぶん (15×11)'], ['30x22', '🖥 よこ向き 2×2まいぶん (30×22)'], ['45x33', '🖥 よこ向き 3×3まいぶん (45×33)']] : []), ...(OR !== 'land' ? [['15x24', '📱 たて向きの 画面 1まいぶん (15×24)'], ['30x24', '📱 たて向き よこ2まいぶん (30×24)'], ['30x48', '📱 たて向き 2×2まいぶん (30×48)']] : []), ['', '✏ じぶんで きめる']];
+    const body = h('<div></div>'), o = { name: 'マップ' + (Editor.P.maps.length + 1), sz: OR === 'port' ? '15x24' : OR === 'land' ? '15x11' : '', w: OR === 'port' ? 15 : OR === 'land' ? 15 : 20, h: OR === 'port' ? 24 : OR === 'land' ? 11 : 15, fill: 1, gen: '', seed: Date.now() % 100000 };
+    const pv = h('<div class="genpv" style="display:none"><canvas></canvas><button class="btn sm">🎲 べつの かたちに する</button><p class="note">あとで 自分で 手なおし できます。「行き先を きめてね」の 出入口は、場所移動の 行き先を えらんでね。</p></div>');
+    const redraw = () => { pv.style.display = o.gen ? '' : 'none'; if (!o.gen) return; const g = genMap(Editor.P, o.gen, Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.seed), c = $('canvas', pv); c.width = g.w * 16; c.height = g.h * 16; drawMapTo(c.getContext('2d'), g, Editor.P, { events: true }); const [sx, sy] = g.genStart, cx = c.getContext('2d'); cx.strokeStyle = '#ffe14a'; cx.lineWidth = 3; cx.strokeRect(sx * 16 + 1, sy * 16 + 1, 14, 14); };
+    $('button', pv).onclick = () => { o.seed = (o.seed * 7919 + 13) % 1000003; redraw(); };
+    body.append(Form(o, [{ k: 'gen', t: 'sel', l: '🎲 自動で つくる', wide: true, opts: [['', 'つくらない (はじめの地面で うめる)'], ...MAPGEN] }, { k: 'name', t: 'text', l: '名前' }, { k: 'sz', t: 'sel', l: '大きさ' + (OR === 'land' ? ' (よこ向きの 作品)' : OR === 'port' ? ' (たて向きの 作品)' : ''), wide: true, opts: SZ }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100, when: o => !o.sz }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100, when: o => !o.sz }, { k: 'fill', t: 'sel', l: 'はじめの地面', numv: 1, when: o => !o.gen, opts: [[1, '草'], [4, '砂'], [16, '雪'], [9, '石の床'], [10, '木の床'], [17, '洞くつの床'], [5, '水'], [20, 'やみ']] }], Editor.P, k => { if (k === 'gen' && o.gen && (o.sz === '15x11' || o.sz === '15x24' || (!o.sz && o.w === 20 && o.h === 15))) o.sz = OR === 'port' ? '30x48' : '30x22'; if (o.sz) { const [a, b] = o.sz.split('x').map(Number); o.w = a; o.h = b; } redraw(); }), pv);
     const s = sheet({ title: 'あたらしいマップ', body, foot: `<button class="btn pri wide" id="nmOk">作る</button>` });
-    $('#nmOk', s).onclick = () => { const m = newMap(o.name || 'マップ', Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.fill); if (o.fill === 17) { m.bgm = 'dungeon'; m.bbg = 'cave'; } if (o.fill === 9 || o.fill === 10) m.bgm = 'town'; Editor.P.maps.push(m); Editor.m = m; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
+    $('#nmOk', s).onclick = () => { const m = o.gen ? Object.assign(genMap(Editor.P, o.gen, Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.seed), { name: o.name || 'マップ' }) : newMap(o.name || 'マップ', Math.max(10, Math.min(100, o.w)), Math.max(8, Math.min(100, o.h)), o.fill); if (o.gen) { toast(`できました！ 入口は (${m.genStart[0]}, ${m.genStart[1]}) です`); m.entry = { x: m.genStart[0], y: m.genStart[1] }; delete m.genStart; } else if (o.fill === 17) { m.bgm = 'dungeon'; m.bbg = 'cave'; } if (o.fill === 9 || o.fill === 10) m.bgm = 'town'; Editor.P.maps.push(m); Editor.m = m; Editor.maps(); Editor.fit(true); Editor.save(); s.close(); };
   },
   mapSettings(o0) {
     const m = Editor.m, o = o0 || { groups: clone(m.enc.groups || []), esw: m.enc.sw || 0, ensw: m.enc.nsw || 0, areas: clone(m.enc.areas || []), name: m.name, w: m.w, h: m.h, bgm: m.bgm, bbg: m.bbg, rate: m.enc.rate || 0, list: m.enc.list.slice(), elv: m.enc.lv || 0, noMini: !!m.noMini, bbgm: m.bbgm || '', sym: !!m.enc.sym, symN: m.enc.symN || 4, elUp: m.elUp || '', elDn: m.elDn || '' };
@@ -1118,8 +1136,9 @@ const Editor = {
     if (TG) spec = TABS(spec, TG);
     const body = h('<div class="dform"></div>'); if (k === 'commons') { body.append(Form(w, [{ k: 'name', t: 'text', l: '名前', wide: true }], P)); body.append(h('<p class="note">いろいろな イベントから 「コモンイベント」コマンドで よびだせます。おなじ 処理を 何回も 書かなくて すみます。</p>')); body.append(h('<div class="sgrp">すること</div>')); w.cmds = w.cmds || []; body.append(CmdList(P, w.cmds)); } else body.append(Form(w, spec, P));
     if (k === 'actors') { const c = h(`<label class="frow chk"><input type="checkbox" ${P.party.includes(o.id) ? 'checked' : ''}><span class="fl">さいしょから 仲間</span></label>`); $('input', c).onchange = e => { const i = P.party.indexOf(o.id); if (e.target.checked && i < 0 && P.party.length < PMAX(P)) P.party.push(o.id); else if (e.target.checked && i < 0) toast(`はじめの 仲間は ${PMAX(P)}人まで (せってい で かえられる)`); if (!e.target.checked && i >= 0 && P.party.length > 1) P.party.splice(i, 1); e.target.checked = P.party.includes(o.id); }; const fm = body.querySelector('.form'); if (fm && fm.querySelector('.ftabs')) { const upd = () => { const t = fm.querySelector('.ftabs button.on'); c.style.display = !t || t.dataset.i === '0' ? '' : 'none'; }; upd(); new MutationObserver(upd).observe(fm, { childList: true }); } body.append(c); }
+    if (['items', 'enemies', 'actors', 'commons'].includes(k) && o.id) { const fb = h('<button class="btn sm wused">🔍 どこで つかってる？</button>'); fb.onclick = () => findSheet(P, { kind: { items: 'item', enemies: 'enemy', actors: 'actor', commons: 'common' }[k], q: o.id, to: o.id }); body.prepend(fb); }
     if (k === 'enemies') { const lv0 = Math.max(1, ...P.party.map(id => ((P.actors.find(a => a.id === id) || {}).lv) | 0 || 1));
-      const bt = h(`<div class="btest"><b>⚔ 戦闘だけ テストする</b><label>数 <select class="inp" data-n><option>1</option><option>2</option><option>3</option></select></label><button class="btn pri sm" data-go>▶ たたかう</button><div class="btpt"></div></div>`); body.prepend(bt);
+      const bt = h(`<div class="btest"><b>⚔ 戦闘だけ テストする</b><label>数 <select class="inp" data-n><option>1</option><option>2</option><option>3</option></select></label><button class="btn pri sm" data-go>▶ たたかう</button><div class="btpt"></div><button class="btn sm btsim" data-sim>📊 バランスを しらべる (自動で 何回も たたかう)</button></div>`); body.prepend(bt);
       // パーティを 自由に くむ (前回の くみあわせを おぼえる)
       const pmax = Math.max(PMAX(P), 1); let pt = (P.btParty || P.party.map(id => ({ a: id, lv: lv0 }))).filter((q, i, l) => P.actors.some(a => a.id === q.a) && l.findIndex(z => z.a === q.a) === i).slice(0, pmax); if (!pt.length && P.actors[0]) pt = [{ a: P.actors[0].id, lv: lv0 }];
       const box2 = $('.btpt', bt), keep = () => { P.btParty = pt.map(q => ({ a: q.a, lv: q.lv, eq: (q.eq || []).some(Boolean) ? q.eq.slice() : undefined })); };
@@ -1147,6 +1166,7 @@ const Editor = {
         if (free) { const ad = h('<button class="btn sm">＋ アイテムを くわえる</button>'); ad.onclick = () => { T[free.id] = 3; drawIt(); }; bi.append(ad); }
         $('[data-fill]', bi).onclick = () => { P.items.filter(it => !isEquip(P, it) && it.kind !== 'key').forEach(it => { T[it.id] = 5; }); drawIt(); }; };
       drawIt();
+      $('[data-sim]', bt).onclick = () => { keep(); Object.assign(o, w); const n = +$('[data-n]', bt).value || 1; simSheet(P, { en: Array(n).fill(o.id), boss: !!o.big, party: pt.map(q => ({ a: q.a, lv: q.lv, eq: q.eq })), items: { ...(P.btItems || {}) } }, o.name); };
       $('[data-go]', bt).onclick = () => { keep(); Object.assign(o, w); SC.clear(); EC.clear(); clearTimeout(saveT); DB.put(P).catch(() => {}); done = true; s.close(); const n = +$('[data-n]', bt).value || 1;
         Play.open(P, { test: true, battle: { en: Array(n).fill(o.id), boss: !!o.big, party: pt.map(q => ({ a: q.a, lv: q.lv, eq: q.eq })), items: { ...(P.btItems || {}) } }, back: () => { Editor.show(); Editor.setTab('Data'); } }); }; }
     const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ', commons: 'コモンイベント', classes: '職業', sets: 'セット', ails: '状態 (バフ・デバフ・状態異常)', recipes: '合成の レシピ', achs: 'じっせき', stances: '構え' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
@@ -1243,4 +1263,164 @@ const Editor = {
       bar.querySelectorAll('button').forEach(b => (b.onclick = () => { Editor.setSub = +b.dataset.i; show(); bar.scrollIntoView({ block: 'nearest' }); })); box.prepend(bar); show(); }
     document.fonts.load('20px "DotGothic16"').then(drawT, drawT); drawT();
   },
+};
+
+// 戦闘バランスの しらべ: 見えない ところで エンジンを うごかし、おなじ 戦闘を 何回も 自動で たたかう
+const runSim = (P, bt, onP) => new Promise(ok => {
+  const host = h('<div style="position:fixed;left:-9999px;top:0;width:240px;height:176px;overflow:hidden"><div class="simbox"><canvas></canvas></div></div>'); document.body.append(host);
+  ENG.start(clone(P), $('.simbox', host), { sim: bt, onSim: (R, done) => { onP && onP(R); if (done) { ENG.stop(); host.remove(); ok(R); } } });
+});
+const simSheet = (P, bt0, ename) => {
+  const st = { n: 100, tac: 'balance', busy: false }, body = h('<div class="simv"></div>'), s = sheet({ title: `📊 戦闘バランス — ${esc(ename || '')}`, body, full: true });
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, pct = v => Math.round(v * 100);
+  const verdict = R => { const w = R.win / R.n, hp = avg(R.hp); return w < 0.3 ? ['😱 とても むずかしい', '#ff6b6b', 'レベルを あげるか、敵を よわく しよう'] : w < 0.65 ? ['😣 むずかしい', '#ffa94d', 'ボス なら ちょうど いいかも'] : w < 0.95 ? ['🙂 ちょうど いい', '#69db7c', 'はらはら する 戦い'] : hp > 0.75 && avg(R.wturns) <= 2.5 ? ['😪 かんたん すぎる', '#74c0fc', 'ざこ なら OK。ボスなら もっと つよく'] : ['😊 かんたん', '#8ce99a', 'ふつうの ざこ 向き']; };
+  const card = (R, done) => { if (!R || !R.n) return '<p class="note">まだ しらべて いません</p>'; const [vt, vc, vh] = verdict(R);
+    return `<div class="simres"><div class="simbar"><i style="width:${pct(R.win / R.n)}%;background:#69db7c"></i><i style="width:${pct(R.draw / R.n)}%;background:#adb5bd"></i><i style="width:${pct(R.lose / R.n)}%;background:#ff6b6b"></i></div>
+      <div class="simgrid"><div><small>かった</small><b>${pct(R.win / R.n)}%</b></div><div><small>まけた</small><b>${pct(R.lose / R.n)}%</b></div><div><small>おわらない</small><b>${pct(R.draw / R.n)}%</b></div>
+      <div><small>かつまで (平均)</small><b>${avg(R.wturns).toFixed(1)} ターン</b></div><div><small>のこりHP (かったとき)</small><b>${pct(avg(R.hp))}%</b></div><div><small>たおれた なかま</small><b>${avg(R.down).toFixed(1)} 人</b></div></div>
+      ${done ? `<p class="simv1" style="color:${vc}"><b>${vt}</b> <small>${vh}</small></p>` : `<p class="note">しらべちゅう… ${R.n}回</p>`}</div>`; };
+  let last = null, lvRows = null;
+  const render = () => { body.innerHTML = `<p class="note">なかま: ${esc(bt0.party.map(q => `${nm(P.actors, q.a)} Lv${q.lv}`).join('、'))}　敵: ${bt0.en.length}たい</p>
+    <div class="row2"><label>回数 <select class="inp" data-n>${[30, 100, 300].map(v => `<option ${v === st.n ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>なかまの さくせん <select class="inp" data-t>${TACS.filter(t => t[0] !== 'manual').map(t => `<option value="${t[0]}" ${t[0] === st.tac ? 'selected' : ''}>${t[1]}</option>`).join('')}</select></label></div>
+    <div class="row2"><button class="btn pri" data-run ${st.busy ? 'disabled' : ''}>▶ しらべる</button><button class="btn" data-lv ${st.busy ? 'disabled' : ''}>📈 Lvごとに しらべる</button></div>
+    <div class="simout">${card(last, !st.busy)}</div>
+    ${lvRows ? `<div class="sgrp">Lvごとの かつ わりあい</div><table class="simlv">${lvRows.map(r => `<tr><td>Lv${r.lv}${r.base ? ' (いま)' : ''}</td><td><div class="simbar sm"><i style="width:${pct(r.R.win / r.R.n)}%;background:#69db7c"></i><i style="width:${pct(r.R.lose / r.R.n)}%;background:#ff6b6b;margin-left:auto"></i></div></td><td>${pct(r.R.win / r.R.n)}%</td></tr>`).join('')}</table><p class="note">Lvを 上下に ずらして 30回ずつ たたかいました (みんな おなじだけ ずらす)。</p>` : ''}
+    <p class="note">※ なかまは えらんだ さくせんで 自動で たたかいます。じっさいに 人が あそぶと すこし かわります。</p>`;
+    $('[data-n]', body).onchange = e => { st.n = +e.target.value; }; $('[data-t]', body).onchange = e => { st.tac = e.target.value; };
+    $('[data-run]', body).onclick = async () => { st.busy = true; last = null; render(); const R = await runSim(P, { ...bt0, n: st.n, tac: st.tac }, R => { last = R; $('.simout', body).innerHTML = card(R, false); }); last = R; st.busy = false; render(); };
+    $('[data-lv]', body).onclick = async () => { st.busy = true; lvRows = []; render(); for (const d of [-3, -2, -1, 0, 1, 2, 3]) { const party = bt0.party.map(q => ({ ...q, lv: Math.max(1, Math.min(99, q.lv + d)) })); if (d && party.every((q, i) => q.lv === bt0.party[i].lv)) continue; const R = await runSim(P, { ...bt0, party, n: 30, tac: st.tac }); lvRows.push({ lv: party[0].lv, base: !d, R }); render(); st.busy = true; } st.busy = false; render(); };
+  };
+  render();
+};
+
+// マップの 自動生成: 通れる 道や へやの ある マップを つくる (そのあと 自分で 手なおし できる)
+const MAPGEN = [['dungeon', '🏰 ダンジョン (へやと 通路)'], ['cave', '🕳 洞くつ'], ['field', '🌳 森と 草原'], ['snow', '❄ 雪の 野原'], ['town', '🏘 町']];
+const genMap = (P, type, w, h, seed) => {
+  let s = (seed >>> 0) || 1; const R = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
+  const m = newMap('', w, h, 1), L0 = m.L0, L1 = m.L1, I = (x, y) => y * w + x, inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h, D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const addEv = (key, x, y, o = {}) => { const ev = { id: uid(), x, y, ...TEMPLATES[key].make(P), ...o }; m.events.push(ev); return ev; };
+  const walk = (x, y) => inb(x, y) && TILES[L0[I(x, y)]] && TILES[L0[I(x, y)]].p && !(L1[I(x, y)] && TILES[L1[I(x, y)]] && !TILES[L1[I(x, y)]].p) && !m.events.some(e => e.x === x && e.y === y);
+  const dist = (sx, sy) => { const d = new Map([[I(sx, sy), 0]]), q = [[sx, sy]]; for (let i = 0; i < q.length; i++) { const [x, y] = q[i]; for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy; if (walk(nx, ny) && !d.has(I(nx, ny))) { d.set(I(nx, ny), d.get(I(x, y)) + 1); q.push([nx, ny]); } } } return d; };
+  const far = (sx, sy) => { let b = null, bd = -1; dist(sx, sy).forEach((v, k) => { if (v > bd) { bd = v; b = k; } }); return [b % w, Math.floor(b / w)]; };
+  let start = [1, 1];
+  if (type === 'dungeon') {
+    L0.fill(20); m.bgm = 'dungeon'; m.bbg = 'castle'; const rooms = [], want = Math.max(4, Math.floor(w * h / 70));
+    for (let t = 0; t < 400 && rooms.length < want; t++) { const rw = ri(4, Math.min(9, w - 4)), rh = ri(3, Math.min(7, h - 4)), rx = ri(2, w - rw - 2), ry = ri(2, h - rh - 2); if (rooms.some(r => rx < r.x + r.w + 2 && rx + rw + 2 > r.x && ry < r.y + r.h + 2 && ry + rh + 2 > r.y)) continue; rooms.push({ x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1) }); }
+    rooms.sort((a, b) => a.cx - b.cx); rooms.forEach(r => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) L0[I(x, y)] = 9; });
+    const dig = (a, b) => { let x = a.cx, y = a.cy; const hf = R() < 0.5; const step = (tx, ty) => { while (x !== tx) { x += Math.sign(tx - x); L0[I(x, y)] = 9; } while (y !== ty) { y += Math.sign(ty - y); L0[I(x, y)] = 9; } }; if (hf) { step(b.cx, y); step(x, b.cy); } else { step(x, b.cy); step(b.cx, y); } };
+    for (let i = 1; i < rooms.length; i++) dig(rooms[i - 1], rooms[i]); if (rooms.length > 3) dig(rooms[0], rooms[ri(2, rooms.length - 1)]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (L0[I(x, y)] === 20) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy) && L0[I(x + dx, y + dy)] === 9) L0[I(x, y)] = 11;
+    rooms.forEach(r => { if (R() < 0.6) { const c = pick([[r.x, r.y], [r.x + r.w - 1, r.y]]); if (L0[I(c[0], c[1] - 1)] === 11) L1[I(c[0], c[1])] = 41; } if (R() < 0.4) { const c = [r.x + r.w - 1, r.y + r.h - 1]; L1[I(c[0], c[1])] = pick([32, 33]); } });
+    start = [rooms[0].cx, rooms[0].cy]; const st0 = far(...start); addEv('stairs', st0[0], st0[1], { name: '階段 (行き先を きめてね)' });
+    rooms.slice(1).filter(r => !(st0[0] >= r.x && st0[0] < r.x + r.w && st0[1] >= r.y && st0[1] < r.y + r.h)).sort(() => R() - 0.5).slice(0, Math.min(3, Math.ceil(rooms.length / 2))).forEach(r => { const x = r.x + ri(0, r.w - 1), y = r.y; if (walk(x, y)) addEv('chest', x, y); });
+  } else if (type === 'cave') {
+    m.bgm = 'dungeon'; m.bbg = 'cave'; let g;
+    for (let tr = 0; tr < 6; tr++) {
+      g = Array.from({ length: w * h }, (_, i) => { const x = i % w, y = Math.floor(i / w); return x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || R() < 0.45 ? 1 : 0; });
+      for (let it = 0; it < 5; it++) g = g.map((v, i) => { const x = i % w, y = Math.floor(i / w); if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) return 1; let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) n += g[I(x + dx, y + dy)]; return n >= 5 ? 1 : n <= 3 ? 0 : v; });
+      const seen = new Int32Array(w * h).fill(-1); let best = -1, bs = 0, id = 0;
+      for (let i = 0; i < w * h; i++) if (!g[i] && seen[i] < 0) { const q = [i]; seen[i] = id; for (let k = 0; k < q.length; k++) { const x = q[k] % w, y = Math.floor(q[k] / w); for (const [dx, dy] of D4) { const j = I(x + dx, y + dy); if (inb(x + dx, y + dy) && !g[j] && seen[j] < 0) { seen[j] = id; q.push(j); } } } if (q.length > bs) { bs = q.length; best = id; } id++; }
+      g = g.map((v, i) => (v || seen[i] !== best ? 1 : 0)); if (bs > w * h * 0.3) break;
+    }
+    g.forEach((v, i) => (L0[i] = v ? 18 : 17));
+    const fl = []; for (let i = 0; i < w * h; i++) if (!g[i]) fl.push(i); fl.sort((a, b) => (a % w) - (b % w)); start = [fl[0] % w, Math.floor(fl[0] / w)];
+    for (let i = 0; i < w * h; i++) if (!g[i] && R() < 0.03) L1[i] = 31;
+    const st0 = far(...start); addEv('stairs', st0[0], st0[1], { name: '出口 (行き先を きめてね)' });
+    const dead = fl.filter(i => { const x = i % w, y = Math.floor(i / w); return D4.filter(([dx, dy]) => g[I(x + dx, y + dy)]).length === 3 && Math.abs(x - start[0]) + Math.abs(y - start[1]) > 6; }).sort(() => R() - 0.5).slice(0, 3);
+    dead.forEach(i => { if (walk(i % w, Math.floor(i / w))) addEv('chest', i % w, Math.floor(i / w)); });
+  } else if (type === 'field' || type === 'snow') {
+    const sn = type === 'snow', base = sn ? 16 : 1; L0.fill(base); m.bgm = 'field'; m.bbg = sn ? 'night' : 'field';
+    const noise = sc => { const gw = Math.ceil(w / sc) + 2, gh = Math.ceil(h / sc) + 2, G = Array.from({ length: gw * gh }, R); return (x, y) => { const fx = x / sc, fy = y / sc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sm = t => t * t * (3 - 2 * t), a = G[y0 * gw + x0], b = G[y0 * gw + x0 + 1], c = G[(y0 + 1) * gw + x0], d = G[(y0 + 1) * gw + x0 + 1]; return (a + (b - a) * sm(tx)) * (1 - sm(ty)) + (c + (d - c) * sm(tx)) * sm(ty); }; };
+    const nf = noise(5), nw = noise(7);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = Math.min(x, y, w - 1 - x, h - 1 - y), i = I(x, y); if (e < 1 || nf(x, y) > 0.66 - (e < 3 ? 0.12 : 0)) L0[i] = 7; else if (nw(x, y) > 0.72) L0[i] = 5; else if (nw(x, y) > 0.66) L0[i] = sn ? 16 : 4; else if (!sn && R() < 0.05) L0[i] = 2; }
+    let y = ri(2, h - 3); const path = []; for (let x = 0; x < w; x++) { path.push([x, y]); if (x > 1 && x < w - 2 && R() < 0.35) { const ny = Math.max(2, Math.min(h - 3, y + (R() < 0.5 ? -1 : 1))); path.push([x, ny]); y = ny; } }
+    path.forEach(([x, y]) => { const i = I(x, y); L0[i] = L0[i] === 5 ? 15 : 3; L1[i] = 0; });
+    for (let i = 0; i < w * h; i++) if ((L0[i] === base || L0[i] === 2) && !L1[i]) { const r = R(); if (r < 0.04) L1[i] = 31; else if (r < 0.06 && !sn) L1[i] = 30; else if (r < 0.075) L1[i] = 42; }
+    path.forEach(([x, y]) => (L1[I(x, y)] = 0)); start = [1, path[0][1]]; L0[I(0, path[0][1])] = 3;
+    const ex = path[path.length - 1]; addEv('door', ex[0], ex[1], { name: '出口 (行き先を きめてね)' });
+    const d = dist(...start), cand = []; d.forEach((v, k) => { if (v > 8 && L0[k] !== 3 && L0[k] !== 15) cand.push(k); }); if (cand.length) { const k = pick(cand); addEv('chest', k % w, Math.floor(k / w)); }
+  } else if (type === 'town') {
+    L0.fill(1); m.bgm = 'town'; m.bbg = 'field';
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x === 0 || y === 0 || x === w - 1 || y === h - 1) L0[I(x, y)] = 7;
+    const ry = Math.floor(h / 2), rx = Math.floor(w / 2); for (let x = 1; x < w - 1; x++) L0[I(x, ry)] = 3; for (let y = 1; y < h; y++) L0[I(rx, y)] = 3; L0[I(rx, h - 1)] = 3;
+    const houses = [], road = (x, y) => L0[I(x, y)] === 3;
+    for (let t = 0; t < 300 && houses.length < Math.max(3, Math.floor(w * h / 90)); t++) {
+      const hw = ri(4, 6), hh = ri(4, 5), x = ri(2, w - hw - 2), y = ri(2, h - hh - 3); let ok = true;
+      for (let yy = y - 1; yy <= y + hh && ok; yy++) for (let xx = x - 1; xx <= x + hw && ok; xx++) if (!inb(xx, yy) || road(xx, yy) || L0[I(xx, yy)] !== 1) ok = false;
+      if (!ok) continue; const roof = pick([13, 14]), wall = pick([12, 12, 11]);
+      for (let yy = y; yy < y + hh; yy++) for (let xx = x; xx < x + hw; xx++) L0[I(xx, yy)] = yy < y + hh - 2 ? roof : wall;
+      L1[I(x + 1, y + hh - 2)] = 40; L1[I(x + hw - 2, y + hh - 2)] = 40; const dx = x + (hw >> 1); houses.push({ x, y, w: hw, h: hh, dx, dy: y + hh - 1 });
+    }
+    const toRoad = (sx, sy) => { if (!inb(sx, sy) || L0[I(sx, sy)] !== 1 && !road(sx, sy)) return; const prev = new Map([[I(sx, sy), -1]]), q = [I(sx, sy)]; let end = -1; for (let k = 0; k < q.length; k++) { const c = q[k], x = c % w, y = Math.floor(c / w); if (road(x, y)) { end = c; break; } for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = I(nx, ny); if (inb(nx, ny) && !prev.has(j) && (L0[j] === 1 || road(nx, ny)) && !L1[j]) { prev.set(j, c); q.push(j); } } } for (let c = end; c >= 0 && prev.get(c) !== undefined; c = prev.get(c)) { if (!road(c % w, Math.floor(c / w))) L0[c] = 3; if (prev.get(c) === -1) break; } };
+    houses.forEach(hs => { addEv('door', hs.dx, hs.dy, { name: 'いえの 入口 (行き先を きめてね)' }); toRoad(hs.dx, hs.dy + 1); if (R() < 0.6) { const bx = hs.x + hs.w, by = hs.dy; if (inb(bx, by) && L0[I(bx, by)] === 1) L1[I(bx, by)] = pick([32, 33]); } });
+    for (let i = 0; i < w * h; i++) if (L0[i] === 1 && !L1[i]) { const r = R(); if (r < 0.04) L1[i] = 30; else if (r < 0.06) L1[i] = 42; }
+    if (inb(rx + 1, ry + 1) && L0[I(rx + 1, ry + 1)] === 1) L1[I(rx + 1, ry + 1)] = 38;
+    houses.slice(0, 2).forEach((hs, k) => { const x = hs.dx + 1, y = hs.dy + 1; if (walk(x, y)) addEv(k ? 'inn' : 'shop', x, y); });
+    const npcs = []; for (let t = 0; t < 50 && npcs.length < 2; t++) { const x = ri(1, w - 2), y = ry; if (walk(x, y) && Math.abs(x - rx) > 2) npcs.push(addEv('npc', x, y)); }
+    start = [rx, h - 2]; if (walk(rx - 1, h - 3)) addEv('sign', rx - 1, h - 3, { pages: [pg({ spr: 'o:sign', cmds: [{ c: 'msg', name: '', text: 'ようこそ！' }] })] });
+  }
+  // さいごに: スタートから とどかない イベントは けす
+  { const d = dist(...start), ok = e => [[0, 0], ...D4].some(([dx, dy]) => d.has(I(e.x + dx, e.y + dy))); m.events = m.events.filter(ok); }
+  m.genStart = start; return m;
+};
+
+// ゲームの 健康診断: 作品 ぜんぶを しらべて、こまりそうな ところを リストに する (タップで その場所へ)
+const healthCheck = P => {
+  const out = [], add = (lv, cat, t, go) => out.push({ lv, cat, t, go });
+  const M = new Map(P.maps.map(m => [m.id, m])), passAt = (m, x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return false; const a = TILES[m.L0[y * m.w + x]], b = m.L1[y * m.w + x]; return !!(a && a.p) && !(b && TILES[b] && !TILES[b].p); };
+  const where = x => x.ce ? `⚙️ コモン「${x.ce.name || ''}」` : `${x.m.name} ${x.ev.mev ? '🎬' : `(${x.ev.x}, ${x.ev.y})`} ${x.ev.name || 'イベント'}`;
+  const swSet = new Map(), swUse = new Map(), vSet = new Map(), vUse = new Map(), push = (mp, k, x) => { if (!mp.has(k)) mp.set(k, []); mp.get(k).push(x); };
+  const IDS = { item: new Set(P.items.map(i => i.id)), en: new Set(P.enemies.map(e => e.id)), ac: new Set(P.actors.map(a => a.id)), ce: new Set((P.commons || []).map(c => c.id)) };
+  eachField(P, x => { const v = x.o[x.k], c = x.c || {};
+    if (x.t === 'pos' && c.c === 'move') { const m = M.get(c.map); if (!m) add('err', '🚪 場所移動', `行き先の マップが ありません — ${where(x)}`, x); else if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) add('err', '🚪 場所移動', `行き先が マップの そとです (${m.name} ${c.x}, ${c.y}) — ${where(x)}`, x); else if (!passAt(m, c.x, c.y) && !(m.events || []).some(e => e.x === c.x && e.y === c.y)) add('warn', '🚪 場所移動', `行き先が 通れない マスです (${m.name} ${c.x}, ${c.y}) — ${where(x)}`, x); }
+    if (x.t === 'sw' && +v) { if (!x.cond && c.c === 'sw') push(swSet, +v, x); else push(swUse, +v, x); }
+    if (x.t === 'var' && +v) { if (!x.cond && c.c === 'var' && x.k === 'n') push(vSet, +v, x); else push(vUse, +v, x); }
+    if ((x.t === 'item' || x.t === 'itemn') && v && !IDS.item.has(v)) add('err', '🎁 アイテム', `けされた アイテムを つかっています — ${where(x)}`, x);
+    if (x.t === 'enemies' && Array.isArray(v) && v.some(id => !IDS.en.has(id))) add('err', '👾 敵', `けされた 敵が でてきます — ${where(x)}`, x);
+    if (x.t === 'enemies' && Array.isArray(v) && c.c === 'battle' && !v.length) add('warn', '⚔️ 戦闘', `でてくる 敵が えらばれて いません — ${where(x)}`, x);
+    if (x.t === 'actor' && v && !IDS.ac.has(v)) add('err', '👤 仲間', `けされた 仲間を つかっています — ${where(x)}`, x);
+    if (c.c === 'common' && x.k === 'id' && (!v || !IDS.ce.has(v))) add('err', '⚙️ コモン', `よびだす コモンイベントが ありません — ${where(x)}`, x);
+    if (c.c === 'msg' && x.k === 'text' && !String(v || '').trim()) add('warn', '💬 会話', `せりふが からっぽです — ${where(x)}`, x);
+    if (x.t === 'pic' && v && !(P.images || {})[v]) add('err', '🖼 画像', `けされた 画像を つかっています — ${where(x)}`, x);
+  });
+  swUse.forEach((L, n) => { if (!swSet.has(n)) add('warn', '🔘 スイッチ', `「${swName(P, n)}」は どこでも ONに ならないので、この 条件は ずっと みたされません (${L.length}か所)`, L[0]); });
+  swSet.forEach((L, n) => { if (!swUse.has(n)) add('tip', '🔘 スイッチ', `「${swName(P, n)}」は ONに するだけで、どこにも つかわれて いません`, L[0]); });
+  vUse.forEach((L, n) => { if (!vSet.has(n)) add('tip', '🔢 変数', `「${varName(P, n)}」は どこでも かわりません (${L.length}か所で つかっています)`, L[0]); });
+  vSet.forEach((L, n) => { if (!vUse.has(n)) add('tip', '🔢 変数', `「${varName(P, n)}」は かえるだけで、どこにも つかわれて いません`, L[0]); });
+  // はじまり
+  const sm = M.get(P.start.map); if (!sm) add('err', '🏁 はじまり', 'スタートの マップが ありません', { set: 1 }); else if (!passAt(sm, P.start.x, P.start.y)) add('warn', '🏁 はじまり', `スタート地点が 通れない マスです (${sm.name} ${P.start.x}, ${P.start.y})`, { set: 1 });
+  if (!P.party.length) add('err', '🏁 はじまり', 'さいしょの 仲間が いません', { data: 'actors' });
+  // 行けない マップ
+  if (sm && P.maps.length > 1) { const links = mapLinks(P), adj = P.maps.map(() => new Set()); links.forEach(([a, b]) => adj[a].add(b)); const s0 = P.maps.indexOf(sm), seen = new Set([s0]), q = [s0]; while (q.length) { const a = q.shift(); adj[a].forEach(b => { if (!seen.has(b)) { seen.add(b); q.push(b); } }); }
+    P.maps.forEach((m, i) => { if (!seen.has(i)) add('warn', '🗺 マップ', `「${m.name}」へは どこからも 場所移動で 行けません`, { map: m }); }); }
+  // イベント
+  P.maps.forEach(m => (m.events || []).forEach(ev => { const p0 = (ev.pages || [])[0]; if (!p0) return; if ((ev.pages || []).every(pg => !(pg.cmds || []).length) && (ev.pages || []).some(pg => (pg.trig || 'talk') === 'talk' && pg.spr && pg.spr !== 'none')) add('tip', '🧑 イベント', `話しかけても なにも おきません — ${m.name} (${ev.x}, ${ev.y}) ${ev.name || ''}`, { m, ev, pi: 0 }); if (ev.x >= m.w || ev.y >= m.h) add('err', '🧑 イベント', `マップの そとに います — ${m.name} ${ev.name || ''}`, { m, ev, pi: 0 }); }));
+  // 手に はいらない もの・でてこない 敵 (イベント・マップ・敵の おとしもの・合成 などを ぜんぶ さがす)
+  const J = JSON.stringify([P.maps, P.commons || [], P.enemies, P.recipes || [], P.actors, P.classes || [], P.btParty ? [] : []]);
+  const lst = a => a.slice(0, 6).map(x => `「${x.name}」`).join('') + (a.length > 6 ? ` ほか${a.length - 6}こ` : '');
+  const noGet = P.items.filter(it => (isEquip(P, it) || it.kind === 'key') && !J.includes(`"${it.id}"`)); if (noGet.length) add('tip', '🎁 アイテム', `手に はいらない そうび・だいじな もの ${noGet.length}こ: ${lst(noGet)} (お店・宝箱・おとしもの などに ない)`, { data: 'items', o: noGet[0] });
+  const J2 = JSON.stringify([P.maps, P.commons || []]);
+  const noEn = P.enemies.filter(e => !J2.includes(`"${e.id}"`)); if (noEn.length) add('tip', '👾 敵', `どこにも でてこない 敵 ${noEn.length}たい: ${lst(noEn)}`, { data: 'enemies', o: noEn[0] });
+  P.maps.forEach(m => { const en = m.enc || {}; if (en.rate > 0 && !(en.groups || []).some(g => (g.en || []).length) && !(en.list || []).length) add('warn', '👾 エンカウント', `「${m.name}」は 敵が でる せってい ですが、でてくる 敵が いません`, { map: m }); });
+  return out;
+};
+const checkSheet = P => {
+  const body = h('<div class="findv"></div>'), s = sheet({ title: '🩺 ゲームの 健康診断', body, full: true }); let only = '';
+  const render = () => { const L = healthCheck(P), n = k => L.filter(x => x.lv === k).length, LV = { err: ['❌', 'こまる'], warn: ['⚠️', 'たぶん まちがい'], tip: ['💡', 'ヒント'] };
+    const show = L.filter(x => !only || x.lv === only).sort((a, b) => ['err', 'warn', 'tip'].indexOf(a.lv) - ['err', 'warn', 'tip'].indexOf(b.lv));
+    body.innerHTML = `<p class="note">作品 ぜんぶを しらべました。${!n('err') && !n('warn') ? '<b>大きな もんだいは ありません 🎉</b>' : ''}</p>
+      <div class="seg"><button data-l="" class="${!only ? 'on' : ''}">ぜんぶ ${L.length}</button>${Object.entries(LV).map(([k, [i, t]]) => `<button data-l="${k}" class="${only === k ? 'on' : ''}">${i} ${t} ${n(k)}</button>`).join('')}</div>
+      <div class="flist">${show.map((x, i) => `<button class="frow hc-${x.lv}" data-i="${i}"><small>${LV[x.lv][0]} ${esc(x.cat)}</small><span>${esc(x.t)}</span></button>`).join('') || '<p class="note">なにも ありません</p>'}</div>
+      <button class="btn sm" data-re>🔄 もういちど しらべる</button>`;
+    body.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { only = b.dataset.l; render(); }); $('[data-re]', body).onclick = render;
+    body.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const g = show[+b.dataset.i].go || {};
+      if (g.ce) return toast('コモンイベントは データの タブで ひらいてね');
+      if (g.ev) { s.close(); Editor.m = g.m; Editor.maps(); Editor.fit(true); if (g.ev.mev) mapEvSheet(P, g.m); else Editor.eventAt({ x: g.ev.x, y: g.ev.y }); return; }
+      if (g.map) { s.close(); Editor.m = g.map; Editor.maps(); Editor.fit(true); return; }
+      if (g.data && g.o) { Editor.editData(g.data, g.o); return; }
+      if (g.data) { s.close(); Editor.setTab('Data'); return; }
+      if (g.set) { s.close(); Editor.setTab('Set'); } }); };
+  render();
 };

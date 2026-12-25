@@ -51,12 +51,13 @@ const ENG = (() => {
     if (Math.hypot(dx, dy) > 24) { const d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); if (mode === 'map' && !busy && !UI.length && !waiters.length) { tpath = [d]; tgoal = null; } else press(['down', 'left', 'right', 'up'][d]); return; }
     const [px, py] = tPos(e); tapAt(px, py);
   };
-  const key = () => new Promise((ok, ng) => { if (!alive) return ng(QUIT); waiters.push([ok, ng]); });
+  let SIM = false;   // 戦闘バランスの しらべ: まちを ぜんぶ とばす
+  const key = () => new Promise((ok, ng) => { if (SIM) return ok('a'); if (!alive) return ng(QUIT); waiters.push([ok, ng]); });
   let fast = false;
-  const sleep = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); setTimeout(() => (alive ? ok() : ng(QUIT)), fast ? ms / 3 : ms); });
+  const sleep = ms => new Promise((ok, ng) => { if (SIM) return ok(); if (!alive) return ng(QUIT); setTimeout(() => (alive ? ok() : ng(QUIT)), fast ? ms / 3 : ms); });
   // ms の あいだに おされた キー (a か b)。なければ null
-  const keyIn = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok(null) : ng(QUIT); }, ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(k); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
-  const sleepOrKey = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok() : ng(QUIT); }, fast ? ms / 3 : ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
+  const keyIn = ms => new Promise((ok, ng) => { if (SIM) return ok(null); if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok(null) : ng(QUIT); }, ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(k); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
+  const sleepOrKey = ms => new Promise((ok, ng) => { if (SIM) return ok(); if (!alive) return ng(QUIT); let w; const tm = setTimeout(() => { waiters = waiters.filter(x => x !== w); alive ? ok() : ng(QUIT); }, fast ? ms / 3 : ms); w = [k => { if (k === 'a' || k === 'b') { clearTimeout(tm); ok(); } else waiters.unshift(w); }, e => { clearTimeout(tm); ng(e); }]; waiters.push(w); });
   const onKey = e => {
     if (!alive) return; if (e.key === 'F9' && e.type === 'keydown') { e.preventDefault(); debug(); return; }
     if ((e.key === 'c' || e.key === 'C') && e.type === 'keydown' && !e.repeat) { toggleFast(); return; }
@@ -206,7 +207,7 @@ const ENG = (() => {
   };
   // うしろから ぶつかると 先制 ('p')、うしろから ぶつかられると 不意打ち ('e')
   let nextPre = null;
-  const fadeTo = async (v, ms = 260) => { const s = fadeA, t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await sleep(16); } };
+  const fadeTo = async (v, ms = 260) => { if (SIM) { fadeA = v; return; } const s = fadeA, t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await sleep(16); } };
   const transfer = async (id, x, y, dir) => { AU.se('door'); await fadeTo(1); loadMap(id, x, y, dir); if (P.autoSave) autoSave(); await sleep(80); await fadeTo(0); };
   let autoT = 0;
   const autoSave = () => { try { const o = { ...st, at: Date.now() }; localStorage.setItem(SAVE(3), JSON.stringify(o)); autoT = performance.now(); } catch {} };
@@ -844,7 +845,7 @@ const ENG = (() => {
           acts[i] = a; i++;
         }
         B.act = -1; pw.hi = -1; if (res) break;
-        B.turn = (B.turn || 0) + 1;
+        B.turn = (B.turn || 0) + 1; if (SIM && B.turn > 60) { res = 'draw'; break; }
         // じゅんばん
         const order = [];
         if (!ran) st.party.forEach((m, k) => { if (acts[k]) order.push({ who: 'p', k, m, a: acts[k], sp: stat(m).spd * bm(m, 'spd') * rnd(0.8, 1.2) }); });
@@ -870,7 +871,7 @@ const ENG = (() => {
       if (res === 'lose') { AU.bgm('none'); AU.se('lose'); await say(`${leader()}たちは ぜんめつ してしまった…`, 1800); }
     } finally { rmUI(pw); if (B && B.sum) { st.party = B.sum.saved; B.sum = null; } }
     st.party.forEach(m => { m.guard = false; delete m.ail; });
-    B = null; mode = 'map'; if (res !== 'lose') AU.bgm(prev === 'battle' || prev === 'boss' ? map.bgm : prev);
+    lastTurns = B ? B.turn | 0 : 0; B = null; mode = 'map'; if (res !== 'lose') AU.bgm(prev === 'battle' || prev === 'boss' ? map.bgm : prev);
     return res;
   };
   const partyCmd = async (m, canRun) => {
@@ -1219,10 +1220,30 @@ const ENG = (() => {
     await fadeTo(1, 400); start(st.map, st.x, st.y); await fadeTo(0, 400);
   };
   // 戦闘だけの テスト (データの 敵から)
-  const battleTest = async bt => {
+  let lastTurns = 0;
+  // 戦闘バランスの しらべ: おなじ くみあわせで n回 自動で たたかう
+  const simTest = async bt => {
+    const n = Math.max(1, Math.min(500, bt.n | 0 || 100)), R = { n: 0, win: 0, lose: 0, draw: 0, turns: [], hp: [], down: [], wturns: [] }, se = AU.se, bg = AU.bgm; AU.se = () => {}; AU.bgm = () => {}; SIM = true;
+    try {
+      for (let i = 0; i < n && alive; i++) {
+        btSetup(bt); st.party.forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; m.tac = bt.tac || (m.tac && m.tac !== 'manual' ? m.tac : 'balance'); });
+        if (!i) loadMap(st.map, st.x, st.y, st.dir); UI = [];
+        const r = await battle(bt.en, { esc: false, noJoin: true, boss: bt.boss, bg: bt.bg || (map && map.bbg) }); UI = [];
+        const mx = st.party.reduce((a, m) => a + stat(m).hp, 0) || 1, now = st.party.reduce((a, m) => a + Math.max(0, m.hp), 0);
+        R.n++; R[r === 'win' ? 'win' : r === 'lose' ? 'lose' : 'draw']++; R.turns.push(lastTurns); if (r === 'win') { R.hp.push(now / mx); R.wturns.push(lastTurns); } R.down.push(st.party.filter(m => m.hp <= 0).length);
+        if (i % 5 === 4) { opts.onSim && opts.onSim(R, false); await new Promise(ok => setTimeout(ok, 0)); }
+      }
+    } finally { SIM = false; AU.se = se; AU.bgm = bg; }
+    opts.onSim && opts.onSim(R, true);
+  };
+  const btSetup = bt => {
     st = newGame();
     if (bt.party && bt.party.length) { const pt = bt.party.map(q => { const m = newMember(q.a, Math.max(1, Math.min(99, q.lv | 0 || 1))); if (m && Array.isArray(q.eq)) m.eq = slotsM(m).map((x, i) => (q.eq[i] && IT(q.eq[i]) ? q.eq[i] : '')); return m; }).filter(Boolean); if (pt.length) st.party = pt; }   // 自由に くんだ パーティ (装備も)
     else if (bt.lv) st.party.forEach(m => { m.lv = Math.max(1, Math.min(99, bt.lv | 0)); m.exp = expFor(m.lv, m); });
+    if (bt.items) st.items = Object.fromEntries(Object.entries(bt.items).filter(([id, n]) => IT(id) && n > 0));
+  };
+  const battleTest = async bt => {
+    btSetup(bt);
     const full = () => st.party.forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; });
     loadMap(st.map, st.x, st.y, st.dir); mode = 'map'; busy = true;
     for (;;) {
@@ -1434,6 +1455,7 @@ const ENG = (() => {
       tch.clear(); tpath = []; tgoal = null; const gb = cv.parentElement; gb.onpointerdown = onTDown; gb.onpointermove = onTMove; gb.onpointerup = gb.onpointercancel = onTUp;
       last = performance.now(); raf = requestAnimationFrame(loop);
       if (o.resume) { try { st = JSON.parse(o.resume); } catch (e) { st = newGame(); } if (!P.maps.find(m => m.id === st.map)) { st.map = P.start.map; st.x = P.start.x; st.y = P.start.y; } guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
+      else if (o.sim) guard(simTest(o.sim));
       else if (o.battle) guard(battleTest(o.battle));
       else if (o.at) { st = newGame(); st.map = o.at.map; st.x = o.at.x; st.y = o.at.y; guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
       else guard(title());

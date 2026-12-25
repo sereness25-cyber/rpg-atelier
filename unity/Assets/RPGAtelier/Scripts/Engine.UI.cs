@@ -56,7 +56,7 @@ namespace RPGAtelier
 
         class MsgWin : UIEl { public string name, emote; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
         // 表情の マーク (表情の 絵が ない 顔や、顔なしの とき)
-        static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…", "♪", "…", "…", "…", "sweat", "anger", "！", "♪" };
+        static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…", "♪", "…", "…", "…", "sweat", "anger", "！", "♪", "♪", "…", "anger", "♪", "sweat", "…", "blush", "♪" };
         void DrawEmote(string k, float x, float y)
         {
             if (string.IsNullOrEmpty(k)) return; y += Mathf.Round(Mathf.Sin(t * 6) * 1.2f);
@@ -779,12 +779,51 @@ namespace RPGAtelier
             }
         }
         // 戦闘だけの テスト (エディタの 敵から)
-        async Task BattleTest(List<string> ids, bool boss, int lv)
+        void BtSetup(int lv)
         {
             st = NewGame();
             var bp = P["btParty"].Items.Where(q => A(q["a"].S) != null).Take(PMax).ToList();   // 自由に くんだ パーティ (Web版と おなじ)
             if (bp.Count > 0) { var l = JV.Arr(); foreach (var q in bp) { var m = NewMember(q["a"].S, Math.Max(1, Math.Min(99, q["lv"].I > 0 ? q["lv"].I : 1))); if (q["eq"].IsArr) { var S = SlotsM(m); var eq = JV.Arr(); for (int i = 0; i < S.Count; i++) { string id = i < q["eq"].Count ? q["eq"].Items[i].S : ""; eq.Add(!string.IsNullOrEmpty(id) && IT(id) != null ? id : ""); } m["eq"] = eq; } l.Add(m); } st["party"] = l; }
             else if (lv > 0) foreach (var m in Party) { m["lv"] = Math.Max(1, Math.Min(99, lv)); m["exp"] = ExpFor(m["lv"].I, m); }
+        }
+        int lastTurns;
+        // 戦闘バランスの しらべ: おなじ くみあわせで n回 自動で たたかう (Web版 simTest と おなじ)
+        async Task SimTest(List<string> ids, bool boss, int lv, int n, string tac)
+        {
+            n = Math.Max(1, Math.Min(500, n)); int win = 0, lose = 0, draw = 0, done = 0; var hp = new List<double>(); var wt = new List<int>(); var down = new List<int>();
+            LoadMap(P["start"]["map"].S, P["start"]["x"].I, P["start"]["y"].I, 0); mode = "map"; busy = true;
+            for (; ; )
+            {
+                win = lose = draw = done = 0; hp.Clear(); wt.Clear(); down.Clear();
+                if (AU != null) AU.mute = true;
+                try
+                {
+                    for (int i = 0; i < n && alive; i++)
+                    {
+                        BtSetup(lv);
+                        foreach (var m in Party) { var t2 = StatOf(m); m["hp"] = t2.hp; m["mp"] = t2.mp; m["ail"] = JV.Null; m["tac"] = tac != "" ? tac : IsAuto(m) ? m["tac"].S : "balance"; }
+                        if (P["btItems"].IsObj) { var its = JV.Obj(); foreach (var kv in P["btItems"].Pairs) if (IT(kv.Key) != null && kv.Value.I > 0) its[kv.Key] = kv.Value.I; st["items"] = its; }
+                        SIM = true; string r; try { r = await Battle(ids, new BO { esc = false, noJoin = true, boss = boss, bg = map["bbg"].S }); } finally { SIM = false; }
+                        UI.Clear(); mode = "map";
+                        double mx = Math.Max(1, Party.Sum(m => StatOf(m).hp)), now = Party.Sum(m => Math.Max(0, m["hp"].I));
+                        done++; if (r == "win") { win++; hp.Add(now / mx); wt.Add(lastTurns); } else if (r == "lose") lose++; else draw++;
+                        down.Add(Party.Count(m => m["hp"].I <= 0));
+                        if (i % 10 == 9) { B = null; simInfo = $"しらべて います… {done}/{n}"; await Sleep(1); }
+                    }
+                }
+                finally { if (AU != null) AU.mute = false; simInfo = null; }
+                double w = (double)win / Math.Max(1, done), ah = hp.Count > 0 ? hp.Average() : 0, at = wt.Count > 0 ? wt.Average() : 0;
+                string vd = w < 0.3 ? "😱 とても むずかしい — レベルを あげるか、敵を よわく しよう" : w < 0.65 ? "😣 むずかしい — ボス なら ちょうど いいかも" : w < 0.95 ? "🙂 ちょうど いい — はらはら する 戦い" : ah > 0.75 && at <= 2.5 ? "😪 かんたん すぎる — ざこ なら OK。ボスなら もっと つよく" : "😊 かんたん — ざこ には ちょうど いい";
+                string Pc(int k) => Math.Round(100.0 * k / Math.Max(1, done)) + "%";
+                await Message($"📊 {done}回 たたかった けっか\nかち {Pc(win)}・まけ {Pc(lose)}・ひきわけ {Pc(draw)}\nかつまで へいきん {at:0.#}ターン・のこり HP {Math.Round(ah * 100)}%・たおれた 人 へいきん {(down.Count > 0 ? down.Average() : 0):0.#}\n{vd}");
+                int k2 = await Choose(Items("もういちど しらべる", "おわる"), new CO { x = W / 2 - 80, y = H / 2 - 30, w = 160 });
+                if (k2 != 0) { busy = false; battleOnly = false; await Message("しらべ おわり。▶ を おして とめてね。"); return; }
+            }
+        }
+        string simInfo;
+        async Task BattleTest(List<string> ids, bool boss, int lv)
+        {
+            BtSetup(lv);
             LoadMap(P["start"]["map"].S, P["start"]["x"].I, P["start"]["y"].I, 0); mode = "map"; busy = true;
             for (; ; )
             {

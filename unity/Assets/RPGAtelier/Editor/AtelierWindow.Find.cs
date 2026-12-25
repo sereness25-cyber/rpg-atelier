@@ -45,12 +45,12 @@ namespace RPGAtelier.Tools
         }
 
         static readonly string[] KIND_T = { "text", "sw", "var", "item" };
-        string FindQ => findKind == 0 ? findQ : findKind == 3 ? (P["items"].Count > 0 ? P["items"][Mathf.Clamp(findSel, 0, P["items"].Count - 1)]["id"].S : "") : findSel.ToString();
+        string FindQ => findKind == 0 ? findQ : findKind >= 3 ? FindId(findSel) : findSel.ToString();
         string FindTo => findKind == 0 ? findTo : findKind == 3 ? (P["items"].Count > 0 ? P["items"][Mathf.Clamp(findToSel, 0, P["items"].Count - 1)]["id"].S : "") : findToSel.ToString();
 
         List<Hit> FindHits(int kind, string q)
         {
-            var r = new List<Hit>(); string kt = KIND_T[kind];
+            var r = new List<Hit>(); string kt = kind < 4 ? KIND_T[kind] : "";
             EachField(x =>
             {
                 var v = x.o[x.k];
@@ -60,6 +60,7 @@ namespace RPGAtelier.Tools
                     if ((x.t == "text" || x.t == "area") && v.IsStr && v.S.Contains(q)) { x.s = v.S; r.Add(x); }
                     else if (x.t == "opts" && v.IsArr && v.Items.Any(s => s.S.Contains(q))) { x.s = string.Join(" / ", v.Items.Select(s => s.S)); r.Add(x); }
                 }
+                else if (kind >= 3) { if (MatchKind(kind, x, q)) r.Add(x); }
                 else if (x.t == kt && !v.IsNull && v.S != "" && v.S == q) r.Add(x);
             });
             return r;
@@ -83,11 +84,11 @@ namespace RPGAtelier.Tools
 
         void FindView()
         {
-            int nk = GUILayout.Toolbar(findKind, FIND_K); if (nk != findKind) { findKind = nk; findSel = findToSel = kind0(nk); }
-            int kind0(int k) => k == 3 ? 0 : 1;
+            int nk = GUILayout.SelectionGrid(findKind, FIND_K2, 4); if (nk != findKind) { findKind = nk; findSel = findToSel = kind0(nk); }
+            int kind0(int k) => k >= 3 ? 0 : 1;
             string[] Names()
             {
-                if (findKind == 3) return P["items"].Items.Select(i => i["name"].S).ToArray();
+                if (findKind >= 3) return P[FIND_TBL[findKind]].Items.Select(i => i["name"].Or("(なまえ なし)")).ToArray();
                 var tbl = P[findKind == 1 ? "swNames" : "varNames"]; string w = findKind == 1 ? "スイッチ" : "変数";
                 return Enumerable.Range(0, 51).Select(i => i == 0 ? "-" : $"{i}: {tbl[i.ToString()].Or(w + i)}").ToArray();
             }
@@ -107,7 +108,8 @@ namespace RPGAtelier.Tools
                 }
             }
             EditorGUILayout.EndScrollView();
-            if (hits.Count == 0) return;
+            if (findKind >= 3 && findKind <= 6) { var D = DataRefs(FindQ); if (D.Count > 0) { EditorGUILayout.LabelField("データで つかっている ところ", EditorStyles.boldLabel); foreach (var d in D) EditorGUILayout.LabelField("・" + d, EditorStyles.miniLabel); } }
+            if (hits.Count == 0 || findKind >= 4) return;
             EditorGUILayout.LabelField("まとめて 置きかえ", EditorStyles.boldLabel);
             EditorGUILayout.BeginHorizontal();
             if (findKind == 0) findTo = EditorGUILayout.TextField(findTo); else findToSel = EditorGUILayout.Popup(findToSel, Names());

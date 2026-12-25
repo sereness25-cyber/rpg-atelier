@@ -83,22 +83,25 @@ namespace RPGAtelier.Tools
         void MapList()
         {
             EditorGUILayout.LabelField("マップ", EditorStyles.boldLabel);
-            EditorGUILayout.BeginHorizontal(); bool sw = GUILayout.Toggle(showWorld, "🗺 ワールドの地図", EditorStyles.miniButton); if (sw != showWorld) Do(() => { showWorld = sw; if (sw) showFind = false; });
-            bool sf = GUILayout.Toggle(showFind, "🔍 さがす・置きかえ", EditorStyles.miniButton); if (sf != showFind) Do(() => { showFind = sf; if (sf) showWorld = false; }); EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal(); bool sw = GUILayout.Toggle(showWorld, "🗺 ワールドの地図", EditorStyles.miniButton); if (sw != showWorld) Do(() => { showWorld = sw; if (sw) { showFind = false; showHealth = false; } });
+            bool sf = GUILayout.Toggle(showFind, "🔍 さがす・置きかえ", EditorStyles.miniButton); if (sf != showFind) Do(() => { showFind = sf; if (sf) { showWorld = false; showHealth = false; } });
+            bool sh = GUILayout.Toggle(showHealth, "🩺 健康診断", EditorStyles.miniButton); if (sh != showHealth) Do(() => { showHealth = sh; hcList = null; if (sh) { showWorld = false; showFind = false; } }); EditorGUILayout.EndHorizontal();
             var maps = P["maps"];
             for (int i = 0; i < maps.Count; i++)
             {
                 int ii = i; var st = new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fontStyle = i == mi ? FontStyle.Bold : FontStyle.Normal };
                 if (GUILayout.Toggle(i == mi, $"{(P["start"]["map"].S == maps[i]["id"].S ? "🏁 " : "")}{maps[i]["name"].S}  ({maps[i]["w"].I}×{maps[i]["h"].I})", st) && i != mi) Do(() => { mi = ii; selEv = null; selCmd = null; selCell = null; });
             }
+            NewSizeGUI();
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("＋ 新しく"))
             {
                 var gm = new GenericMenu();
+                foreach (var (gk, gn) in MAPGEN) { var gk2 = gk; gm.AddItem(new GUIContent("🎲 自動で つくる/" + gn), false, () => Do(() => AddGenMap(gk2))); }
                 foreach (var (fill, nm) in new[] { (1, "草"), (4, "砂"), (16, "雪"), (9, "石の床"), (10, "木の床"), (17, "洞くつの床"), (5, "水"), (20, "やみ") })
                     gm.AddItem(new GUIContent("はじめの地面/" + nm), false, () => Do(() =>
                     {
-                        var m = NewMap("マップ" + (maps.Count + 1), 20, 15, fill);
+                        var (nw, nh) = NewSize(false); var m = NewMap("マップ" + (maps.Count + 1), nw, nh, fill);
                         if (fill == 17) { m["bgm"] = "dungeon"; m["bbg"] = "cave"; }
                         if (fill == 9 || fill == 10) m["bgm"] = "town";
                         maps.Add(m); mi = maps.Count - 1; selEv = null;
@@ -110,6 +113,7 @@ namespace RPGAtelier.Tools
             if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
+            if (CurMap != null && CurMap["gen"].IsObj && GUILayout.Button("🎲 べつの かたちに する (自動で つくった マップ)")) Do(() => { Pushundo(); RegenMap(CurMap); });
         }
         int newW, newH; string sizeFor;
         void MapSettings(JV map)
@@ -330,6 +334,7 @@ namespace RPGAtelier.Tools
         {
             if (showWorld) { WorldView(); return; }
             if (showFind) { FindView(); return; }
+            if (showHealth) { HealthView(); return; }
             int w = map["w"].I, h = map["h"].I; float ts = 16 * zoom;
             sc2 = EditorGUILayout.BeginScrollView(sc2, GUILayout.ExpandHeight(true));
             var area = GUILayoutUtility.GetRect(w * ts, h * ts, GUILayout.Width(w * ts), GUILayout.Height(h * ts));

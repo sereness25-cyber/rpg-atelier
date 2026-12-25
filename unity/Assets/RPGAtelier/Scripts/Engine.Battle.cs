@@ -112,7 +112,7 @@ namespace RPGAtelier
                         acts[i] = a; i++;
                     }
                     B.act = -1; pw.hi = -1; if (res != null) break;
-                    B.turn++;
+                    B.turn++; if (SIM && B.turn > 60) { res = "draw"; break; }
                     // じゅんばん
                     var order = new List<(bool p, int k, Act a, double sp)>(); var pm = Party.ToList();
                     if (!ran) for (int k = 0; k < Party.Count; k++) if (acts[k] != null) order.Add((true, k, acts[k], StatOf(Party[k]).spd * Bm(Party[k], "spd") * Rnd(0.8, 1.2)));
@@ -141,7 +141,7 @@ namespace RPGAtelier
             }
             finally { RmUI(pw); if (B != null && B.sum != null) { st["party"] = B.sum.saved; B.sum = null; } }
             foreach (var m in Party) m["guard"] = false;
-            B = null; mode = "map"; if (res != "lose") AU.BGM(prev == "battle" || prev == "boss" ? map["bgm"].S : prev);
+            lastTurns = B != null ? B.turn : 0; B = null; mode = "map"; if (res != "lose") AU.BGM(prev == "battle" || prev == "boss" ? map["bgm"].S : prev);
             return res;
         }
         // null = ひとつ前の人に もどる

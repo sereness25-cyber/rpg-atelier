@@ -80,8 +80,10 @@ namespace RPGAtelier
             }
             return null;
         }
+        public bool mute;   // 戦闘バランスの しらべ ちゅうは ならさない
         public void SE(string n)
         {
+            if (mute) return;
             if (WAVK.TryGetValue(n, out var wf))
             {
                 var clip = Wav(wf);
@@ -157,6 +159,7 @@ namespace RPGAtelier
         public string Cur => cur;
         public void BGM(string name)
         {
+            if (mute) return;
             name = string.IsNullOrEmpty(name) ? "none" : name;
             if (name == cur) return; cur = name; parts = new List<Part>();
             lock (lk) { voices.RemoveAll(v => v.t > clock); pending.RemoveAll(v => v.t > clock + 0.02); }

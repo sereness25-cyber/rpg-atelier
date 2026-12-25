@@ -344,6 +344,7 @@ namespace RPGAtelier.Tools
                 if (free != null && GUILayout.Button("＋ アイテムを くわえる")) { string fid = free["id"].S; Do(() => { T[fid] = 3; dirty = true; }); }
             }
         }
+        int simN = 100; string simTac = "";
         void EnemyForm(JV e)
         {
             TextF("名前", e, "name");
@@ -352,6 +353,14 @@ namespace RPGAtelier.Tools
                 GUILayout.Label("⚔ 戦闘だけ テスト", EditorStyles.boldLabel, GUILayout.Width(120));
                 GUILayout.Label("数", GUILayout.Width(18)); btN = EditorGUILayout.IntPopup(btN, new[] { "1", "2", "3" }, new[] { 1, 2, 3 }, GUILayout.Width(40));
                 if (GUILayout.Button("▶ たたかう", GUILayout.Width(90))) { var id = e["id"].S; int n = e["big"].B ? 1 : btN, lv = btLv; Do(() => TestPlayAt($"battle:{id},{n},{lv}")); }
+            }
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label(new GUIContent("📊 バランスを しらべる", "自動で 何回も たたかって、かてる わりあいを しらべる"), EditorStyles.boldLabel, GUILayout.Width(140));
+                simN = EditorGUILayout.IntPopup(simN, new[] { "30回", "100回", "300回" }, new[] { 30, 100, 300 }, GUILayout.Width(60));
+                var tl = L("tacs").Items.Where(x => x[0].S != "manual").ToList(); var tn = new[] { "仲間の さくせん" }.Concat(tl.Select(x => x[1].S)).ToArray();
+                int ti = Mathf.Max(0, tl.FindIndex(x => x[0].S == simTac) + 1); ti = EditorGUILayout.Popup(ti, tn, GUILayout.Width(110)); simTac = ti == 0 ? "" : tl[ti - 1][0].S;
+                if (GUILayout.Button("▶ しらべる", GUILayout.Width(80))) { var id = e["id"].S; int n = e["big"].B ? 1 : btN, lv = btLv, c = simN; string t = simTac; Do(() => TestPlayAt($"sim:{id}|{n}|{t},{c},{lv}")); }
             }
             BtPartyGUI();
             int tb = TabBar("enemies", new[] { "👾 きほん", "⚔ たたかい", "🔥 属性", "🎁 おとす", "🤝 仲間に なる" });
