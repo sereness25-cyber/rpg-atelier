@@ -114,6 +114,7 @@ namespace RPGAtelier
         public Texture2D Face(string k, int ex)
         {
             if (string.IsNullOrEmpty(k) || k == "-") return null;
+            int hh = k.IndexOf('#'); if (hh > 0) { if (ex <= 0) int.TryParse(k.Substring(hh + 1), out ex); k = k.Substring(0, hh); }   // 表情つきの 顔 'pc:key#3'
             if (k.StartsWith("pc:"))
             {
                 var key = k.Substring(3);

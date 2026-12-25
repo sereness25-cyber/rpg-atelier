@@ -190,6 +190,7 @@ namespace RPGAtelier.Tools
         static string SprName(string spr)
         {
             if (string.IsNullOrEmpty(spr) || spr == "none") return "なし (見えない)";
+            if (spr.StartsWith("pc:") && spr.IndexOf('#') > 0) { var nm0 = SprName(spr.Substring(0, spr.IndexOf('#'))); int.TryParse(spr.Substring(spr.IndexOf('#') + 1), out var ei); var en = L("ex"); return ei > 0 && ei < en.Count ? nm0 + " (" + en[ei].S + ")" : nm0; }
             foreach (var g in new[] { "chars", "objs" }) foreach (var x in L(g).Items) if (x[0].S == spr) return x[1].S;
             if (spr.StartsWith("pc:")) foreach (var g in new[] { "pcChars", "pcFace", "mons" }) foreach (var x in L(g).Items) if ("pc:" + x[0].S == spr) return x[1].S;
             return spr;
@@ -240,9 +241,10 @@ namespace RPGAtelier.Tools
                 var idx = Enumerable.Range(0, names.Count).Where(i => i == 0 || g.PC(key + "_e" + i) != null).ToList();
                 if (idx.Count <= 1) { Set(o, k, v); return; }
                 var ex = idx.Select(i => new PickWindow.Item { label = names[i], value = i.ToString(), group = SprName(v) + " の 表情", tex = () => g.Face(v, i) }).ToList();
-                PickWindow.Open("表情を えらぶ", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
+                if (auto) PickWindow.Open("表情を えらぶ", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
+                else PickWindow.Open("表情を えらぶ", ex, "0", e => Do(() => { int ei = int.Parse(e); o[k] = ei > 0 ? v + "#" + ei : v; dirty = true; }));
             }
-            PickWindow.Open("顔を えらぶ", items, cur, v => { if (auto && v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
+            PickWindow.Open("顔を えらぶ", items, cur, v => { if (v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
                 new List<(string, Action)> { ("＋ 画像ファイルから 追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
         }
         /// <summary>表情を 顔の絵で えらぶ</summary>
