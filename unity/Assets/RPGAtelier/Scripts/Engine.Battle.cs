@@ -11,13 +11,13 @@ namespace RPGAtelier
 
     public partial class RpgEngine
     {
-        class BEn { public JV e; public int hp, mp, bk, brkT; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise; public Ail ail; }
+        class BEn { public JV e; public int hp, mp, bk, brkT, px, pg; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise, morph; public Ail ail; public List<string> forms; }
         class Ail { public string k; public int t; }
         class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
         class Summon { public JV m, saved; public int t, tn; public string name; }
-        class BattleState { public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
+        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -72,11 +72,10 @@ namespace RPGAtelier
                 B.en.Add(new BEn { e = e, hp = e["hp"].I, mp = e["mp"].I, name = e["name"].S + (cnt.TryGetValue(id, out var cc) && cc > 1 ? "ABCDEF"[Math.Min(5, seen[id] - 1)].ToString() : "") });
             }
             if (B.en.Count == 0) { B = null; return "win"; }
+            B.lvOf = LvOf;
             if (!st["seen"].IsObj) st["seen"] = JV.Obj(); foreach (var b in B.en) { st["seen"][b.e["id"].S] = 1; b.bk = b.e["brk"].I; }
             B.pre = o.pre ?? nextPre; nextPre = null;
-            int n = B.en.Count; float Sz(BEn b) => b.e["big"].B ? 80 : n > 3 ? 48 : 64;
-            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2;
-            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY + 118 - w / 2; xx += w + 4; }
+            LayoutEn();
             mode = "battle"; AU.BGM(!string.IsNullOrEmpty(o.bgm) ? o.bgm : o.boss ? "boss" : map != null && map["bbgm"].S != "" ? map["bbgm"].S : "battle");
             var pw = PartyWin(true); UI.Add(pw);
             async Task Say(string s, double ms = 700) { B.text = s; await SleepOrKey(ms); }
@@ -344,10 +343,30 @@ namespace RPGAtelier
             }
             Gfx.Alpha = 1;
         }
+        void LayoutEn()
+        {
+            int n = B.en.Count; float Sz(BEn b) => b.e["big"].B ? 80 : n > 3 ? 48 : 64;
+            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2;
+            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY + 118 - w / 2; xx += w + 4; }
+        }
+        // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ (engine.js の formChg と おなじ)
+        async Task<bool> FormChg(BEn b, Func<string, double, Task> say)
+        {
+            var e = b.e; string f2 = e["f2"].S; if (f2 == "") return false; int th = e["f2hp"].I;
+            if (b.hp > (th > 0 ? e["hp"].I * th / 100.0 : 0)) return false;
+            var e0 = EN(f2); if (b.forms == null) b.forms = new List<string> { e["id"].S }; if (e0 == null || b.forms.Contains(e0["id"].S)) return false; b.forms.Add(e0["id"].S);
+            b.dead = 0; b.fl = Now; AU.SE("magic"); flashA = 0.8f; shakeT = 0.5f;
+            await say(e["f2msg"].S != "" ? e["f2msg"].S.Replace("{name}", b.name) : $"{b.name}の ようすが おかしい…！", 900);
+            var ne = GameData.EnemyAt(e0, B.lvOf != null ? B.lvOf(e0) : (int)e0["lv"].Or(1), P["diff"].S); b.px += e["exp"].I; b.pg += e["gold"].I;
+            b.e = ne; b.hp = ne["hp"].I; b.mp = ne["mp"].I; b.bk = ne["brk"].I; b.brkT = 0; b.name = ne["name"].S; b.morph = Now;
+            if (!st["seen"].IsObj) st["seen"] = JV.Obj(); st["seen"][ne["id"].S] = 1; LayoutEn();
+            AU.SE("enc"); flashA = 1; shakeT = 0.8f; await say($"{b.name}が すがたを あらわした！", 900); return true;
+        }
         async Task HitEnemy(BEn b, int dmg, Func<string, double, Task> say, bool crit = false)
         {
             if (b.brkT > 0) dmg = (int)Round(dmg * 1.5); b.hp = Math.Max(0, b.hp - dmg); b.fl = b.sh = Now; AU.SE(crit ? "crit" : "hit"); if (crit) { flashA = 0.5f; shakeT = 0.25f; } AddPop(b.x, b.cy - 6, dmg.ToString(), crit ? "#ffe040" : "#ffffff");
             await say($"{b.name}に {dmg}の ダメージ！", 650); await WakeHit(b, say);
+            if (await FormChg(b, say)) return;
             if (b.hp <= 0) { b.dead = Now; AU.SE("cancel"); await say($"{b.name}を やっつけた！", 600); }
         }
         async Task HitMember(JV m, int dmg, Func<string, double, Task> say)
@@ -423,6 +442,7 @@ namespace RPGAtelier
             {
                 b.hp = Math.Max(0, b.hp - d); b.fl = b.sh = Now; AddPop(b.x, b.cy - 6, d.ToString(), "#c07aff");
                 await say($"{b.name}は {name}で {d}の ダメージ！", 550);
+                if (await FormChg(b, say)) return;
                 if (b.hp <= 0) { b.dead = Now; AU.SE("cancel"); await say($"{b.name}を やっつけた！", 600); }
             }
             else
@@ -729,7 +749,7 @@ namespace RPGAtelier
             AU.BGM("victory"); B.text = "";
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
-            int exp = (int)Round(B.en.Sum(b => b.e["exp"].I) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I) * up("goldUp"));
+            int exp = (int)Round(B.en.Sum(b => b.e["exp"].I + b.px) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I + b.pg) * up("goldUp"));
             st["gold"] = st["gold"].I + gold;
             var got = new List<(JV it, string who)>();
             void AddI(JV it, string who) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; got.Add((it, who)); }

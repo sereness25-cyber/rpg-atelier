@@ -365,6 +365,7 @@ namespace RPGAtelier
                 if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
                 if (b.sh > 0 && now - b.sh < 300) dx = Mathf.Sin((float)(now - b.sh) / 18) * 3 * (1 - (float)(now - b.sh) / 300);
                 if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = (118 + oy) - h; }
+                else if (b.morph > 0 && now - b.morph < 800) { float rk = (float)(now - b.morph) / 800; a = Mathf.Min(1, rk * 2); h = b.w * (0.3f + 0.7f * (1 - (1 - rk) * (1 - rk) * (1 - rk))); y = (118 + oy) - h; }
                 else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = (118 + oy) - h; }
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;

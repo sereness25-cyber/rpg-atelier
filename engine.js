@@ -901,10 +901,10 @@ const ENG = (() => {
     for (let i = 0; i < 6; i++) { flashA = i % 2 ? 0 : 0.8; await sleep(70); } flashA = 0;
     const cnt = {}; ids.forEach(id => (cnt[id] = (cnt[id] || 0) + 1)); const seen = {};
     st.party.forEach(m => { m.stance = ""; }); B = { form: new Map(), used: new Set(), sts: new Map(), join: !o.boss && !o.noJoin, en: ids.map(id => EN(id)).filter(Boolean).map(e0 => { const e = enemyAt(e0, lvOf(e0), P.diff); seen[e.id] = (seen[e.id] || 0) + 1; return { e, hp: e.hp, mp: e.mp || 0, name: e.name + (cnt[e.id] > 1 ? 'ABCDEF'[seen[e.id] - 1] : ''), x: 0, fl: 0, dead: 0, def: false }; }), pop: [], fx: [], text: '', bg: o.bg || 'field', act: -1, sel: -1, hurt: -1, it0: performance.now(), itD: o.boss ? 900 : 350, boss: !!o.boss };
-    if (!B.en.length) { B = null; return 'win'; }
+    if (!B.en.length) { B = null; return 'win'; } B.lvOf = lvOf;
     const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; b.bk = b.e.brk | 0; });
     B.pre = o.pre || nextPre; nextPre = null;
-    const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY() + 118 - w / 2; xx += w + 4; });
+    layoutEn();
     mode = 'battle'; AU.bgm(o.bgm || (o.boss ? 'boss' : (map && map.bbgm) || 'battle'));
     const pw = partyWin(true); UI.push(pw);
     const say = async (s, ms = 700) => { B.text = s; await sleepOrKey(ms); };
@@ -1041,7 +1041,18 @@ const ENG = (() => {
   };
   // ブレイク: 弱点で 敵の 回数を へらし、0に なると つぎの ターンまで うごけず ダメージ 1.5ばい
   const brkHit = async (b, say) => { if (!(b.e.brk > 0) || b.brkT || b.hp <= 0) return; b.bk = Math.max(0, (b.bk | 0) - 1); if (b.bk > 0) return; b.brkT = (B.turn || 1) + 1; flashA = 0.5; shakeT = 0.3; AU.se('crit'); pop(b.x, b.cy - 18, 'BREAK!', '#ffa040', 'crit'); await say(`${b.name}は くずれた！ ブレイク！`, 750); };
-  const hitEnemy = async (b, dmg, say, crit) => { if (b.brkT) dmg = Math.round(dmg * 1.5); b.hp = Math.max(0, b.hp - dmg); b.fl = b.sh = performance.now(); AU.se(crit ? 'crit' : 'hit'); if (crit) { flashA = 0.5; shakeT = 0.25; } pop(b.x, b.cy - 6, String(dmg), crit ? '#ffe040' : '#ffffff'); await say(`${b.name}に ${dmg}の ダメージ！`, 650); await wakeHit(b, say); if (b.hp <= 0) { b.dead = performance.now(); AU.se('cancel'); await say(`${b.name}を やっつけた！`, 600); } };
+  const layoutEn = () => { const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY() + 118 - w / 2; xx += w + 4; }); };
+  // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ
+  const formChg = async (b, say) => {
+    const e = b.e; if (!e.f2 || b.hp > (e.f2hp > 0 ? e.hp * e.f2hp / 100 : 0)) return false;
+    const e0 = EN(e.f2), F = b.forms || (b.forms = [e.id]); if (!e0 || F.includes(e0.id)) return false; F.push(e0.id);
+    b.dead = 0; b.fl = performance.now(); AU.se('magic'); flashA = 0.8; shakeT = 0.5;
+    await say(e.f2msg ? e.f2msg.replace(/\{name\}/g, b.name) : `${b.name}の ようすが おかしい…！`, 900);
+    const ne = enemyAt(e0, B.lvOf ? B.lvOf(e0) : e0.lv || 1, P.diff); b.px = (b.px || 0) + (e.exp || 0); b.pg = (b.pg || 0) + (e.gold || 0);
+    b.e = ne; b.hp = ne.hp; b.mp = ne.mp || 0; b.bk = ne.brk | 0; b.brkT = 0; b.name = ne.name; b.morph = performance.now(); (st.seen || (st.seen = {}))[ne.id] = 1; layoutEn();
+    AU.se('enc'); flashA = 1; shakeT = 0.8; await say(`${b.name}が すがたを あらわした！`, 900); return true;
+  };
+  const hitEnemy = async (b, dmg, say, crit) => { if (b.brkT) dmg = Math.round(dmg * 1.5); b.hp = Math.max(0, b.hp - dmg); b.fl = b.sh = performance.now(); AU.se(crit ? 'crit' : 'hit'); if (crit) { flashA = 0.5; shakeT = 0.25; } pop(b.x, b.cy - 6, String(dmg), crit ? '#ffe040' : '#ffffff'); await say(`${b.name}に ${dmg}の ダメージ！`, 650); await wakeHit(b, say); if (await formChg(b, say)) return; if (b.hp <= 0) { b.dead = performance.now(); AU.se('cancel'); await say(`${b.name}を やっつけた！`, 600); } };
   const hitMember = async (m, dmg, say) => { if (m.guard) dmg = Math.max(1, Math.round(dmg / 2)); m.hp = Math.max(dbg.god ? 1 : 0, m.hp - dmg); shakeT = 0.3; AU.se('damage'); B.hurt = st.party.indexOf(m); setTimeout(() => B && (B.hurt = -1), 300); await say(`${stat(m).name}は ${dmg}の ダメージを うけた！`, 650); await wakeHit(m, say); if (m.hp <= 0) await say(`${stat(m).name}は たおれた…`, 700); };
   // 状態異常 (Unity の Engine.Battle.cs と おなじ)
   // どく・ねむり・まひ は x.ail (1つだけ)。自分で つくった 状態 (バフ・デバフも) は B.sts に いくつでも
@@ -1085,6 +1096,7 @@ const ENG = (() => {
     x.hp = Math.max(0, x.hp - d); AU.se('damage');
     if (x.e) { x.fl = x.sh = performance.now(); pop(x.x, x.cy - 6, String(d), '#c07aff'); } else shakeT = 0.15;
     await say(`${nmOf(x)}は ${name}で ${d}の ダメージ！`, 550);
+    if (x.e && await formChg(x, say)) return;
     if (x.hp <= 0) { if (x.e) { x.dead = performance.now(); AU.se('cancel'); await say(`${x.name}を やっつけた！`, 600); } else await say(`${nmOf(x)}は たおれた…`, 700); } };
   // 行動の あと: どく・自分で つくった 状態の ダメージ / かいふく と のこり ターン
   const ailAfter = async (x, say) => {
@@ -1239,7 +1251,7 @@ const ENG = (() => {
   const victory = async () => {
     AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
-    const exp = Math.round(B.en.reduce((a, b) => a + (b.e.exp || 0), 0) * up('expUp')), gold = Math.round(B.en.reduce((a, b) => a + (b.e.gold || 0), 0) * up('goldUp'));
+    const exp = Math.round(B.en.reduce((a, b) => a + (b.e.exp || 0) + (b.px || 0), 0) * up('expUp')), gold = Math.round(B.en.reduce((a, b) => a + (b.e.gold || 0) + (b.pg || 0), 0) * up('goldUp'));
     st.gold += gold;
     const got = [], addI = (it, who) => { st.items[it.id] = (st.items[it.id] || 0) + 1; got.push({ it, who }); };
     for (const b of B.en) if (b.e.drop && Math.random() * 100 < (b.e.rate || 0)) { const it = IT(b.e.drop); if (it) addI(it, b.name); }
@@ -1371,6 +1383,7 @@ const ENG = (() => {
       const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
       if (b.sh && now - b.sh < 300) dx = Math.sin((now - b.sh) / 18) * 3 * (1 - (now - b.sh) / 300);
       if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = (118 + oy) - h; }
+      else if (b.morph && now - b.morph < 800) { const rk = (now - b.morph) / 800; a = Math.min(1, rk * 2); h = b.w * (0.3 + 0.7 * (1 - (1 - rk) ** 3)); y = (118 + oy) - h; }
       else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = (118 + oy) - h; }
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;

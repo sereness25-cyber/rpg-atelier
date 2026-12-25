@@ -412,6 +412,9 @@ namespace RPGAtelier.Tools
                 EActsField(e);
                 AddsField("こうげきの 追加効果 (状態・バフ・デバフ)", e);
                 PopupJV("こうげきに つく 状態異常", e, "ail", PL("ails")); if (e["ail"].S != "") IntF("かかる 確率 (%)", e, "ailP", 1, 100);
+                EditorGUILayout.Space(4); GUILayout.Label("👹 第2形態 (ボスが すがたを かえる)", EditorStyles.boldLabel);
+                PopupJV("第2形態 (この 敵に すがたを かえる)", e, "f2", PL("enemies"));
+                if (e["f2"].S != "") { IntF("かわる タイミング: HPが この % いかに なったら (0で たおした とき)", e, "f2hp", 0, 99); TextF("かわる ときの ことば ({name}で 敵の 名前。からで「〜の ようすが おかしい…！」)", e, "f2msg"); }
             }
             if (tb == 2)
             {
