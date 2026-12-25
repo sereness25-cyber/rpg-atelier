@@ -192,7 +192,7 @@ const ENG = (() => {
     evs.forEach(e => { if (e.ev.ship) { if (!st.ship) st.ship = { map: map.id, x: e.x, y: e.y }; e.gone = true; } if (e.ev.air) { if (!st.air) st.air = { map: map.id, x: e.x, y: e.y }; e.gone = true; } });
     if (st.riding) st.ship = { map: map.id, x, y };
     if (st.flying) st.air = { map: map.id, x, y };
-    spawnSym(x, y);
+    spawnSym(x, y); spawnWanted(x, y);
     refresh(); ranAuto = new Set(); AU.bgm(map.bgm || 'none');
   };
   // 見える敵: マップの「出てくる敵」から えらんで マップの 上を 歩かせる (ぶつかると 戦闘、たおすと きえる)
@@ -213,6 +213,14 @@ const ENG = (() => {
       evs.push({ ev, x: sx, y: sy, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }); i++;
     }
   };
+  // 手配の 敵: マップに 見える すがたで うろうろ する (さわると 戦闘)
+  const spawnWanted = (x, y) => {
+    for (const r of wantedHere().filter(r => r.wsym)) {
+      if (!r.wmap && !(map.enc && map.enc.rate > 0)) continue; if (evs.some(e => e.ev.wq === r.id && !e.gone)) continue;
+      for (let t = 0; t < 400; t++) { const sx = Math.floor(Math.random() * map.w), sy = Math.floor(Math.random() * map.h);
+        if (Math.abs(sx - x) + Math.abs(sy - y) < 5 || !pass(sx, sy, null) || evs.some(e => e.x === sx && e.y === sy)) continue;
+        const ev = { id: 'wq' + r.id, wq: r.id, x: sx, y: sy, pages: [{ cond: {}, spr: symSpr(EN(r.en)), trig: 'evtouch', mt: 'random', walk: true, spd: 2, freq: 3, step: true, cmds: [{ c: 'wantedB', id: r.id }] }] };
+        evs.push({ ev, x: sx, y: sy, dir: 0, pi: -2, pg: null, mv: 0, moving: false, wt: rnd(1, 3), gone: false, ri: 0, rt: 0 }); break; } } };
   // うしろから ぶつかると 先制 ('p')、うしろから ぶつかられると 不意打ち ('e')
   let nextPre = null;
   const fadeTo = async (v, ms = 260) => { if (SIM) { fadeA = v; return; } const s = fadeA, t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fadeA = s + (v - s) * k; if (k >= 1) break; await sleep(16); } };
@@ -298,8 +306,8 @@ const ENG = (() => {
     if (st.flying) return;
     const e = evAt(pl.x, pl.y).find(e => (e.pg.trig === 'touch' || e.pg.trig === 'evtouch') && !blocks(e)); if (e) return runEv(e);
     if (st.riding) return;
-    const en = map.enc || {}, q = encSrc(), WT = dbg.noenc ? [] : wantedHere(), norm = !dbg.noenc && q.rate > 0 && !(q === en && en.sym) && encOk(en) && encOk(q) && encHas(q);
-    const wBattle = r => guard((async () => { busy = true; AU.se('buzz'); flashA = 0.5; await message(`⚠ 手配中の ${EN(r.en).name}が あらわれた！`); const res = await battle([r.en], { esc: !r.wnoesc, boss: true, bg: q.bbg || map.bbg }); busy = false; if (res === 'lose') await gameOver(); else if (reqSt(r) === 'ready') { AU.se('item'); await message(`🎯 ${EN(r.en).name}を たおした！\nけいじばんで ほうこくしよう。`); } })());
+    const en = map.enc || {}, q = encSrc(), WT = dbg.noenc ? [] : wantedHere().filter(r => !r.wsym), norm = !dbg.noenc && q.rate > 0 && !(q === en && en.sym) && encOk(en) && encOk(q) && encHas(q);
+    const wBattle = r => guard((async () => { busy = true; const res = await wFight(r, q.bbg || map.bbg); busy = false; if (res === 'lose') await gameOver(); })());
     const wPick = () => WT.find(r => Math.random() * 100 < (r.wp > 0 ? r.wp : 25));
     if (!norm && WT.some(r => r.wmap) && Math.random() < 1 / 30) wBattle(WT.find(r => r.wmap));
     else if (norm && Math.random() < [0, 1 / 42, 1 / 26, 1 / 15][q.rate]) {
@@ -390,7 +398,7 @@ const ENG = (() => {
         if (s === 'on') { await message(`「${r.name}」\n${reqGoal(r)}  (いま ${reqProg(r)})`); continue; }
         if (s === 'new') { const pu = isWanted(r) ? poster(r) : null; if (pu) UI.push(pu); const yes = await askYN(pu ? `「${r.name}」\n${r.desc || reqGoal(r)}\nこの 手配書を うけますか？` : `「${r.name}」\n${reqGoal(r)}\nごほうび: ${reqRw(r)}`); if (pu) rmUI(pu); if (!yes) continue;
           R[r.id] = { s: 'on', k0: (st.book || {})[r.en] | 0, c: R[r.id] ? R[r.id].c | 0 : 0 }; const Q = st.quests || (st.quests = []); let q = Q.find(x => x.n === r.name);
-          if (q) { q.done = false; q.rq = r.id; } else Q.push({ n: r.name, d: (r.desc ? r.desc + '\n' : '') + reqGoal(r), done: false, rq: r.id }); AU.se('item'); await message(`📜 依頼「${r.name}」を うけた！`); continue; }
+          if (q) { q.done = false; q.rq = r.id; } else Q.push({ n: r.name, d: (r.desc ? r.desc + '\n' : '') + reqGoal(r), done: false, rq: r.id }); AU.se('item'); await message(`📜 依頼「${r.name}」を うけた！`); if (r.wsym) { spawnWanted(pl.x, pl.y); refresh(); } continue; }
         // ほうこく
         if (r.c === 'item' && r.take !== false) st.items[r.it] = Math.max(0, (st.items[r.it] | 0) - Math.max(1, r.n | 0));
         R[r.id].s = 'done'; R[r.id].c = (R[r.id].c | 0) + 1; const q = (st.quests || []).find(x => x.n === r.name); if (q) q.done = true;
@@ -435,6 +443,7 @@ const ENG = (() => {
     bgm: c => AU.bgm(c.s),
     wait: c => sleep((c.t || 1) * 1000),
     erase: (c, e) => { if (e) e.gone = true; },
+    wantedB: async (c, e) => { const r = RQ(c.id); if (e) e.gone = true; if (!r || !EN(r.en)) return; if ((await wFight(r, (map.enc || {}).bbg || map.bbg)) === 'lose') { await gameOver(); return 'stop'; } },
     face: (c, e) => { if (e && e.pg) e.dir = +c.dir; },
     flash: async () => { flashA = 1; AU.se('magic'); await sleep(300); },
     shake: async () => { shakeT = 0.5; AU.se('crit'); await sleep(500); },
@@ -775,6 +784,8 @@ const ENG = (() => {
     const img = e && enemyCv(e, P), S = Math.max(40, Math.min(w - 24, h - (mp ? 80 : 68))); if (img) { c.save(); c.imageSmoothingEnabled = img.width > 64; c.drawImage(img, W / 2 - S / 2, y0 + 27, S, S); c.restore(); }
     tx(c, e ? e.name : '？', W / 2, y0 + 30 + S, '#2a1a0a', 10, 'center'); tx(c, `賞金 ${r.gold | 0} ${GN()}`, W / 2, y0 + 43 + S, '#a01a0a', 11, 'center');
     if (mp) tx(c, `${mp.name} に あらわれる`, W / 2, h - 10 + y0, '#5a3a1a', 8, 'center'); } }; };
+  const wFight = async (r, bg) => { AU.se('buzz'); flashA = 0.5; await message(`⚠ 手配中の ${EN(r.en).name}が あらわれた！`); const res = await battle([r.en], { esc: !r.wnoesc, boss: true, bg });
+    if (res !== 'lose' && reqSt(r) === 'ready') { AU.se('item'); await message(`🎯 ${EN(r.en).name}を たおした！\nけいじばんで ほうこくしよう。`); } return res; };
   const reqGive = async r => {
     const g = r.gold | 0, x = r.exp | 0, it = IT(r.rid), rn = Math.max(1, r.rn | 0), lv = [];
     if (g) st.gold += g; if (it) st.items[it.id] = (st.items[it.id] || 0) + rn; if (r.rsw) st.sw[r.rsw] = true;
@@ -1438,6 +1449,8 @@ const ENG = (() => {
       if (st.flying) { /* 上に かく */ } else if (st.riding) ch.push({ y: rpy, f: () => drawSprite(b, 'o:ship', rpx - camX, rpy - camY, pl.dir, Math.floor(t * 1.5), P) });
       else if (!st.flying) ch.push({ y: rpy, f: () => drawSprite(b, lead, rpx - camX, rpy - camY - 2, pl.dir, pl.moving ? (pl.mv < 0.5 ? 1 + (pl.x + pl.y) % 2 : 0) : 0, P) });
       ch.sort((a, b2) => a.y - b2.y).forEach(o => o.f());
+      // 手配の 敵の 目じるし (赤い !)
+      evs.forEach(e => { if (!e.ev.wq || e.gone || !e.pg) return; const ex = Math.round((e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS - camX), ey = Math.round((e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS - camY - 13 - Math.abs(Math.sin(t * 4)) * 2); b.fillStyle = '#5a1a0a'; b.fillRect(ex + 4, ey, 8, 10); b.fillStyle = '#ff4a3a'; b.fillRect(ex + 5, ey + 1, 6, 8); b.fillStyle = '#ffffff'; b.fillRect(ex + 7, ey + 2, 2, 4); b.fillRect(ex + 7, ey + 7, 2, 1); });
       if (dbg.showEv && opts.test) { b.save(); b.lineWidth = 1; evs.forEach(e => { if (e.gone || e.ev.mev) return; const on = !!e.pg; b.strokeStyle = on ? (Math.floor(t * 3) % 2 ? '#ffe14a' : '#ff9a2a') : 'rgba(160,160,160,.7)'; b.strokeRect(Math.round(e.x * TS - camX) + 0.5, Math.round(e.y * TS - camY) + 0.5, TS - 1, TS - 1); }); b.restore(); }
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const u = map.L1[y * map.w + x]; if (u && TILES[u] && TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY), TS, TS); }
       if (st.flying) { b.fillStyle = 'rgba(0,0,0,0.3)'; b.fillRect(Math.round(rpx - camX + 3), Math.round(rpy - camY + 12), 10, 3); drawSprite(b, 'o:air', rpx - camX, rpy - camY - 10 - Math.round(Math.sin(t * 3)), pl.dir, Math.floor(t * 3), P); }

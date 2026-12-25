@@ -728,7 +728,7 @@ namespace RPGAtelier.Tools
                 if (o["wanted"].B)
                 {
                     var mo = new List<(JV, string)> { ("", "どこでも (敵が でる マップ)") }; foreach (var mp in P["maps"].Items) mo.Add((mp["id"].S, mp["name"].S)); PopupJV("あらわれる マップ", o, "wmap", mo);
-                    IntF("出やすさ (戦闘の なんパーセントが この敵に なるか・からで 25)", o, "wp", 0, 100); BoolF("にげられない", o, "wnoesc");
+                    IntF("出やすさ (戦闘の なんパーセントが この敵に なるか・からで 25)", o, "wp", 0, 100); BoolF("にげられない", o, "wnoesc"); BoolF("👁 マップに 見える すがたで いる (さわると 戦闘)", o, "wsym");
                 }
             }
             else if (c == "sw") SwPopup("スイッチ", o, "sw", "(えらぶ)");

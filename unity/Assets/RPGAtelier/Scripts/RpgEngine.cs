@@ -314,6 +314,13 @@ namespace RPGAtelier
             else if (st["riding"].B) ch.Add((rpy, () => G.DrawSprite("o:ship", rpx - camX, rpy - camY, pl.dir, sf)));
             else ch.Add((rpy, () => G.DrawSprite(lead, rpx - camX, rpy - camY - 2, pl.dir, pf)));
             foreach (var o in ch.OrderBy(c => c.y)) o.f();
+            // 手配の 敵の 目じるし (赤い !)
+            foreach (var e in evs)
+            {
+                if (e.gone || e.pg == null || e.ev["wq"].S == "") continue;
+                float ex = Mathf.Round((e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS - camX), ey = Mathf.Round((e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS - camY - 13 - Mathf.Abs(Mathf.Sin(t * 4)) * 2);
+                Gfx.Rect(ex + 4, ey, 8, 10, "#5a1a0a"); Gfx.Rect(ex + 5, ey + 1, 6, 8, "#ff4a3a"); Gfx.Rect(ex + 7, ey + 2, 2, 4, "#ffffff"); Gfx.Rect(ex + 7, ey + 7, 2, 1, "#ffffff");
+            }
             if (dbgShowEv && Application.isEditor) foreach (var e in evs) { if (e.gone || e.ev["mev"].B) continue; var col = e.pg == null ? new Color(.6f, .6f, .6f, .7f) : (Mathf.FloorToInt(t * 3) % 2 == 1 ? new Color(1, .88f, .29f) : new Color(1, .6f, .16f)); float ex = Mathf.Round(e.x * TS - camX), ey = Mathf.Round(e.y * TS - camY); Gfx.Rect(ex, ey, TS, 1, col); Gfx.Rect(ex, ey + TS - 1, TS, 1, col); Gfx.Rect(ex, ey, 1, TS, col); Gfx.Rect(ex + TS - 1, ey, 1, TS, col); }
             // マップの エフェクト (コマンド「エフェクト」)
             double nw = Now; mapFx.RemoveAll(f => nw - f.t0 >= 900);

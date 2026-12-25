@@ -330,7 +330,7 @@ namespace RPGAtelier
             foreach (var e in evs) { if (e.ev["ship"].B) { if (!st["ship"].IsObj) SetShip(e.x, e.y); e.gone = true; } if (e.ev["air"].B) { if (!st["air"].IsObj) SetAir(e.x, e.y); e.gone = true; } }
             if (st["riding"].B) SetShip(x, y);
             if (st["flying"].B) SetAir(x, y);
-            SpawnSym(x, y);
+            SpawnSym(x, y); SpawnWanted(x, y);
             Refresh(); ranAuto.Clear(); AU.BGM(map["bgm"].Or("none"));
         }
         // 見える敵: マップの「出てくる敵」から えらんで マップの 上を 歩かせる (ぶつかると 戦闘、たおすと きえる)
@@ -357,6 +357,22 @@ namespace RPGAtelier
                 var ids = EncPick(en, 1 + (int)Math.Floor(Rand() * 3)); if (ids == null) return;
                 string js = "{\"id\":\"sym" + i + "\",\"x\":" + sx + ",\"y\":" + sy + ",\"pages\":[{\"cond\":{},\"spr\":\"" + SymSpr(EN(ids[0])) + "\",\"trig\":\"evtouch\",\"mt\":\"chase\",\"walk\":true,\"spd\":3,\"freq\":3,\"step\":true,\"cmds\":[{\"c\":\"battle\",\"sym\":true,\"en\":[" + string.Join(",", ids.Select(q => "\"" + q + "\"")) + "]},{\"c\":\"erase\"}]}]}";
                 evs.Add(new Ev { ev = JV.Parse(js), x = sx, y = sy, wt = (float)Rnd(1, 3) }); i++;
+            }
+        }
+        // 手配の 敵: マップに 見える すがたで うろうろ する (さわると 戦闘)
+        void SpawnWanted(int x, int y)
+        {
+            int w = map["w"].I, h = map["h"].I;
+            foreach (var r in WantedHere().Where(r => r["wsym"].B))
+            {
+                if (r["wmap"].S == "" && map["enc"]["rate"].I <= 0) continue; if (evs.Any(e => e.ev["wq"].S == r["id"].S && !e.gone)) continue;
+                for (int t = 0; t < 400; t++)
+                {
+                    int sx = (int)Math.Floor(Rand() * w), sy = (int)Math.Floor(Rand() * h);
+                    if (Math.Abs(sx - x) + Math.Abs(sy - y) < 5 || !Pass(sx, sy, null) || evs.Any(e => e.x == sx && e.y == sy)) continue;
+                    var ev = JV.Parse("{\"id\":\"wq" + r["id"].S + "\",\"wq\":\"" + r["id"].S + "\",\"x\":" + sx + ",\"y\":" + sy + ",\"pages\":[{\"cond\":{},\"spr\":\"" + SymSpr(EN(r["en"].S)) + "\",\"trig\":\"evtouch\",\"mt\":\"random\",\"walk\":true,\"spd\":2,\"freq\":3,\"step\":true,\"cmds\":[{\"c\":\"wantedB\",\"id\":\"" + r["id"].S + "\"}]}]}");
+                    evs.Add(new Ev { ev = ev, x = sx, y = sy, wt = (float)Rnd(1, 3) }); break;
+                }
             }
         }
         async Task FadeTo(float v, double ms = 260)
@@ -428,7 +444,7 @@ namespace RPGAtelier
             var e = EvAt(pl.x, pl.y).FirstOrDefault(x => IsTouch(x) && !Blocks(x)); if (e != null) { RunEv(e); return; }
             if (st["riding"].B) return;
             var en = map["enc"]; var q = EncSrc(); int rate = Math.Min(3, q["rate"].I);
-            var WT = dbgNoEnc ? new List<JV>() : WantedHere(); bool norm = !dbgNoEnc && rate > 0 && !(ReferenceEquals(q, en) && en["sym"].B) && EncOk(en) && EncOk(q) && EncHas(q);
+            var WT = dbgNoEnc ? new List<JV>() : WantedHere().Where(r => !r["wsym"].B).ToList(); bool norm = !dbgNoEnc && rate > 0 && !(ReferenceEquals(q, en) && en["sym"].B) && EncOk(en) && EncOk(q) && EncHas(q);
             if (!norm && WT.Any(r => r["wmap"].S != "") && Rand() < 1 / 30.0) { Guard(WantedJob(WT.First(r => r["wmap"].S != ""))); return; }
             if (norm && Rand() < ENC[rate])
             {
@@ -604,7 +620,7 @@ namespace RPGAtelier
                                 int c0 = R[id].IsObj ? R[id]["c"].I : 0; var o = JV.Obj(); o["s"] = "on"; o["k0"] = st["book"][r1["en"].S].I; o["c"] = c0; R[id] = o;
                                 if (!st["quests"].IsArr) st["quests"] = JV.Arr(); var q = st["quests"].Items.FirstOrDefault(x => x["n"].S == r1["name"].S);
                                 if (q != null) { q["done"] = false; q["rq"] = id; } else { q = JV.Obj(); q["n"] = r1["name"].S; q["d"] = (r1["desc"].S != "" ? r1["desc"].S + "\n" : "") + ReqGoal(r1); q["done"] = false; q["rq"] = id; st["quests"].Add(q); }
-                                AU.SE("item"); await Message($"📜 依頼「{r1["name"].S}」を うけた！"); continue;
+                                AU.SE("item"); await Message($"📜 依頼「{r1["name"].S}」を うけた！"); if (r1["wsym"].B) { SpawnWanted(pl.x, pl.y); Refresh(); } continue;
                             }
                             if (r1["c"].S == "item" && r1["take"].NotFalse) st["items"][r1["it"].S] = Math.Max(0, st["items"][r1["it"].S].I - Math.Max(1, r1["n"].I));
                             R[id]["s"] = "done"; R[id]["c"] = R[id]["c"].I + 1;
@@ -796,6 +812,7 @@ namespace RPGAtelier
                 case "bgm": AU.BGM(c["s"].S); return null;
                 case "wait": await Sleep(c["t"].Or(1) * 1000); return null;
                 case "erase": if (e != null) e.gone = true; return null;
+                case "wantedB": { var r = RQ(c["id"].S); if (e != null) e.gone = true; if (r == null || EN(r["en"].S) == null) return null; if (await WFight(r) == "lose") { await GameOver(); return "stop"; } return null; }
                 case "face": if (e != null && e.pg != null) e.dir = c["dir"].I; return null;
                 case "flash": flashA = 1; AU.SE("magic"); await Sleep(300); return null;
                 case "shake": shakeT = 0.5f; AU.SE("crit"); await Sleep(500); return null;

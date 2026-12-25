@@ -679,9 +679,14 @@ namespace RPGAtelier
         }
         async Task WantedJob(JV r)
         {
-            busy = true; AU.SE("buzz"); flashA = 0.5f; var e = EN(r["en"].S); await Message($"⚠ 手配中の {e["name"].S}が あらわれた！");
-            var res = await Battle(new List<string> { r["en"].S }, new BO { esc = !r["wnoesc"].B, boss = true, bg = map["bbg"].S }); busy = false;
-            if (res == "lose") await GameOver(); else if (ReqSt(r) == "ready") { AU.SE("item"); await Message($"🎯 {e["name"].S}を たおした！\nけいじばんで ほうこくしよう。"); }
+            busy = true; var res = await WFight(r); busy = false; if (res == "lose") await GameOver();
+        }
+        async Task<string> WFight(JV r)
+        {
+            AU.SE("buzz"); flashA = 0.5f; var e = EN(r["en"].S); await Message($"⚠ 手配中の {e["name"].S}が あらわれた！");
+            var res = await Battle(new List<string> { r["en"].S }, new BO { esc = !r["wnoesc"].B, boss = true, bg = map["bbg"].S });
+            if (res != "lose" && ReqSt(r) == "ready") { AU.SE("item"); await Message($"🎯 {e["name"].S}を たおした！\nけいじばんで ほうこくしよう。"); }
+            return res;
         }
         async Task ReqGive(JV r)
         {
