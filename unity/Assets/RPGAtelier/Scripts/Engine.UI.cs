@@ -783,12 +783,13 @@ namespace RPGAtelier
         {
             st = NewGame();
             var bp = P["btParty"].Items.Where(q => A(q["a"].S) != null).Take(PMax).ToList();   // 自由に くんだ パーティ (Web版と おなじ)
-            if (bp.Count > 0) { var l = JV.Arr(); foreach (var q in bp) l.Add(NewMember(q["a"].S, Math.Max(1, Math.Min(99, q["lv"].I > 0 ? q["lv"].I : 1)))); st["party"] = l; }
+            if (bp.Count > 0) { var l = JV.Arr(); foreach (var q in bp) { var m = NewMember(q["a"].S, Math.Max(1, Math.Min(99, q["lv"].I > 0 ? q["lv"].I : 1))); if (q["eq"].IsArr) { var S = SlotsM(m); var eq = JV.Arr(); for (int i = 0; i < S.Count; i++) { string id = i < q["eq"].Count ? q["eq"].Items[i].S : ""; eq.Add(!string.IsNullOrEmpty(id) && IT(id) != null ? id : ""); } m["eq"] = eq; } l.Add(m); } st["party"] = l; }
             else if (lv > 0) foreach (var m in Party) { m["lv"] = Math.Max(1, Math.Min(99, lv)); m["exp"] = ExpFor(m["lv"].I, m); }
             LoadMap(P["start"]["map"].S, P["start"]["x"].I, P["start"]["y"].I, 0); mode = "map"; busy = true;
             for (; ; )
             {
                 foreach (var m in Party) { var t2 = StatOf(m); m["hp"] = t2.hp; m["mp"] = t2.mp; }
+                if (P["btItems"].IsObj) { var its = JV.Obj(); foreach (var kv in P["btItems"].Pairs) if (IT(kv.Key) != null && kv.Value.I > 0) its[kv.Key] = kv.Value.I; st["items"] = its; }   // もちもの (たびに もどる)
                 var r = await Battle(ids, new BO { esc = true, boss = boss, bg = map["bbg"].S }); mode = "map"; busy = true; UI.Clear();
                 int k = await Choose(Items("もういちど たたかう", "テストを おわる"), new CO { title = r == "win" ? "🏆 かった！" : r == "lose" ? "💀 まけた…" : "🏃 にげた", x = W / 2 - 80, y = H / 2 - 30, w = 160 });
                 if (k != 0) { busy = false; battleOnly = false; await Message("テストおわり。▶ を おして とめてね。"); return; }

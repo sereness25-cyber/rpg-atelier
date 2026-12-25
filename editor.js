@@ -1122,17 +1122,33 @@ const Editor = {
       const bt = h(`<div class="btest"><b>⚔ 戦闘だけ テストする</b><label>数 <select class="inp" data-n><option>1</option><option>2</option><option>3</option></select></label><button class="btn pri sm" data-go>▶ たたかう</button><div class="btpt"></div></div>`); body.prepend(bt);
       // パーティを 自由に くむ (前回の くみあわせを おぼえる)
       const pmax = Math.max(PMAX(P), 1); let pt = (P.btParty || P.party.map(id => ({ a: id, lv: lv0 }))).filter((q, i, l) => P.actors.some(a => a.id === q.a) && l.findIndex(z => z.a === q.a) === i).slice(0, pmax); if (!pt.length && P.actors[0]) pt = [{ a: P.actors[0].id, lv: lv0 }];
-      const box2 = $('.btpt', bt), keep = () => { P.btParty = pt.map(q => ({ a: q.a, lv: q.lv })); };
+      const box2 = $('.btpt', bt), keep = () => { P.btParty = pt.map(q => ({ a: q.a, lv: q.lv, eq: (q.eq || []).some(Boolean) ? q.eq.slice() : undefined })); };
       const drawPt = () => { box2.innerHTML = `<div class="btpth">なかま (${pt.length}/${pmax}人)<button class="btn sm" data-all>Lv を そろえる</button></div>`;
-        pt.forEach((q, i) => { const r = h(`<div class="btm"><select class="inp">${P.actors.map(a => `<option value="${esc(a.id)}" ${a.id === q.a ? 'selected' : ''} ${a.id !== q.a && pt.some(z => z.a === a.id) ? 'disabled' : ''}>${esc(a.name)}</option>`).join('')}</select><label>Lv <input class="inp" type="number" min="1" max="99" value="${q.lv}"></label>${i ? '<button class="btn sm" data-up title="まえへ">▲</button>' : ''}${pt.length > 1 ? '<button class="btn sm danger" data-x>✕</button>' : ''}</div>`);
+        pt.forEach((q, i) => { const r = h(`<div class="btm"><select class="inp">${P.actors.map(a => `<option value="${esc(a.id)}" ${a.id === q.a ? 'selected' : ''} ${a.id !== q.a && pt.some(z => z.a === a.id) ? 'disabled' : ''}>${esc(a.name)}</option>`).join('')}</select><label>Lv <input class="inp" type="number" min="1" max="99" value="${q.lv}"></label><button class="btn sm" data-eq title="そうび">🛡${(q.eq || []).filter(Boolean).length || ''}</button>${i ? '<button class="btn sm" data-up title="まえへ">▲</button>' : ''}${pt.length > 1 ? '<button class="btn sm danger" data-x>✕</button>' : ''}</div>`);
           $('select', r).onchange = e => { q.a = e.target.value; keep(); drawPt(); }; $('input', r).onchange = e => { q.lv = Math.max(1, Math.min(99, +e.target.value || 1)); e.target.value = q.lv; keep(); };
           const up = $('[data-up]', r); if (up) up.onclick = () => { [pt[i - 1], pt[i]] = [pt[i], pt[i - 1]]; keep(); drawPt(); }; const x = $('[data-x]', r); if (x) x.onclick = () => { pt.splice(i, 1); keep(); drawPt(); };
-          box2.append(r); });
+          $('[data-eq]', r).onclick = () => { q.open = !q.open; drawPt(); };
+          box2.append(r);
+          if (q.open) { // そうびを えらぶ (その なかまが そうびできる ものだけ)
+            const ac = P.actors.find(a => a.id === q.a) || {}, cl = (P.classes || []).find(c => c.id === ac.cls) || {}, cats = [...(ac.cats || []), ...(cl.cats || [])], S = slotsOf(P, ac); q.eq = S.map((_, j) => (q.eq || [])[j] || '');
+            const eb = h('<div class="bteq"></div>');
+            S.forEach((sl, j) => { const L = P.items.filter(it => it.kind === sl.t && canEquip(P, { cats }, q.a, it)); const r2 = h(`<label>${esc(sl.n || sl.t)} <select class="inp"><option value="">なし</option>${L.map(it => `<option value="${esc(it.id)}" ${it.id === q.eq[j] ? 'selected' : ''}>${esc(it.name)}</option>`).join('')}</select></label>`); $('select', r2).onchange = e => { q.eq[j] = e.target.value; keep(); $('[data-eq]', r).textContent = '🛡' + (q.eq.filter(Boolean).length || ''); }; eb.append(r2); });
+            box2.append(eb); } });
         if (pt.length < pmax && P.actors.some(a => !pt.some(q => q.a === a.id))) { const ad = h('<button class="btn sm">＋ なかまを くわえる</button>'); ad.onclick = () => { const nx = P.actors.find(a => !pt.some(q => q.a === a.id)); if (!nx) return; pt.push({ a: nx.id, lv: pt.length ? pt[pt.length - 1].lv : lv0 }); keep(); drawPt(); }; box2.append(ad); }
         $('[data-all]', box2).onclick = async () => { const v = await prompt2('みんなの Lv', String(pt[0] ? pt[0].lv : lv0)); const n2 = Math.max(1, Math.min(99, +v || 0)); if (!n2) return; pt.forEach(q => (q.lv = n2)); keep(); drawPt(); }; };
       drawPt();
+      // もちもの (テストの たびに この かずに もどる)
+      const bi = h('<div class="btpt btit"></div>'); bt.append(bi); P.btItems = P.btItems || {};
+      const drawIt = () => { const T = P.btItems; Object.keys(T).forEach(id => { if (!P.items.some(it => it.id === id)) delete T[id]; });
+        bi.innerHTML = `<div class="btpth">もちもの<button class="btn sm" data-fill>つかう ものを ぜんぶ ×5</button></div>`;
+        Object.entries(T).forEach(([id, n]) => { const r = h(`<div class="btm"><select class="inp">${P.items.map(it => `<option value="${esc(it.id)}" ${it.id === id ? 'selected' : ''} ${it.id !== id && T[it.id] != null ? 'disabled' : ''}>${esc(it.name)}</option>`).join('')}</select><label>× <input class="inp" type="number" min="1" max="99" value="${n}"></label><button class="btn sm danger">✕</button></div>`);
+          $('select', r).onchange = e => { const v = T[id]; delete T[id]; T[e.target.value] = v; drawIt(); }; $('input', r).onchange = e => { T[id] = Math.max(1, Math.min(99, +e.target.value || 1)); e.target.value = T[id]; }; $('button', r).onclick = () => { delete T[id]; drawIt(); }; bi.append(r); });
+        const free = P.items.find(it => T[it.id] == null && !isEquip(P, it)) || P.items.find(it => T[it.id] == null);
+        if (free) { const ad = h('<button class="btn sm">＋ アイテムを くわえる</button>'); ad.onclick = () => { T[free.id] = 3; drawIt(); }; bi.append(ad); }
+        $('[data-fill]', bi).onclick = () => { P.items.filter(it => !isEquip(P, it) && it.kind !== 'key').forEach(it => { T[it.id] = 5; }); drawIt(); }; };
+      drawIt();
       $('[data-go]', bt).onclick = () => { keep(); Object.assign(o, w); SC.clear(); EC.clear(); clearTimeout(saveT); DB.put(P).catch(() => {}); done = true; s.close(); const n = +$('[data-n]', bt).value || 1;
-        Play.open(P, { test: true, battle: { en: Array(n).fill(o.id), boss: !!o.big, party: pt.map(q => ({ a: q.a, lv: q.lv })) }, back: () => { Editor.show(); Editor.setTab('Data'); } }); }; }
+        Play.open(P, { test: true, battle: { en: Array(n).fill(o.id), boss: !!o.big, party: pt.map(q => ({ a: q.a, lv: q.lv, eq: q.eq })), items: { ...(P.btItems || {}) } }, back: () => { Editor.show(); Editor.setTab('Data'); } }); }; }
     const s = sheet({ title: { actors: '仲間', enemies: '敵', items: 'アイテム', skills: 'わざ', commons: 'コモンイベント', classes: '職業', sets: 'セット', ails: '状態 (バフ・デバフ・状態異常)', recipes: '合成の レシピ', achs: 'じっせき', stances: '構え' }[k], body, full: true, foot: `<button class="btn danger sm" id="dDel">🗑 けす</button><button class="btn sm" id="dDup">⧉ コピー</button><button class="btn pri" id="dOk">OK</button>`, onClose: () => { if (!done) Editor.data(); } });
     $('#dOk', s).onclick = () => { Object.assign(o, w); SC.clear(); EC.clear(); Editor.save(); done = true; s.close(); Editor.data(); };
     $('#dDup', s).onclick = () => { const c = clone(w); c.id = o.id[0] + uid(); c.name += '2'; P[k].push(c); Editor.save(); done = true; s.close(); Editor.data(); toast('コピーしました'); };

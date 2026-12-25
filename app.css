@@ -467,3 +467,8 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .btest .btm select.inp { width: auto; flex: 1; }
 .btest .btm input.inp { width: 52px; }
 .btest .btpth button { margin-left: auto; }
+
+.bteq { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 4px 8px 8px 14px; border-left: 2px solid var(--pri); margin-left: 6px; }
+.bteq label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; opacity: .9; }
+.btest .bteq select.inp { width: 100%; }
+.btit { border-top: 1px dashed #fff3; padding-top: 6px; }

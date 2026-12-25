@@ -1221,12 +1221,12 @@ const ENG = (() => {
   // 戦闘だけの テスト (データの 敵から)
   const battleTest = async bt => {
     st = newGame();
-    if (bt.party && bt.party.length) { const pt = bt.party.map(q => newMember(q.a, Math.max(1, Math.min(99, q.lv | 0 || 1)))).filter(Boolean); if (pt.length) st.party = pt; }   // 自由に くんだ パーティ
+    if (bt.party && bt.party.length) { const pt = bt.party.map(q => { const m = newMember(q.a, Math.max(1, Math.min(99, q.lv | 0 || 1))); if (m && Array.isArray(q.eq)) m.eq = slotsM(m).map((x, i) => (q.eq[i] && IT(q.eq[i]) ? q.eq[i] : '')); return m; }).filter(Boolean); if (pt.length) st.party = pt; }   // 自由に くんだ パーティ (装備も)
     else if (bt.lv) st.party.forEach(m => { m.lv = Math.max(1, Math.min(99, bt.lv | 0)); m.exp = expFor(m.lv, m); });
     const full = () => st.party.forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; });
     loadMap(st.map, st.x, st.y, st.dir); mode = 'map'; busy = true;
     for (;;) {
-      full(); const r = await battle(bt.en, { esc: true, boss: bt.boss, bg: bt.bg || map.bbg }); mode = 'map'; busy = true; UI = [];
+      full(); if (bt.items) st.items = Object.fromEntries(Object.entries(bt.items).filter(([id, n]) => IT(id) && n > 0)); const r = await battle(bt.en, { esc: true, boss: bt.boss, bg: bt.bg || map.bbg }); mode = 'map'; busy = true; UI = [];
       const k = await choose(['もういちど たたかう', 'テストを おわる'], { title: r === 'win' ? '🏆 かった！' : r === 'lose' ? '💀 まけた…' : '🏃 にげた', x: (W >> 1) - 80, y: (H >> 1) - 30, w: 160 });
       if (k !== 0) return opts.onQuit && opts.onQuit();
     }

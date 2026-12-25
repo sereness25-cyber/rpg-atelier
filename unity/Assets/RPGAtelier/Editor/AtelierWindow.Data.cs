@@ -292,12 +292,56 @@ namespace RPGAtelier.Tools
                         int ni = EditorGUILayout.Popup(Mathf.Max(0, ci), names);
                         if (ni != ci) { var nid = acts[ni]["id"].S; if (pt.Any(z => z != q && z["a"].S == nid)) ShowNotification(new GUIContent("その なかまは もう いるよ")); else Set(q, "a", nid); }
                         GUILayout.Label("Lv", GUILayout.Width(18)); int lv = Mathf.Clamp(EditorGUILayout.IntField(Mathf.Max(1, q["lv"].I), GUILayout.Width(36)), 1, 99); if (lv != q["lv"].I) Set(q, "lv", lv);
+                        int neq = q["eq"].Items.Count(z => z.B); bool op = btEqOpen.Contains(i); if (GUILayout.Button("🛡" + (neq > 0 ? neq.ToString() : ""), GUILayout.Width(34))) { if (op) btEqOpen.Remove(i); else btEqOpen.Add(i); }
                         if (i > 0 && GUILayout.Button("▲", GUILayout.Width(24))) Do(() => { var t = pt[idx - 1]; pt[idx - 1] = pt[idx]; pt[idx] = t; dirty = true; });
                         if (pt.Count > 1 && GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { pt.RemoveAt(idx); dirty = true; });
+                    }
+                    if (btEqOpen.Contains(i) && ci >= 0)
+                    {   // そうび (その なかまが そうびできる ものだけ)
+                        var ac = acts[ci]; var cl = P["classes"].Items.FirstOrDefault(c => c["id"].S == ac["cls"].S); var cats = JV.Obj(); var ca = JV.Arr(); foreach (var c in ac["cats"].Items) ca.Add(c.S); if (cl != null) foreach (var c in cl["cats"].Items) ca.Add(c.S); cats["cats"] = ca;
+                        var S = GameData.Slots(P, ac); EditorGUI.indentLevel++;
+                        for (int j = 0; j < S.Count; j++)
+                        {
+                            var L = P["items"].Items.Where(it => it["kind"].S == S[j].t && GameData.CanEquip(cats, ac["id"].S, it)).ToList();
+                            string cur = j < q["eq"].Count ? q["eq"].Items[j].S : ""; int si = L.FindIndex(it => it["id"].S == cur) + 1;
+                            int nsi = EditorGUILayout.Popup(string.IsNullOrEmpty(S[j].n) ? S[j].t : S[j].n, si, new[] { "なし" }.Concat(L.Select(it => it["name"].S)).ToArray());
+                            if (nsi != si) { string nid = nsi == 0 ? "" : L[nsi - 1]["id"].S; int jj = j, ns = S.Count; Do(() => { if (!q["eq"].IsArr) q["eq"] = JV.Arr(); while (q["eq"].Count < ns) q["eq"].Add(""); q["eq"].Items[jj] = nid; dirty = true; }); }
+                        }
+                        EditorGUI.indentLevel--;
                     }
                 }
                 var free = acts.FirstOrDefault(a => !pt.Any(z => z["a"].S == a["id"].S));
                 if (pt.Count < pmax && free != null && GUILayout.Button("＋ なかまを くわえる")) { var fid = free["id"].S; int lv = pt.Count > 0 ? pt[pt.Count - 1]["lv"].I : 1; Do(() => { var q = JV.Obj(); q["a"] = fid; q["lv"] = lv; pt.Add(q); dirty = true; }); }
+            }
+            BtItemsGUI();
+        }
+        readonly HashSet<int> btEqOpen = new HashSet<int>();
+        // 戦闘テストの もちもの (Web版と おなじ P.btItems)
+        void BtItemsGUI()
+        {
+            if (!P["btItems"].IsObj) { Do(() => { P["btItems"] = JV.Obj(); dirty = true; }); return; }
+            var T = P["btItems"]; var items = P["items"].Items; if (items.Count == 0) return;
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.Label("もちもの", EditorStyles.miniBoldLabel); GUILayout.FlexibleSpace();
+                    if (GUILayout.Button("つかう ものを ぜんぶ ×5", GUILayout.Width(150))) Do(() => { foreach (var it in items) if (!GameData.IsEquip(P, it) && it["kind"].S != "key") T[it["id"].S] = 5; dirty = true; });
+                }
+                var names = items.Select(it => it["name"].S).ToArray();
+                foreach (var kv in T.Pairs.ToList())
+                {
+                    int ci = items.FindIndex(it => it["id"].S == kv.Key); if (ci < 0) { string dk = kv.Key; Do(() => { T.Remove(dk); dirty = true; }); continue; }
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        string key = kv.Key; int ni = EditorGUILayout.Popup(ci, names);
+                        if (ni != ci) { string nid = items[ni]["id"].S; if (T.Has(nid)) ShowNotification(new GUIContent("もう あるよ")); else { int v = kv.Value.I; Do(() => { T.Remove(key); T[nid] = v; dirty = true; }); } }
+                        GUILayout.Label("×", GUILayout.Width(12)); int n = Mathf.Clamp(EditorGUILayout.IntField(Mathf.Max(1, kv.Value.I), GUILayout.Width(36)), 1, 99); if (n != kv.Value.I) Set(T, key, n);
+                        if (GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { T.Remove(key); dirty = true; });
+                    }
+                }
+                var free = items.FirstOrDefault(it => !T.Has(it["id"].S) && !GameData.IsEquip(P, it)) ?? items.FirstOrDefault(it => !T.Has(it["id"].S));
+                if (free != null && GUILayout.Button("＋ アイテムを くわえる")) { string fid = free["id"].S; Do(() => { T[fid] = 3; dirty = true; }); }
             }
         }
         void EnemyForm(JV e)
