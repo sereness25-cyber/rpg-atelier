@@ -215,7 +215,7 @@ namespace RPGAtelier.Tools
         static readonly (string k, string n, int[] ids)[] TCATS = {
             ("n", "🌿 しぜん", new[] { 1, 2, 3, 4, 7, 8, 16, 24, 30, 31, 39, 42 }), ("w", "💧 水・きけん", new[] { 5, 6, 15, 21, 22 }), ("b", "🏠 たてもの", new[] { 9, 10, 11, 12, 13, 14, 19, 23, 40 }),
             ("c", "🕳 どうくつ", new[] { 17, 18, 20 }), ("o", "🪑 もの", new[] { 32, 33, 34, 35, 36, 37, 38, 41 }),
-            ("t", "🌳 木・花・広場", new[] { 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136 }), ("d", "💀 ダンジョン", new[] { 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193 }), ("h", "🏘 町の 建物", new[] { 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399 }) };
+            ("t", "🌳 木・花・広場", new[] { 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415 }), ("d", "💀 ダンジョン", new[] { 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447 }), ("h", "🏘 町の 建物", new[] { 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463 }) };
         readonly Dictionary<int, string> pcat = new Dictionary<int, string>(); readonly List<int> recentTiles = new List<int>();
         void Palette()
         {
@@ -228,8 +228,22 @@ namespace RPGAtelier.Tools
             // 絵の タイル: 大きな もの (木・建物) は まとめて おける (Web 版と おなじ)
             if ((ck == "t" || ck == "d" || ck == "h") && P["_tgrp"].IsObj)
             {
-                texOne = GUILayout.Toolbar(texOne ? 1 : 0, new[] { "🧱 まとめて おく", "🔍 1マスずつ" }, EditorStyles.miniButton) == 1;
-                if (!texOne)
+                int nm0 = GUILayout.Toolbar(texMode, new[] { "🧱 まとめて おく", "📦 1マスに ちぢめる", "🔍 1マスずつ" }, EditorStyles.miniButton); if (nm0 != texMode) { texMode = nm0; curStamp = null; }
+                if (texMode == 1)
+                {
+                    var GL = P["_tgrp"].Pairs.Where(q => q.Value["cat"].S == ck && G.tileInfo.ContainsKey(q.Value["mini"].I)).ToList(); int gc = 5, gs = 42;
+                    var ga = GUILayoutUtility.GetRect(gc * gs, Mathf.Ceil(GL.Count / (float)gc) * gs + 18);
+                    for (int i = 0; i < GL.Count; i++)
+                    {
+                        int id = GL[i].Value["mini"].I; var ti = G.tileInfo[id]; var r = new Rect(ga.x + (i % gc) * gs, ga.y + (i / gc) * gs, gs - 4, gs - 4); EditorGUI.DrawRect(r, new Color(0.12f, 0.12f, 0.14f));
+                        GUI.DrawTextureWithTexCoords(r, G.tiles, new Rect(0, 1 - (ti.row + 1) * 16f / G.tiles.height, 16f / G.tiles.width, 16f / G.tiles.height));
+                        if (id == curTile && curStamp == null) Frame(r, Color.yellow, 2);
+                        if (Event.current.type == EventType.MouseDown && r.Contains(Event.current.mousePosition)) { Do(() => { curStamp = null; curTile = id; if (tool != 0) tool = 0; }); Event.current.Use(); }
+                    }
+                    GUI.Label(new Rect(ga.x, ga.yMax - 16, ga.width, 16), G.tileInfo.TryGetValue(curTile, out var tm) ? "えらんでいる: " + tm.name : "えらんでね", EditorStyles.miniLabel);
+                    return;
+                }
+                if (texMode == 0)
                 {
                     var GL = P["_tgrp"].Pairs.Where(q => q.Value["cat"].S == ck).ToList(); int gc = 4, gs = 52;
                     var ga = GUILayoutUtility.GetRect(gc * gs, Mathf.Ceil(GL.Count / (float)gc) * gs + 18);
@@ -245,7 +259,7 @@ namespace RPGAtelier.Tools
                     return;
                 }
             }
-            var list = ck == "" ? all : ck == "r" ? rc.Select(id => all.First(t => t.id == id)).ToList() : all.Where(t => TCATS.First(c => c.k == ck).ids.Contains(t.id)).ToList();
+            var list = ck == "" ? all : ck == "r" ? rc.Select(id => all.First(t => t.id == id)).ToList() : all.Where(t => TCATS.First(c => c.k == ck).ids.Contains(t.id) && !((ck == "t" || ck == "d" || ck == "h") && t.id >= 400)).ToList();
             int cols = 5, size = 42, n = list.Count + (layer == 1 ? 1 : 0);
             var area = GUILayoutUtility.GetRect(cols * size, Mathf.Ceil(n / (float)cols) * size + 18);
             for (int i = 0; i < n; i++)
@@ -400,7 +414,7 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(new Rect(r.x, r.y, t, r.height), c); EditorGUI.DrawRect(new Rect(r.xMax - t, r.y, t, r.height), c);
         }
         string LayerKey => layer == 1 ? "L1" : "L0";
-        string curStamp; bool texOne;
+        string curStamp; int texMode;
         void StampAt(JV map, int x, int y)
         {
             var g = P["_tgrp"][curStamp]; if (!g.IsObj) return; int w = map["w"].I, h = map["h"].I; var a = map["L1"];

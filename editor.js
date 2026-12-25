@@ -837,8 +837,17 @@ const Editor = {
     if (L === 1) { const b = h(`<button class="pt ${Editor.tile[1] === 0 ? 'on' : ''}" title="なし"><span class="ptNone">なし</span></button>`); b.onclick = () => { Editor.tile[1] = 0; Editor.palette(); Editor.pickTool(); }; box.append(b); }
     // 絵の タイル: 大きな ものは まとめて おける (1マスずつも えらべる)
     if (EXC.includes(cur)) {
-      const tg = h(`<button class="pt ptmode" title="きりかえ"><span>${Editor.texOne ? '🧱<br>まとめて' : '🔍<br>1マス<br>ずつ'}</span></button>`); tg.onclick = () => { Editor.texOne = !Editor.texOne; Editor.palette(); }; box.append(tg);
-      if (!Editor.texOne) {
+      // おきかた: grp まとめて おく / one 1マスずつ / mini 1マスに ちぢめた もの
+      const MD = [['grp', '🧱<br>まとめて'], ['mini', '📦<br>1マスに<br>ちぢめる'], ['one', '🔍<br>1マス<br>ずつ']], md = Editor.texMode || 'grp';
+      MD.forEach(([k, l]) => { const tg = h(`<button class="pt ptmode ${md === k ? 'on' : ''}" title="おきかた"><span>${l}</span></button>`); tg.onclick = () => { Editor.texMode = k; Editor.stamp = null; Editor.palette(); }; box.append(tg); });
+      if (md === 'mini') {
+        Object.entries(TGRP).filter(([, g]) => g.cat === cur && TILES[g.mini]).forEach(([k, g]) => { const id = g.mini, T = TILES[id];
+          const b = h(`<button class="pt ${Editor.tile[1] === id && !Editor.stamp ? 'on' : ''}" title="${esc(g.n)}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}</button>`), c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(tileCv(1), 0, 0, 32, 32); c.drawImage(tileCv(id), 0, 0, 32, 32);
+          b.onclick = () => { Editor.stamp = null; Editor.tile[1] = id; Editor.layer = 1; $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); Editor.tools(); toast(`${g.n} (1マス)${T.p ? '' : '(通れない)'}`); };
+          box.append(b); });
+        return;
+      }
+      if (md === 'grp') {
         Object.entries(TGRP).filter(([, g]) => g.cat === cur).forEach(([k, g]) => {
           const b = h(`<button class="pt ${Editor.stamp === k ? 'on' : ''}" title="${esc(g.n)}"><canvas width="40" height="40"></canvas></button>`), c = $('canvas', b).getContext('2d'), z = 40 / Math.max(g.w, g.h), ox = (40 - g.w * z) / 2, oy = 40 - g.h * z; c.imageSmoothingEnabled = false;
           g.ids.forEach((row, gy) => row.forEach((id, gx) => { if (id && TILES[id]) c.drawImage(tileCv(id), ox + gx * z, oy + gy * z, z, z); }));
@@ -848,7 +857,7 @@ const Editor = {
         return;
       }
     }
-    (cur === 'r' ? RC : TILE_IDS.filter(id => inL(id) && okC(id))).forEach(id => {
+    (cur === 'r' ? RC : TILE_IDS.filter(id => inL(id) && okC(id) && !(EXC.includes(cur) && id >= 400))).forEach(id => {
       const T = TILES[id], b = h(`<button class="pt ${Editor.tile[L] === id && !Editor.stamp ? 'on' : ''}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}${T.over ? '<i class="ov">↑</i>' : ''}</button>`);
       const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; if (L) c.drawImage(tileCv(1), 0, 0, 32, 32); c.drawImage(tileCv(id), 0, 0, 32, 32);
       b.onclick = () => { Editor.stamp = null; Editor.tile[L] = id; Editor.recent = [id, ...(Editor.recent || []).filter(x => x !== id)].slice(0, 12); try { localStorage.setItem('rpgRecentTiles', JSON.stringify(Editor.recent)); } catch (_) { } if (cur !== 'r') Editor.palette(); else $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
