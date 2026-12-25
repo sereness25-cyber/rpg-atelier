@@ -504,3 +504,13 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 /* 長おしで 画像を 保存 させない */
 #edit img, #sheets img, #home img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .exbig { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .exbig .exb img { width: 100%; height: auto; }
+
+/* スマホの マップづくり: ルーペ・画面いっぱい */
+#loupe { position: absolute; z-index: 5; pointer-events: none; border-radius: 18px; border: 3px solid #fff; box-shadow: 0 6px 20px #000a; }
+#zoomBtns .fo { display: none; }
+#edit.mapfull .ebar, #edit.mapfull .mapbar, #edit.mapfull #mmode, #edit.mapfull .etabs { display: none; }
+#edit.mapfull #zoomBtns .fo { display: block; }
+#edit.mapfull #tools [data-t=event] { display: flex; }
+#edit.mapfull #mapWrap { margin-top: var(--st, 0px); }
+#edit.mapfull #palette, #edit.mapfull #evpanel { padding-bottom: calc(8px + var(--sb, 0px)); }
+@media (pointer: coarse) { #zoomBtns button { width: 42px; height: 42px; } #palette { grid-template-rows: repeat(2, 48px); grid-auto-columns: 48px; } }

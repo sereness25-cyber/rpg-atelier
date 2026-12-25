@@ -812,6 +812,7 @@ const Editor = {
     $('#mapCheck').onclick = () => checkSheet(Editor.P);
     $('#mapEv').onclick = () => mapEvSheet(Editor.P, Editor.m);
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
+    $('#zfull').onclick = () => Editor.setFull(!$('#edit').classList.contains('mapfull')); $('#fUndo').onclick = () => Editor.undo(); $('#fRedo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $('#zview').onclick = () => { Editor.showView = !Editor.showView; $('#zview').classList.toggle('on', Editor.showView); Editor.draw(); toast(Editor.showView ? '📐 ゲームで 見える はんいを 出します (さわった ところが まんなか)' : '📐 はんいを けしました'); };
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
@@ -834,7 +835,7 @@ const Editor = {
     $$('#tools [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === Editor.tool));
     $$('#layers [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === Editor.layer && Editor.tool !== 'event'));
     $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
-    $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
+    $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム・2本指で トン で もどす', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
   },
   // 敵の エリアを マップで ドラッグして えらぶ
   pickArea(cb) {
@@ -897,8 +898,23 @@ const Editor = {
   fit(reset) {
     const w = $('#mapWrap'), cv = Editor.cv, r = w.getBoundingClientRect(); if (!r.width) return;
     const dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; Editor.dpr = dpr; Editor.vw = r.width; Editor.vh = r.height;
-    if (reset) { const m = Editor.m; Editor.z = Math.max(1, Math.min(3, Math.min(r.width / (m.w * 16), r.height / (m.h * 16)) * 0.98)); if (m.w * 16 * Editor.z > r.width * 1.05) Editor.z = Math.max(Editor.z, 2); Editor.ox = (r.width - m.w * 16 * Editor.z) / 2; Editor.oy = (r.height - m.h * 16 * Editor.z) / 2; if (Editor.ox < 0) Editor.ox = Math.min(0, r.width / 2 - Editor.P.start.x * 16 * Editor.z); if (Editor.oy < 0) Editor.oy = Math.min(0, r.height / 2 - Editor.P.start.y * 16 * Editor.z); Editor.clamp(); }
+    if (reset) { const m = Editor.m; Editor.z = Math.max(matchMedia('(pointer: coarse)').matches ? 1.5 : 1, Math.min(3, Math.min(r.width / (m.w * 16), r.height / (m.h * 16)) * 0.98)); if (m.w * 16 * Editor.z > r.width * 1.05) Editor.z = Math.max(Editor.z, 2); Editor.ox = (r.width - m.w * 16 * Editor.z) / 2; Editor.oy = (r.height - m.h * 16 * Editor.z) / 2; if (Editor.ox < 0) Editor.ox = Math.min(0, r.width / 2 - Editor.P.start.x * 16 * Editor.z); if (Editor.oy < 0) Editor.oy = Math.min(0, r.height / 2 - Editor.P.start.y * 16 * Editor.z); Editor.clamp(); }
     Editor.draw();
+  },
+  // スマホ: マップを 画面いっぱいに (上の バー・下の タブを かくす)
+  setFull(on) { $('#edit').classList.toggle('mapfull', on); $('#zfull').classList.toggle('on', on); $('#zfull').textContent = on ? '✕' : '⛶'; if (on) toast('マップを 大きく しました。✕ で もどります'); requestAnimationFrame(() => Editor.fit()); },
+  // ルーペ: 指で かくれる ところを 指の 上に 大きく 見せる
+  drawLoupe() {
+    let L = $('#loupe'); const o = Editor.loupe;
+    if (!o) { if (L) L.classList.add('hide'); return; }
+    if (!L) { L = h('<canvas id="loupe" class="hide"></canvas>'); $('#mapWrap').append(L); }
+    const S = 132, d = Editor.dpr, z = Editor.z, cv = Editor.cv; if (L.width !== Math.round(S * d)) { L.width = L.height = Math.round(S * d); L.style.width = L.style.height = S + 'px'; }
+    const k = L.getContext('2d'); k.imageSmoothingEnabled = false; k.fillStyle = '#2a2b3a'; k.fillRect(0, 0, L.width, L.height);
+    const cs = 16 * z * d, cx = (Editor.ox + (o.c.x + .5) * 16 * z) * d, cy = (Editor.oy + (o.c.y + .5) * 16 * z) * d, half = cs * 2.5;
+    k.drawImage(cv, cx - half, cy - half, half * 2, half * 2, 0, 0, L.width, L.height);
+    const u = L.width / 5; k.lineWidth = 4 * d; k.strokeStyle = '#fff'; k.strokeRect(u * 2, u * 2, u, u); k.lineWidth = 2 * d; k.strokeStyle = '#ff3b6b'; k.strokeRect(u * 2, u * 2, u, u);
+    let x = o.q.x - S / 2, y = o.q.y - S - 60; if (y < 4) { y = 4; x = o.q.x < Editor.vw / 2 ? o.q.x + 56 : o.q.x - S - 56; }
+    x = Math.max(4, Math.min(Editor.vw - S - 4, x)); L.style.left = x + 'px'; L.style.top = y + 'px'; L.classList.remove('hide');
   },
   clamp() { const m = Editor.m, mw = m.w * 16 * Editor.z, mh = m.h * 16 * Editor.z, pad = 60; Editor.ox = Math.min(Editor.vw - pad, Math.max(pad - mw, Editor.ox)); Editor.oy = Math.min(Editor.vh - pad, Math.max(pad - mh, Editor.oy)); },
   zoomAt(k, x = Editor.vw / 2, y = Editor.vh / 2) { const z0 = Editor.z, z = Math.max(0.5, Math.min(8, z0 * k)); Editor.ox = x - (x - Editor.ox) * z / z0; Editor.oy = y - (y - Editor.oy) * z / z0; Editor.z = z; Editor.clamp(); Editor.draw(); },
@@ -922,10 +938,12 @@ const Editor = {
     if (z * d >= 2.5) { c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1 / z / d; c.beginPath(); for (let x = x0; x <= x1; x++) { c.moveTo(x * 16, y0 * 16); c.lineTo(x * 16, y1 * 16); } for (let y = y0; y <= y1; y++) { c.moveTo(x0 * 16, y * 16); c.lineTo(x1 * 16, y * 16); } c.stroke(); }
     if (Editor.cell && Editor.cell.map === m.id) { const q = Editor.cell; c.strokeStyle = '#ff3b6b'; c.lineWidth = 2 / z; c.strokeRect(q.x * 16 + 1, q.y * 16 + 1, 14, 14); }
     c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1 / z; c.strokeRect(0, 0, m.w * 16, m.h * 16);
+    Editor.drawLoupe();
   },
   /* --- タッチ --- */
   pointer(cv) {
-    const P = new Map(); let mode = null, start = null, pend = null, last = null, g0 = null, moved = false, dragEv = null;
+    const P = new Map(); let mode = null, start = null, pend = null, last = null, g0 = null, moved = false, dragEv = null, touch = false;
+    const lp = q => { const on = touch && (['paint', 'stamp', 'area'].includes(mode) || (mode === 'event' && dragEv)); if (on || Editor.loupe) { Editor.loupe = on ? { q, c: cellOf(q.x, q.y) } : null; Editor.drawLoupe(); } };
     const cellOf = (x, y) => ({ x: Math.floor((x - Editor.ox) / Editor.z / 16), y: Math.floor((y - Editor.oy) / Editor.z / 16) });
     const loc = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const inMap = q => q.x >= 0 && q.y >= 0 && q.x < Editor.m.w && q.y < Editor.m.h;
@@ -940,9 +958,9 @@ const Editor = {
       if (t === 'rect') { Editor.preview = { x: start.x, y: start.y, w: 1, h: 1 }; Editor.draw(); }
     };
     cv.addEventListener('pointerdown', e => {
-      cv.setPointerCapture(e.pointerId); const q = loc(e); P.set(e.pointerId, q);
-      if (P.size === 1) { pend = { q, t: setTimeout(() => { if (pend) { begin(pend.q); pend = null; } }, 70) }; g0 = null; }
-      else if (P.size === 2) { if (pend) { clearTimeout(pend.t); pend = null; } if (mode === 'paint') { Editor.undo(true); Editor.preview = null; } mode = 'gest'; const [a, b] = [...P.values()]; g0 = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, z: Editor.z, ox: Editor.ox, oy: Editor.oy }; Editor.draw(); }
+      cv.setPointerCapture(e.pointerId); const q = loc(e); P.set(e.pointerId, q); touch = e.pointerType !== 'mouse';
+      if (P.size === 1) { pend = { q, t: setTimeout(() => { if (pend) { begin(pend.q); lp(pend.q); pend = null; } }, 70) }; g0 = null; }
+      else if (P.size === 2) { if (pend) { clearTimeout(pend.t); pend = null; } const wp = !!mode; if (mode === 'paint') { Editor.undo(true); Editor.preview = null; } mode = 'gest'; Editor.loupe = null; const [a, b] = [...P.values()]; g0 = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, z: Editor.z, ox: Editor.ox, oy: Editor.oy, t: Date.now(), wp }; Editor.draw(); }
     });
     cv.addEventListener('pointermove', e => {
       if (!P.has(e.pointerId)) return; const q = loc(e), p0 = P.get(e.pointerId); P.set(e.pointerId, q);
@@ -956,11 +974,12 @@ const Editor = {
       }
       if (mode === 'area') { const m = Editor.m, cl = (v, n) => Math.max(0, Math.min(n - 1, v)), ax = cl(Math.min(start.x, c.x), m.w), ay = cl(Math.min(start.y, c.y), m.h), bx = cl(Math.max(start.x, c.x), m.w), by = cl(Math.max(start.y, c.y), m.h); Editor.preview = { x: ax, y: ay, w: bx - ax + 1, h: by - ay + 1 }; Editor.draw(); }
       if (mode === 'event' && dragEv && (c.x !== start.x || c.y !== start.y) && inMap(c) && !Editor.m.events.some(e => e !== dragEv && e.x === c.x && e.y === c.y)) { if (!moved) Editor.snap(); moved = true; dragEv.x = c.x; dragEv.y = c.y; start = c; Editor.draw(); }
+      lp(q);
     });
     const up = e => {
-      if (!P.has(e.pointerId)) return; const q = P.get(e.pointerId); P.delete(e.pointerId);
+      if (!P.has(e.pointerId)) return; const q = P.get(e.pointerId); P.delete(e.pointerId); Editor.loupe = null;
       if (pend) { clearTimeout(pend.t); const pq = pend.q; pend = null; begin(pq); }
-      if (mode === 'gest') { if (P.size === 0) mode = null; return; }
+      if (mode === 'gest') { if (g0 && !g0.wp && !g0.done && Date.now() - g0.t < 300 && Math.abs(Editor.z / g0.z - 1) < 0.06 && Math.abs(Editor.ox - g0.ox) < 14 && Math.abs(Editor.oy - g0.oy) < 14) { g0.done = true; Editor.z = g0.z; Editor.ox = g0.ox; Editor.oy = g0.oy; Editor.undo(); toast('↶ もとに もどしました (2本指で トン)'); } if (g0) g0.done = true; if (P.size === 0) mode = null; return; }
       if (P.size) return;
       const c = cellOf(q.x, q.y), t = Editor.tool;
       if (mode === 'paint') {
@@ -1457,7 +1476,7 @@ const Guide = {
     { k: 'export', n: '書き出して だれかに 遊んでもらう', h: 'ホームの「…」→ 遊べるファイルで 書き出す。ファイルに のこすと バックアップにも なる', go: () => toast('ホームに もどって、ゲームの「…」から 書き出してね') },
   ],
   STEPS: [
-    { s: '#mapCv', t: 'ここが マップ。🖌 の ときは 指で なぞって 地面を かき、2本指で うごかしたり 大きく したり できます。' },
+    { s: '#mapCv', t: 'ここが マップ。🖌 の ときは 指で なぞって 地面を かき、2本指で うごかしたり 大きく したり できます。2本指で トン と たたくと 1つ もどります。右の ⛶ で 画面いっぱいに。' },
     { s: '#palette', t: 'ここで 草・水・木・家 などの タイルを えらびます。上の カテゴリで しゅるいを きりかえ。' },
     { s: '#tools', t: 'ペン・四角・ぬる・けす などの 道具。「上」の そうに おくと、木や 家具を 地面の 上に かさねられます。' },
     { s: '#mmode', t: '「⭐ イベントを おく・なおす」に すると、村人・宝箱・扉・お店 などを マップに おけます。' },
