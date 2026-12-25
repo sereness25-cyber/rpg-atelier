@@ -260,7 +260,7 @@ const ENG = (() => {
     if (e.pg && !e.pg.fix && talk) e.dir = od; refresh(); autoCheck();
   })());
   const autoCheck = () => { if (busy || mode !== 'map') return; const e = evs.find(e => e.pg && e.pg.trig === 'auto' && !e.gone && !ranAuto.has(e.ev.id + ':' + e.pi)); if (e) { ranAuto.add(e.ev.id + ':' + e.pi); runEv(e); } };
-  const guard = p => p.catch(e => { if (e !== QUIT) { console.error(e); busy = false; } });
+  const guard = p => p.catch(e => { if (e !== QUIT) { console.error(e); busy = false; if (opts.test && typeof toast === 'function') toast('⚠ エラー: ' + ((e && e.message) || e)); } });
   // 並列処理: ページが かわるか マップを でるまで くりかえす (プレイヤーは うごける)
   const paraCheck = () => evs.forEach(e => {
     if (!e.pg || e.gone || e.pg.trig !== 'para' || e.paraRun) return;
