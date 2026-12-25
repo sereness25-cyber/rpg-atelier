@@ -252,5 +252,6 @@ addEventListener('DOMContentLoaded', () => {
   Home.show();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('contextmenu', e => { if (e.target.closest('img, canvas, .scell, .exb')) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('img, canvas, .scell, .exb, #tabMap')) e.preventDefault(); });
+  document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('#tabMap') && !e.target.closest('input, textarea, select')) e.preventDefault(); });
 });

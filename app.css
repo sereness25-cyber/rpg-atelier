@@ -514,3 +514,6 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 #edit.mapfull #mapWrap { margin-top: var(--st, 0px); }
 #edit.mapfull #palette, #edit.mapfull #evpanel { padding-bottom: calc(8px + var(--sb, 0px)); }
 @media (pointer: coarse) { #zoomBtns button { width: 42px; height: 42px; } #palette { grid-template-rows: repeat(2, 48px); grid-auto-columns: 48px; } }
+/* マップづくり: 長おしで 文字や 画面が 選ばれない・メニューが 出ない */
+#tabMap, #tabMap *, #coach, #coach * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#tabMap input, #tabMap textarea, #tabMap select { -webkit-user-select: text; user-select: text; }
