@@ -27,7 +27,8 @@ const UnityExport = (() => {
     const q = clone(p); delete q.pcData; delete q.iconData; q.images = {};
     // タイル: 1行 = 1タイル、4コマ
     const ids = TILE_IDS, at = mkc(TS * 4, TS * ids.length), ax = at.getContext('2d');
-    q._tiles = ids.map((id, r) => { const t = TILES[id]; for (let f = 0; f < 4; f++) ax.drawImage(tileCv(id, f), f * TS, r * TS); return { id, row: r, p: t.p ? 1 : 0, over: t.over ? 1 : 0, anim: t.anim || 0, n: t.n }; });
+    q._tiles = ids.map((id, r) => { const t = TILES[id]; for (let f = 0; f < 4; f++) ax.drawImage(tileCv(id, f), f * TS, r * TS, TS, TS); return { id, row: r, p: t.p ? 1 : 0, over: t.over ? 1 : 0, anim: t.anim || 0, n: t.n }; });
+    q._tgrp = TGRP; // 大きな もの (木・建物) を まとめて おく ための ならび
     add('tiles.png', await png(at));
     // ドットのキャラ・もの (32x64: 2コマ x 4方向)
     const sp = new Set([...Object.keys(CHARS).map(k => 'c:' + k), ...Object.keys(OBJS).map(k => 'o:' + k), ...((JSON.stringify(p).match(/img:[a-z0-9_]+/gi)) || [])]);

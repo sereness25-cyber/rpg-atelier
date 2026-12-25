@@ -453,7 +453,7 @@ const mapEvSheet = (P, m) => {
 };
 const drawMapTo = (c, m, P, o = {}) => {
   c.imageSmoothingEnabled = false; c.fillStyle = '#111'; c.fillRect(0, 0, m.w * 16, m.h * 16);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16); const b = m.L1[y * m.w + x]; if (b) c.drawImage(tileCv(b), x * 16, y * 16); }
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const a = tileAt0(m, x, y, 0); if (a) c.drawImage(a, x * 16, y * 16, 16, 16); const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b), x * 16, y * 16, 16, 16); }
   if (o.events) m.events.forEach(ev => { const pg = ev.pages[0]; if (pg && pg.spr && pg.spr !== 'none') drawSprite(c, pg.spr, ev.x * 16, ev.y * 16, pg.dir || 0, 0, P); else { c.fillStyle = 'rgba(255,230,128,.45)'; c.fillRect(ev.x * 16 + 2, ev.y * 16 + 2, 12, 12); } });
 };
 
@@ -788,6 +788,7 @@ const Editor = {
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
+    addEventListener('tilesready', () => { if (Editor.m) { Editor.draw(); if (Editor.tool !== 'event') Editor.palette(); } });
     $$('#mmode [data-mm]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.mm === 'ev' ? 'event' : Editor.lastDraw || 'pen'; Editor.tools(); Editor.draw(); }));
     $$('#layers [data-l]').forEach(b => (b.onclick = () => { Editor.layer = +b.dataset.l; if (['event', 'hand'].includes(Editor.tool)) Editor.tool = 'pen'; Editor.tools(); Editor.palette(); Editor.draw(); }));
     const cv = $('#mapCv'); Editor.cv = cv;
@@ -827,15 +828,30 @@ const Editor = {
     const box = $('#palette'); box.innerHTML = ''; const L = Editor.layer;
     // しゅるいの ボタン (すべて・しぜん・水…・さいきん)
     const inL = id => (L ? id >= 30 : id < 30), RC = (Editor.recent || (Editor.recent = (() => { try { return JSON.parse(localStorage.getItem('rpgRecentTiles') || '[]'); } catch (_) { return []; } })())).filter(id => TILES[id] && inL(id));
-    const cats = [['', 'すべて'], ...TCATS.filter(([, , ids]) => ids.some(id => TILES[id] && inL(id))).map(([k, n]) => [k, n]), ...(TILE_IDS.some(id => inL(id) && !TCATS.some(c => c[2].includes(id))) ? [['x', '🧩 その他']] : []), ...(RC.length ? [['r', '🕘 さいきん']] : [])];
+    const cats = [['', 'すべて'], ...TCATS.filter(([, , ids]) => ids.some(id => TILES[id] && (inL(id) || TILES[id].ex))).map(([k, n]) => [k, n]), ...(TILE_IDS.some(id => inL(id) && !TCATS.some(c => c[2].includes(id))) ? [['x', '🧩 その他']] : []), ...(RC.length ? [['r', '🕘 さいきん']] : [])];
     const pc = Editor.pcat || (Editor.pcat = {}); if (!cats.some(c => c[0] === (pc[L] || ''))) pc[L] = '';
     const cb = $('#pcats'); cb.innerHTML = cats.map(([k, n]) => `<button data-c="${k}" class="${(pc[L] || '') === k ? 'on' : ''}">${n}</button>`).join(''); $$('button', cb).forEach(x => (x.onclick = () => { pc[L] = x.dataset.c; Editor.palette(); }));
+    const EXC = ['t', 'd', 'h'];
+    if (L === 0 && EXC.includes(pc[0] || '')) { pc[1] = pc[0]; pc[0] = ''; Editor.layer = 1; Editor.tools(); return Editor.palette(); }
     const cur = pc[L] || '', okC = id => cur === '' ? true : cur === 'r' ? RC.includes(id) : cur === 'x' ? !TCATS.some(c => c[2].includes(id)) : (TCATS.find(c => c[0] === cur) || [, , []])[2].includes(id);
     if (L === 1) { const b = h(`<button class="pt ${Editor.tile[1] === 0 ? 'on' : ''}" title="なし"><span class="ptNone">なし</span></button>`); b.onclick = () => { Editor.tile[1] = 0; Editor.palette(); Editor.pickTool(); }; box.append(b); }
+    // 絵の タイル: 大きな ものは まとめて おける (1マスずつも えらべる)
+    if (EXC.includes(cur)) {
+      const tg = h(`<button class="pt ptmode" title="きりかえ"><span>${Editor.texOne ? '🧱<br>まとめて' : '🔍<br>1マス<br>ずつ'}</span></button>`); tg.onclick = () => { Editor.texOne = !Editor.texOne; Editor.palette(); }; box.append(tg);
+      if (!Editor.texOne) {
+        Object.entries(TGRP).filter(([, g]) => g.cat === cur).forEach(([k, g]) => {
+          const b = h(`<button class="pt ${Editor.stamp === k ? 'on' : ''}" title="${esc(g.n)}"><canvas width="40" height="40"></canvas></button>`), c = $('canvas', b).getContext('2d'), z = 40 / Math.max(g.w, g.h), ox = (40 - g.w * z) / 2, oy = 40 - g.h * z; c.imageSmoothingEnabled = false;
+          g.ids.forEach((row, gy) => row.forEach((id, gx) => { if (id && TILES[id]) c.drawImage(tileCv(id), ox + gx * z, oy + gy * z, z, z); }));
+          b.onclick = () => { Editor.stamp = k; Editor.layer = 1; $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); Editor.tools(); toast(`${g.n} (${g.w}×${g.h}マス): タップした マスを 左上に して まとめて おきます`); };
+          box.append(b);
+        });
+        return;
+      }
+    }
     (cur === 'r' ? RC : TILE_IDS.filter(id => inL(id) && okC(id))).forEach(id => {
-      const T = TILES[id], b = h(`<button class="pt ${Editor.tile[L] === id ? 'on' : ''}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}${T.over ? '<i class="ov">↑</i>' : ''}</button>`);
+      const T = TILES[id], b = h(`<button class="pt ${Editor.tile[L] === id && !Editor.stamp ? 'on' : ''}"><canvas width="32" height="32"></canvas>${T.p ? '' : '<i class="np">×</i>'}${T.over ? '<i class="ov">↑</i>' : ''}</button>`);
       const c = $('canvas', b).getContext('2d'); c.imageSmoothingEnabled = false; if (L) c.drawImage(tileCv(1), 0, 0, 32, 32); c.drawImage(tileCv(id), 0, 0, 32, 32);
-      b.onclick = () => { Editor.tile[L] = id; Editor.recent = [id, ...(Editor.recent || []).filter(x => x !== id)].slice(0, 12); try { localStorage.setItem('rpgRecentTiles', JSON.stringify(Editor.recent)); } catch (_) { } if (cur !== 'r') Editor.palette(); else $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
+      b.onclick = () => { Editor.stamp = null; Editor.tile[L] = id; Editor.recent = [id, ...(Editor.recent || []).filter(x => x !== id)].slice(0, 12); try { localStorage.setItem('rpgRecentTiles', JSON.stringify(Editor.recent)); } catch (_) { } if (cur !== 'r') Editor.palette(); else $$('.pt', box).forEach(x => x.classList.toggle('on', x === b)); Editor.pickTool(); toast(`${T.n}${T.p ? '' : '(通れない)'}${T.over ? '(キャラの上に出る)' : ''}`); };
       box.append(b);
     });
     const on = $('.pt.on', box); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -858,7 +874,7 @@ const Editor = {
     const ev = Editor.tool === 'event', up = Editor.layer === 1 && !ev;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileAt0(m, x, y, fr); if (a) c.drawImage(a, x * 16, y * 16); else { c.fillStyle = '#000'; c.fillRect(x * 16, y * 16, 16, 16); } }
     if (up) { c.fillStyle = 'rgba(20,20,40,.25)'; c.fillRect(0, 0, m.w * 16, m.h * 16); }
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b, fr), x * 16, y * 16); }
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileCv(b, fr), x * 16, y * 16, 16, 16); }
     if (Editor.preview) { const p = Editor.preview; c.fillStyle = 'rgba(255,230,128,.35)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.strokeStyle = '#ffe680'; c.lineWidth = 1 / z * 2; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); }
     { const A = (m.enc && m.enc.areas) || []; if (A.length) { c.save(); c.setLineDash([4 / z, 3 / z]); c.lineWidth = 1.5 / z; c.font = 'bold 7px sans-serif'; c.textAlign = 'left'; A.forEach((a, i) => { if (!(a.w > 0 && a.h > 0)) return; c.strokeStyle = a.rate > 0 ? 'rgba(255,90,90,.9)' : 'rgba(120,220,140,.9)'; c.fillStyle = a.rate > 0 ? 'rgba(255,90,90,.08)' : 'rgba(120,220,140,.08)'; c.fillRect(a.x * 16, a.y * 16, a.w * 16, a.h * 16); c.strokeRect(a.x * 16, a.y * 16, a.w * 16, a.h * 16); c.fillStyle = c.strokeStyle; c.fillText((a.rate > 0 ? '👾 ' : '🛡 ') + (a.name || 'エリア' + (i + 1)), a.x * 16 + 2, a.y * 16 + 8); }); c.restore(); } }
     m.events.forEach(e => { const p = e.pages[0]; c.globalAlpha = ev ? 1 : 0.85; if (p && p.spr && p.spr !== 'none') drawSprite(c, p.spr, e.x * 16, e.y * 16 - (p.spr.startsWith('o:') ? 0 : 2), p.dir || 0, 0, Editor.P); c.globalAlpha = 1; c.strokeStyle = ev ? '#ffe680' : 'rgba(255,230,128,.55)'; c.lineWidth = 1 / z * (ev ? 2 : 1); c.strokeRect(e.x * 16 + 0.5, e.y * 16 + 0.5, 15, 15); if (!p || p.spr === 'none' || !p.spr) { c.fillStyle = 'rgba(255,230,128,.3)'; c.fillRect(e.x * 16 + 1, e.y * 16 + 1, 14, 14); c.font = '9px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('★', e.x * 16 + 8, e.y * 16 + 11); } });
@@ -879,6 +895,7 @@ const Editor = {
       if (t === 'hand') { mode = 'pan'; return; }
       if (t === 'event') { const c = cellOf(q.x, q.y); dragEv = Editor.m.events.find(e => e.x === c.x && e.y === c.y) || null; mode = 'event'; start = c; return; }
       mode = 'paint'; Editor.snap(); start = cellOf(q.x, q.y); last = start;
+      if (t === 'pen' && Editor.stamp && Editor.layer === 1 && TGRP[Editor.stamp]) { Editor.stampAt(start); mode = 'stamp'; return; }
       if (t === 'pen' || t === 'erase') Editor.paint(start);
       if (t === 'rect') { Editor.preview = { x: start.x, y: start.y, w: 1, h: 1 }; Editor.draw(); }
     };
@@ -912,12 +929,18 @@ const Editor = {
         if (t === 'pick' && inMap(c)) { const m = Editor.m, i = c.y * m.w + c.x; if (m.L1[i] && Editor.layer === 1) Editor.tile[1] = m.L1[i]; else if (m.L1[i] && Editor.layer === 0) { Editor.layer = 1; Editor.tile[1] = m.L1[i]; } else { Editor.layer = 0; Editor.tile[0] = m.L0[i]; } Editor.tool = 'pen'; Editor.tools(); Editor.palette(); Editor.undoS.pop(); }
         Editor.commit();
       }
+      if (mode === 'stamp') Editor.commit();
       if (mode === 'area') { const r = Editor.preview; mode = null; if (r && Editor.areaEnd) Editor.areaEnd({ x: r.x, y: r.y, w: r.w, h: r.h }); return; }
       if (mode === 'event') { if (moved) Editor.commit(); else if (inMap(c)) Editor.eventAt(c); }
       Editor.cell = inMap(c) ? { map: Editor.m.id, x: c.x, y: c.y } : Editor.cell;
       mode = null; dragEv = null; Editor.draw();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  },
+  stampAt(c) {
+    const g = TGRP[Editor.stamp], m = Editor.m; if (!g) return;
+    g.ids.forEach((row, gy) => row.forEach((id, gx) => { const x = c.x + gx, y = c.y + gy; if (id && x >= 0 && y >= 0 && x < m.w && y < m.h) m.L1[y * m.w + x] = id; }));
+    Editor.draw();
   },
   paint(c, nodraw) {
     const m = Editor.m; if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) return; const i = c.y * m.w + c.x;

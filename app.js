@@ -92,7 +92,7 @@ const Home = {
   thumb(cv, p, m) {
     if (!m) return; const c = cv.getContext('2d'), sx = Math.max(0, Math.min(m.w - 15, p.start.x - 7)), sy = Math.max(0, Math.min(m.h - 11, p.start.y - 5));
     const b = mkc(240, 176), x = b.getContext('2d');
-    for (let y = 0; y < 11; y++) for (let xx = 0; xx < 15; xx++) { const X = sx + xx, Y = sy + y; if (X >= m.w || Y >= m.h) continue; const t0 = tileCv(m.L0[Y * m.w + X]); if (t0) x.drawImage(t0, xx * 16, y * 16); const t1 = m.L1[Y * m.w + X]; if (t1) x.drawImage(tileCv(t1), xx * 16, y * 16); }
+    for (let y = 0; y < 11; y++) for (let xx = 0; xx < 15; xx++) { const X = sx + xx, Y = sy + y; if (X >= m.w || Y >= m.h) continue; const t0 = tileCv(m.L0[Y * m.w + X]); if (t0) x.drawImage(t0, xx * 16, y * 16); const t1 = m.L1[Y * m.w + X]; if (t1 && TILES[t1]) x.drawImage(tileCv(t1), xx * 16, y * 16, 16, 16); }
     c.imageSmoothingEnabled = false; c.drawImage(b, 0, 0, 120, 88);
   },
   newSheet() {
@@ -134,6 +134,7 @@ const Exporter = {
       const [d, a, e, css] = await Promise.all(['data.js', 'audio.js', 'engine.js', 'app.css'].map(f => fetch(f).then(r => r.text())));
       const q = clone(p); q.pcData = {}; const toURL = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
       for (const n of pcUsed(p).flatMap(pcFiles)) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
+      if (texUsed(p)) { try { q.pcData.tiles_ex = await toURL(await (await fetch('chars/tiles_ex.png')).blob()); } catch {} }
       q.iconData = {}; for (const n of iconsUsed(p)) { try { q.iconData[n] = await toURL(await (await fetch('icons/' + n + '.png')).blob()); } catch {} }
       const data = JSON.stringify(q).replace(/<\//g, '<\\/');
       const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>${esc(p.title.name || p.name)}</title>

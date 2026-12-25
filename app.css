@@ -428,3 +428,5 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 .eacard .frow { padding: 5px 8px; }
 .eacard .frow .inp { padding: 5px 8px; font-size: 13px; }
 .areabar button { flex: none; }
+
+.pt.ptmode span { font-size: 9px; line-height: 1.15; color: var(--tx2); font-weight: 700; }
