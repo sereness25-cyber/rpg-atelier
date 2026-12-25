@@ -644,6 +644,14 @@ const TEMPLATES = {
   boss: { n: 'ボス', i: '🐉', make: P => { const e = P.enemies.find(e => e.big) || P.enemies[P.enemies.length - 1] || {}; return { name: 'ボス', pages: [pg({ spr: 'o:crystal', cmds: [{ c: 'msg', name: '', text: 'グオオオオ…！' }, { c: 'battle', en: [e.id].filter(Boolean), boss: true }, { c: 'msg', name: '', text: 'ボスを たおした！' }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] }; } },
   save: { n: 'セーブ地点', i: '📒', make: () => ({ name: 'セーブ', pages: [pg({ spr: 'o:crystal', cmds: [{ c: 'heal' }, { c: 'save' }] })] }) },
   ending: { n: 'エンディング', i: '🏁', make: () => ({ name: 'エンディング', pages: [pg({ spr: 'c:king', cmds: [{ c: 'msg', name: '王さま', text: 'よくぞ やってくれた！' }, { c: 'end', text: 'おしまい\n\nあそんでくれて ありがとう！' }] })] }) },
+  heal: { n: '回復の ひかり', i: '💧', make: () => ({ name: '回復の ひかり', pages: [pg({ spr: 'o:warp', cmds: [{ c: 'se', s: 'heal' }, { c: 'heal' }, { c: 'msg', name: '', text: 'やさしい ひかりに つつまれた。\nHPと MPが ぜんかいした！' }] })] }) },
+  church: { n: '教会', i: '⛪', make: () => ({ name: '教会の 人', pages: [pg({ spr: 'c:priest', cmds: [{ c: 'msg', name: 'そうりょ', text: 'よく きましたね。\nのろいを といて、たびの きろくを つけましょう。' }, { c: 'uncurse', a: '' }, { c: 'save' }] })] }) },
+  lock: { n: 'カギの とびら', i: '🔐', make: P => { const k = P.items.find(i => i.kind === 'key') || P.items[0] || {}; return { name: 'カギの とびら', pages: [pg({ spr: 'o:door', cmds: [{ c: 'if', k: 'item', id: k.id, br: [[{ c: 'se', s: 'door' }, { c: 'msg', name: '', text: `${k.name || 'カギ'}で とびらを あけた！` }, { c: 'self', on: true }], [{ c: 'msg', name: '', text: 'カギが かかっている。' }]] }] }), pg({ spr: 'none', through: true, cond: { sw: 0, self: true, item: '' }, cmds: [] })] }; } },
+  hidden: { n: 'かくしアイテム', i: '✨', make: P => { const it = P.items.find(i => i.kind !== 'key') || P.items[0] || {}; return { name: 'かくしアイテム', pages: [pg({ spr: 'none', cmds: [{ c: 'msg', name: '', text: 'おや？ なにか おちている…' }, { c: 'se', s: 'item' }, { c: 'item', id: it.id, n: 1 }, { c: 'self', on: true }] }), pg({ spr: 'none', cond: { sw: 0, self: true, item: '' }, cmds: [] })] }; } },
+  warpp: { n: 'ワープの ひかり', i: '🌀', make: () => ({ name: 'ワープの ひかり', pages: [pg({ spr: 'o:warp', cmds: [{ c: 'warpreg', n: '' }, { c: 'msg', name: '', text: 'ここを ワープ先に とうろくした。' }, { c: 'warp' }] })] }) },
+  fishing: { n: '釣り場', i: '🎣', make: P => ({ name: '釣り場', pages: [pg({ spr: 'none', cmds: [{ c: 'msg', name: '', text: 'ここで つりが できそうだ。' }, { c: 'fish', list: P.items.filter(i => i.kind !== 'key').slice(0, 3).map((i, n) => ({ id: i.id, n: [20, 10, 3][n] })), hard: 1, v: 0 }] })] }) },
+  quiz: { n: 'なぞなぞの 人', i: '❓', make: () => ({ name: 'なぞなぞの 人', pages: [pg({ spr: 'c:oldman', cmds: [{ c: 'choice', q: 'なぞなぞじゃ。\nパンは パンでも たべられない パンは？', opts: ['フライパン', 'メロンパン'], br: [[{ c: 'se', s: 'lvup' }, { c: 'msg', name: 'おじいさん', text: 'せいかい！ ほうびを やろう。' }, { c: 'gold', n: 100 }, { c: 'self', on: true }], [{ c: 'se', s: 'buzz' }, { c: 'msg', name: 'おじいさん', text: 'ざんねん。 また おいで。' }]] }] }), pg({ spr: 'c:oldman', cond: { sw: 0, self: true, item: '' }, cmds: [{ c: 'msg', name: 'おじいさん', text: 'おぬし なかなか やるのう。' }] })] }) },
+  grave: { n: 'おはか', i: '🪦', make: () => ({ name: 'おはか', pages: [pg({ spr: 'o:grave', cmds: [{ c: 'msg', name: '', text: 'ここに ねむる。\n― ゆうかんな たびびと ―' }] })] }) },
   blank: { n: 'からっぽ', i: '⬜', make: () => ({ name: 'イベント', pages: [pg({ spr: 'none' })] }) },
 };
 
@@ -830,7 +838,7 @@ const Editor = {
     $('#zfull').onclick = () => Editor.setFull(!$('#edit').classList.contains('mapfull')); $('#fUndo').onclick = () => Editor.undo(); $('#fRedo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
     $('#zview').onclick = () => { Editor.showView = !Editor.showView; $('#zview').classList.toggle('on', Editor.showView); Editor.draw(); toast(Editor.showView ? '📐 ゲームで 見える はんいを 出します (さわった ところが まんなか)' : '📐 はんいを けしました'); };
-    $$('#tools [data-t]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.t; Editor.tools(); Editor.draw(); }));
+    $$('#tools [data-t]').forEach(b => (b.onclick = () => { const t = b.dataset.t; if (t === 'sel' && Editor.tool === 'sel' && Editor.mclip) Editor.pasting = !Editor.pasting; else if (t !== Editor.tool) { Editor.pasting = false; Editor.selR = null; } Editor.tool = t; Editor.tools(); Editor.draw(); }));
     addEventListener('tilesready', () => { if (Editor.m) { Editor.draw(); if (Editor.tool !== 'event') Editor.palette(); } });
     $$('#mmode [data-mm]').forEach(b => (b.onclick = () => { Editor.tool = b.dataset.mm === 'ev' ? 'event' : Editor.lastDraw || 'pen'; Editor.tools(); Editor.draw(); }));
     $$('#layers [data-l]').forEach(b => (b.onclick = () => { Editor.layer = +b.dataset.l; if (['event', 'hand'].includes(Editor.tool)) Editor.tool = 'pen'; Editor.tools(); Editor.palette(); Editor.draw(); }));
@@ -850,7 +858,8 @@ const Editor = {
     $$('#tools [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === Editor.tool));
     $$('#layers [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === Editor.layer && Editor.tool !== 'event'));
     $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
-    $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム・2本指で トン で もどす', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム' }[Editor.tool];
+    $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム・2本指で トン で もどす', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム', sel: Editor.pasting ? '📋 ゆびを はなした 場所に はりつけ (ほかの マップでも OK)・もういちど「えらぶ」で はりつけを やめる' : 'ドラッグで はんいを えらぶ → コピー・切り取り・けす' + (Editor.mclip ? '・もういちど「えらぶ」で はりつけ' : '') }[Editor.tool];
+    $('#palette').classList.toggle('dim', ['event', 'hand', 'sel'].includes(Editor.tool)); $('#pcats').classList.toggle('dim', ['event', 'hand', 'sel'].includes(Editor.tool));
   },
   // 敵の エリアを マップで ドラッグして えらぶ
   pickArea(cb) {
@@ -942,6 +951,8 @@ const Editor = {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileAt0(m, x, y, fr); if (a) c.drawImage(a, x * 16, y * 16); else { c.fillStyle = '#000'; c.fillRect(x * 16, y * 16, 16, 16); } }
     if (up) { c.fillStyle = 'rgba(20,20,40,.25)'; c.fillRect(0, 0, m.w * 16, m.h * 16); }
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const b = m.L1[y * m.w + x]; if (b && TILES[b]) c.drawImage(tileXY(b, x, y, fr), x * 16, y * 16, 16, 16); }
+    if (Editor.tool === 'sel' && Editor.selR && !Editor.pasting) { const p = Editor.selR; c.save(); c.fillStyle = 'rgba(90,200,255,.18)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.setLineDash([4 / z, 3 / z]); c.strokeStyle = '#5ac8ff'; c.lineWidth = 2 / z; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.restore(); }
+    if (Editor.tool === 'sel' && Editor.pasting && Editor.mclip && Editor.pasteAt) { const K = Editor.mclip, q = Editor.pasteAt; c.save(); c.globalAlpha = 0.7; for (let y = 0; y < K.h; y++) for (let x = 0; x < K.w; x++) { const X = q.x + x, Y = q.y + y; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h) continue; const a = TILES[K.L0[y * K.w + x]], b = K.L1[y * K.w + x]; if (a) c.drawImage(tileXY(K.L0[y * K.w + x], X, Y, fr), X * 16, Y * 16, 16, 16); if (b && TILES[b]) c.drawImage(tileXY(b, X, Y, fr), X * 16, Y * 16, 16, 16); } c.globalAlpha = 1; c.strokeStyle = '#7dffa0'; c.lineWidth = 2 / z; c.strokeRect(q.x * 16, q.y * 16, K.w * 16, K.h * 16); c.restore(); }
     if (Editor.preview) { const p = Editor.preview; c.fillStyle = 'rgba(255,230,128,.35)'; c.fillRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); c.strokeStyle = '#ffe680'; c.lineWidth = 1 / z * 2; c.strokeRect(p.x * 16, p.y * 16, p.w * 16, p.h * 16); }
     // ゲームで 見える はんい (よこ 15×11 / たて 15×24 = パッドより 上)
     if (Editor.showView) { const P = Editor.P, o = P.orient || '', vc = Editor.vc || (P.start && P.start.map === m.id ? P.start : { x: m.w >> 1, y: m.h >> 1 }); c.save(); c.setLineDash([5 / z, 3 / z]); c.lineWidth = 2 / z; c.font = 'bold 8px sans-serif'; c.textAlign = 'left';
@@ -958,7 +969,7 @@ const Editor = {
   /* --- タッチ --- */
   pointer(cv) {
     const P = new Map(); let mode = null, start = null, pend = null, last = null, g0 = null, moved = false, dragEv = null, touch = false;
-    const lp = q => { const on = touch && (['paint', 'stamp', 'area'].includes(mode) || (mode === 'event' && dragEv)); if (on || Editor.loupe) { Editor.loupe = on ? { q, c: cellOf(q.x, q.y) } : null; Editor.drawLoupe(); } };
+    const lp = q => { const on = touch && (['paint', 'stamp', 'area', 'sel', 'paste'].includes(mode) || (mode === 'event' && dragEv)); if (on || Editor.loupe) { Editor.loupe = on ? { q, c: cellOf(q.x, q.y) } : null; Editor.drawLoupe(); } };
     const cellOf = (x, y) => ({ x: Math.floor((x - Editor.ox) / Editor.z / 16), y: Math.floor((y - Editor.oy) / Editor.z / 16) });
     const loc = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const inMap = q => q.x >= 0 && q.y >= 0 && q.x < Editor.m.w && q.y < Editor.m.h;
@@ -966,6 +977,7 @@ const Editor = {
       const t = Editor.tool; moved = false; if (Editor.showView) { Editor.vc = cellOf(q.x, q.y); }
       if (Editor.areaPick) { mode = 'area'; start = cellOf(q.x, q.y); Editor.preview = { x: start.x, y: start.y, w: 1, h: 1 }; Editor.draw(); return; }
       if (t === 'hand') { mode = 'pan'; return; }
+      if (t === 'sel') { const c = cellOf(q.x, q.y); if (Editor.pasting && Editor.mclip) { mode = 'paste'; Editor.pasteAt = Editor.pasteOrg(c); } else { mode = 'sel'; start = c; Editor.selR = null; Editor.preview = Editor.selClamp(c, c); } Editor.draw(); return; }
       if (t === 'event') { const c = cellOf(q.x, q.y); dragEv = Editor.m.events.find(e => e.x === c.x && e.y === c.y) || null; mode = 'event'; start = c; return; }
       mode = 'paint'; Editor.snap(); start = cellOf(q.x, q.y); last = start;
       if (t === 'pen' && Editor.stamp && Editor.layer === 1 && TGRP[Editor.stamp]) { Editor.stampAt(start); mode = 'stamp'; return; }
@@ -987,6 +999,8 @@ const Editor = {
         if (Editor.tool === 'pen' || Editor.tool === 'erase') { const n = Math.max(Math.abs(c.x - last.x), Math.abs(c.y - last.y)); for (let i = 1; i <= n; i++) Editor.paint({ x: Math.round(last.x + (c.x - last.x) * i / n), y: Math.round(last.y + (c.y - last.y) * i / n) }); last = c; }
         if (Editor.tool === 'rect') { Editor.preview = { x: Math.min(start.x, c.x), y: Math.min(start.y, c.y), w: Math.abs(c.x - start.x) + 1, h: Math.abs(c.y - start.y) + 1 }; Editor.draw(); }
       }
+      if (mode === 'sel') { Editor.preview = Editor.selClamp(start, c); Editor.draw(); }
+      if (mode === 'paste') { Editor.pasteAt = Editor.pasteOrg(c); Editor.draw(); }
       if (mode === 'area') { const m = Editor.m, cl = (v, n) => Math.max(0, Math.min(n - 1, v)), ax = cl(Math.min(start.x, c.x), m.w), ay = cl(Math.min(start.y, c.y), m.h), bx = cl(Math.max(start.x, c.x), m.w), by = cl(Math.max(start.y, c.y), m.h); Editor.preview = { x: ax, y: ay, w: bx - ax + 1, h: by - ay + 1 }; Editor.draw(); }
       if (mode === 'event' && dragEv && (c.x !== start.x || c.y !== start.y) && inMap(c) && !Editor.m.events.some(e => e !== dragEv && e.x === c.x && e.y === c.y)) { if (!moved) Editor.snap(); moved = true; dragEv.x = c.x; dragEv.y = c.y; start = c; Editor.draw(); }
       lp(q);
@@ -1004,12 +1018,47 @@ const Editor = {
         Editor.commit();
       }
       if (mode === 'stamp') Editor.commit();
+      if (mode === 'sel') { const r = Editor.preview; Editor.preview = null; mode = null; Editor.selR = r; Editor.draw(); if (r) Editor.selMenu(); return; }
+      if (mode === 'paste') { mode = null; Editor.pasteClip(Editor.pasteAt); return; }
       if (mode === 'area') { const r = Editor.preview; mode = null; if (r && Editor.areaEnd) Editor.areaEnd({ x: r.x, y: r.y, w: r.w, h: r.h }); return; }
       if (mode === 'event') { if (moved) Editor.commit(); else if (inMap(c)) Editor.eventAt(c); }
       Editor.cell = inMap(c) ? { map: Editor.m.id, x: c.x, y: c.y } : Editor.cell;
       mode = null; dragEv = null; Editor.draw();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  },
+  // --- えらぶ: はんいの コピー・切り取り・はりつけ (Editor.mclip = { w, h, L0, L1, ev: [イベント (x, y は はんいの 中の 位置)] }) ---
+  selClamp(a, b) { const m = Editor.m, cl = (v, n) => Math.max(0, Math.min(n - 1, v)), ax = cl(Math.min(a.x, b.x), m.w), ay = cl(Math.min(a.y, b.y), m.h), bx = cl(Math.max(a.x, b.x), m.w), by = cl(Math.max(a.y, b.y), m.h); return { x: ax, y: ay, w: bx - ax + 1, h: by - ay + 1 }; },
+  pasteOrg(c) { const K = Editor.mclip; return { x: c.x - (K.w >> 1), y: c.y - (K.h >> 1) }; },   // ゆびが はんいの まんなかに くる
+  selIn(r, e) { return e.x >= r.x && e.y >= r.y && e.x < r.x + r.w && e.y < r.y + r.h; },
+  selCopy(r, withEv) {
+    const m = Editor.m, K = { w: r.w, h: r.h, L0: [], L1: [], ev: [] };
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = (r.y + y) * m.w + r.x + x; K.L0.push(m.L0[i]); K.L1.push(m.L1[i]); }
+    if (withEv) K.ev = m.events.filter(e => Editor.selIn(r, e)).map(e => ({ ...clone(e), x: e.x - r.x, y: e.y - r.y }));
+    Editor.mclip = K;
+  },
+  selClear(r, withEv) { const m = Editor.m; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { m.L0[y * m.w + x] = 1; m.L1[y * m.w + x] = 0; } if (withEv) m.events = m.events.filter(e => !Editor.selIn(r, e)); },
+  pasteClip(q) {
+    const K = Editor.mclip, m = Editor.m; if (!K || !q) return; Editor.snap(); let n = 0;
+    for (let y = 0; y < K.h; y++) for (let x = 0; x < K.w; x++) { const X = q.x + x, Y = q.y + y; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h) continue; m.L0[Y * m.w + X] = K.L0[y * K.w + x]; m.L1[Y * m.w + X] = K.L1[y * K.w + x]; n++; }
+    if (K.ev.length) { const r = { x: q.x, y: q.y, w: K.w, h: K.h }; m.events = m.events.filter(e => !Editor.selIn(r, e)); K.ev.forEach(e0 => { const X = q.x + e0.x, Y = q.y + e0.y; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h) return; const e = clone(e0); e.id = uid(); e.x = X; e.y = Y; m.events.push(e); }); }
+    Editor.save(); Editor.draw(); toast(n ? `はりつけました (${K.w}×${K.h})` : 'マップの そとです');
+  },
+  selMenu() {
+    const r = Editor.selR, m = Editor.m; if (!r) return; const ne = m.events.filter(e => Editor.selIn(r, e)).length, wk = 'rpgSelEv', we = () => localStorage.getItem(wk) !== '0';
+    const body = h(`<div><p class="note">${r.w}×${r.h} マス を えらびました${ne ? ` (イベント ${ne}こ)` : ''}。コピーした ものは ほかの マップにも はりつけられます。</p>
+      ${ne ? `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="checkbox" id="selEv" ${we() ? 'checked' : ''}> イベントも いっしょに</label>` : ''}
+      <div class="list"><button class="li" data-a="copy">⧉ コピー<small>はりつけモードに なります</small></button><button class="li" data-a="cut">✂️ 切り取り<small>コピーして、もとの 場所は けす</small></button><button class="li" data-a="del">🧽 けす<small>タイル${ne ? 'と イベント' : ''}を けす</small></button>${Editor.mclip ? `<button class="li" data-a="paste">📋 まえに コピーした ものを はりつける<small>${Editor.mclip.w}×${Editor.mclip.h} マス</small></button>` : ''}</div></div>`);
+    const s = sheet({ title: '✂️ えらんだ はんい', body, onClose: () => { if (!Editor.pasting) { Editor.selR = null; Editor.draw(); } } });
+    const cb = $('#selEv', body); if (cb) cb.onchange = () => localStorage.setItem(wk, cb.checked ? '1' : '0');
+    const withEv = () => !!ne && (cb ? cb.checked : we());
+    $$('[data-a]', body).forEach(b => (b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'copy' || a === 'cut') { Editor.selCopy(r, withEv()); if (a === 'cut') { Editor.snap(); Editor.selClear(r, withEv()); Editor.save(); } Editor.pasting = true; toast(a === 'cut' ? '切り取りました。はりつけたい 場所を タップしてね' : 'コピーしました。はりつけたい 場所を タップしてね'); }
+      if (a === 'del') { Editor.snap(); Editor.selClear(r, withEv()); Editor.save(); toast('けしました'); }
+      if (a === 'paste') Editor.pasting = true;
+      Editor.selR = null; Editor.pasteAt = null; s.close(); Editor.tools(); Editor.draw();
+    }));
   },
   stampAt(c) {
     const g = TGRP[Editor.stamp], m = Editor.m; if (!g) return;

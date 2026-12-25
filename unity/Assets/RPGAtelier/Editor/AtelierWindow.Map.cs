@@ -17,7 +17,9 @@ namespace RPGAtelier.Tools
         // 場所えらび
         JV pickTarget; int pickBackTab, pickBackMap;
         static readonly string[] LAYERS = { "下の層 (地面)", "上の層 (木・家)", "🎭 イベント" };
-        static readonly string[] TOOLS = { "✏️ ペン", "▭ 四角", "🪣 ぬる", "💧 スポイト" };
+        static readonly string[] TOOLS = { "✏️ ペン", "▭ 四角", "🪣 ぬる", "💧 スポイト", "✂️ えらぶ" };
+        // えらぶ: はんいの コピー・切り取り・はりつけ (Web 版 Editor.mclip と おなじ。mclip = { w, h, L0, L1, ev })
+        RectInt? selR; JV mclip; bool pasting; Vector2Int? pasteHover;
         static readonly string[] ENC = { "でない", "すこし", "ふつう", "おおい" };
 
         JV CurMap => P == null || P["maps"].Count == 0 ? null : P["maps"][Mathf.Clamp(mi, 0, P["maps"].Count - 1)];
@@ -46,7 +48,7 @@ namespace RPGAtelier.Tools
             MapList(); if (!evMode) MapSettings(map);
             EditorGUILayout.Space(4);
             int nl = GUILayout.SelectionGrid(layer, LAYERS, 1); if (nl != layer) Do(() => { layer = nl; if (layer == 1 && curTile != 0 && !(G.tileInfo.TryGetValue(curTile, out var ti) && ti.id >= 30)) curTile = 0; if (layer == 0 && curTile < 1) curTile = 1; });
-            if (!evMode) { int nt = GUILayout.SelectionGrid(tool, TOOLS, 2); if (nt != tool) Do(() => tool = nt); Palette(); }
+            if (!evMode) { int nt = GUILayout.SelectionGrid(tool, TOOLS, 2); if (nt != tool) Do(() => { tool = nt; pasting = false; selR = null; }); if (tool == 4) SelPanel(); Palette(); }
             else EventListPanel(map);
             ZoomRow();
             GUI.enabled = undo.Count > 0; if (GUILayout.Button($"↶ もどす ({undo.Count})")) Do(Undo); GUI.enabled = true;
@@ -381,6 +383,9 @@ namespace RPGAtelier.Tools
                 if (pickTarget != null && pickTarget["map"].S == map["id"].S) Frame(new Rect(area.x + pickTarget["x"].I * ts, area.y + pickTarget["y"].I * ts, ts, ts), Color.cyan, 2);
                 if (evMode && selCell != null) Frame(new Rect(area.x + selCell.Value.x * ts, area.y + selCell.Value.y * ts, ts, ts), new Color(0.4f, 0.8f, 1f), 2);
                 if ((grid || evMode) && zoom >= 1.5f) { var gc = new Color(1, 1, 1, 0.08f); for (int x = x0; x <= x1; x++) EditorGUI.DrawRect(new Rect(area.x + x * ts, area.y + y0 * ts, 1, (y1 - y0) * ts), gc); for (int y = y0; y <= y1; y++) EditorGUI.DrawRect(new Rect(area.x + x0 * ts, area.y + y * ts, (x1 - x0) * ts, 1), gc); }
+                if (!evMode && tool == 4 && !pasting && dragging && dragStart != null) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), new Color(0.35f, 0.78f, 1f), 2); }
+                if (!evMode && tool == 4 && !pasting && selR != null) { var r = selR.Value; var rr = new Rect(area.x + r.x * ts, area.y + r.y * ts, r.width * ts, r.height * ts); EditorGUI.DrawRect(rr, new Color(0.35f, 0.78f, 1f, 0.18f)); Frame(rr, new Color(0.35f, 0.78f, 1f), 2); }
+                if (!evMode && tool == 4 && pasting && mclip != null && area.Contains(e.mousePosition)) { var o = PasteOrg(Cell(e.mousePosition)); var rr = new Rect(area.x + o.x * ts, area.y + o.y * ts, mclip["w"].I * ts, mclip["h"].I * ts); EditorGUI.DrawRect(rr, new Color(0.5f, 1f, 0.63f, 0.2f)); Frame(rr, new Color(0.5f, 1f, 0.63f), 2); }
                 if (dragging && tool == 1 && dragStart != null && !evMode) { var a = dragStart.Value; Frame(new Rect(area.x + Mathf.Min(a.x, dragCur.x) * ts, area.y + Mathf.Min(a.y, dragCur.y) * ts, (Mathf.Abs(a.x - dragCur.x) + 1) * ts, (Mathf.Abs(a.y - dragCur.y) + 1) * ts), Color.yellow, 2); }
                 if (area.Contains(e.mousePosition)) { var c = Cell(e.mousePosition); Frame(new Rect(area.x + c.x * ts, area.y + c.y * ts, ts, ts), new Color(1, 1, 1, 0.9f), 1); }
             }
@@ -399,6 +404,10 @@ namespace RPGAtelier.Tools
                         if (e.clickCount == 2) { if (ev == null) Do(() => NewEventAt(map, c, null)); else Do(() => OpenEvent(map, ev, false)); }
                         else { Do(() => { if (!ReferenceEquals(selEv, ev)) { selEv = ev; selPage = 0; selCmd = null; } }); if (ev != null) { movingEv = true; movePushed = false; dragging = true; } }
                     }
+                    else if (tool == 4)
+                    {
+                        if (pasting && mclip != null) PasteClip(map, PasteOrg(c)); else { selR = null; dragging = true; dragStart = c; dragCur = c; }
+                    }
                     else
                     {
                         Pushundo(); dragging = true; dragStart = c; dragCur = c;
@@ -416,6 +425,7 @@ namespace RPGAtelier.Tools
                 else if (e.type == EventType.MouseUp && dragging)
                 {
                     if (areaPick != null && dragStart != null) { var a = dragStart.Value; int w0 = map["w"].I, h0 = map["h"].I, ax = Mathf.Clamp(Mathf.Min(a.x, c.x), 0, w0 - 1), ay = Mathf.Clamp(Mathf.Min(a.y, c.y), 0, h0 - 1), bx = Mathf.Clamp(Mathf.Max(a.x, c.x), 0, w0 - 1), by = Mathf.Clamp(Mathf.Max(a.y, c.y), 0, h0 - 1); Pushundo(); areaPick["x"] = ax; areaPick["y"] = ay; areaPick["w"] = bx - ax + 1; areaPick["h"] = by - ay + 1; areaPick = null; dirty = true; }
+                    else if (!movingEv && !evMode && tool == 4 && dragStart != null) { var a = dragStart.Value; int w0 = map["w"].I, h0 = map["h"].I, ax = Mathf.Clamp(Mathf.Min(a.x, c.x), 0, w0 - 1), ay = Mathf.Clamp(Mathf.Min(a.y, c.y), 0, h0 - 1), bx = Mathf.Clamp(Mathf.Max(a.x, c.x), 0, w0 - 1), by = Mathf.Clamp(Mathf.Max(a.y, c.y), 0, h0 - 1); selR = new RectInt(ax, ay, bx - ax + 1, by - ay + 1); SelMenu(map); }
                     else if (!movingEv && !evMode && tool == 1 && dragStart != null) { var a = dragStart.Value; for (int y = Mathf.Min(a.y, c.y); y <= Mathf.Max(a.y, c.y); y++) for (int x = Mathf.Min(a.x, c.x); x <= Mathf.Max(a.x, c.x); x++) Paint(map, x, y); }
                     dragging = false; movingEv = false; dragStart = null; e.Use(); Repaint();
                 }
@@ -430,6 +440,52 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(new Rect(r.x, r.y, t, r.height), c); EditorGUI.DrawRect(new Rect(r.xMax - t, r.y, t, r.height), c);
         }
         string LayerKey => layer == 1 ? "L1" : "L0";
+        bool SelEvOn { get => EditorPrefs.GetBool("RPGAtelier.selEv", true); set => EditorPrefs.SetBool("RPGAtelier.selEv", value); }
+        Vector2Int PasteOrg(Vector2Int c) => new Vector2Int(c.x - (mclip["w"].I >> 1), c.y - (mclip["h"].I >> 1));   // マウスが はんいの まんなかに くる
+        static bool SelIn(RectInt r, JV e) => e["x"].I >= r.x && e["y"].I >= r.y && e["x"].I < r.x + r.width && e["y"].I < r.y + r.height;
+        void SelPanel()
+        {
+            EditorGUILayout.HelpBox(pasting ? "📋 クリックした 場所に はりつけ (ほかの マップでも OK)" : "ドラッグで はんいを えらぶ → コピー・切り取り・けす", MessageType.None);
+            if (mclip != null && GUILayout.Button(pasting ? "はりつけを やめる" : $"📋 はりつける ({mclip["w"].I}×{mclip["h"].I})")) Do(() => { pasting = !pasting; selR = null; });
+        }
+        void SelMenu(JV map)
+        {
+            var r = selR.Value; int ne = map["events"].Items.Count(e => SelIn(r, e)); bool we = ne > 0 && SelEvOn;
+            var m = new GenericMenu();
+            m.AddDisabledItem(new GUIContent($"{r.width}×{r.height} マス" + (ne > 0 ? $" (イベント {ne}こ)" : "")));
+            if (ne > 0) m.AddItem(new GUIContent("イベントも いっしょに"), SelEvOn, () => { SelEvOn = !SelEvOn; SelMenu(map); });
+            m.AddSeparator("");
+            m.AddItem(new GUIContent("⧉ コピー"), false, () => Do(() => { SelCopy(map, r, we); pasting = true; selR = null; ShowNotification(new GUIContent("コピーしました。はりつけたい 場所を クリック")); }));
+            m.AddItem(new GUIContent("✂️ 切り取り"), false, () => Do(() => { SelCopy(map, r, we); Pushundo(); SelClear(map, r, we); pasting = true; selR = null; ShowNotification(new GUIContent("切り取りました。はりつけたい 場所を クリック")); }));
+            m.AddItem(new GUIContent("🧽 けす"), false, () => Do(() => { Pushundo(); SelClear(map, r, we); selR = null; }));
+            if (mclip != null) m.AddItem(new GUIContent($"📋 まえに コピーした ものを はりつける ({mclip["w"].I}×{mclip["h"].I})"), false, () => Do(() => { pasting = true; selR = null; }));
+            m.ShowAsContext();
+        }
+        void SelCopy(JV map, RectInt r, bool withEv)
+        {
+            int w = map["w"].I; var K = JV.Obj(); K["w"] = r.width; K["h"] = r.height; K["L0"] = JV.Arr(); K["L1"] = JV.Arr(); K["ev"] = JV.Arr();
+            for (int y = 0; y < r.height; y++) for (int x = 0; x < r.width; x++) { int i = (r.y + y) * w + r.x + x; K["L0"].Add(map["L0"][i].I); K["L1"].Add(map["L1"][i].I); }
+            if (withEv) foreach (var e in map["events"].Items.Where(e => SelIn(r, e))) { var c = e.Clone(); c["x"] = e["x"].I - r.x; c["y"] = e["y"].I - r.y; K["ev"].Add(c); }
+            mclip = K;
+        }
+        void SelClear(JV map, RectInt r, bool withEv)
+        {
+            int w = map["w"].I;
+            for (int y = r.y; y < r.y + r.height; y++) for (int x = r.x; x < r.x + r.width; x++) { map["L0"][y * w + x] = 1; map["L1"][y * w + x] = 0; }
+            if (withEv) foreach (var e in map["events"].Items.Where(e => SelIn(r, e)).ToList()) map["events"].Items.Remove(e);
+            dirty = true;
+        }
+        void PasteClip(JV map, Vector2Int q)
+        {
+            if (mclip == null) return; Pushundo(); int w = map["w"].I, h = map["h"].I, kw = mclip["w"].I, kh = mclip["h"].I;
+            for (int y = 0; y < kh; y++) for (int x = 0; x < kw; x++) { int X = q.x + x, Y = q.y + y; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; map["L0"][Y * w + X] = mclip["L0"][y * kw + x].I; map["L1"][Y * w + X] = mclip["L1"][y * kw + x].I; }
+            if (mclip["ev"].Count > 0)
+            {
+                var r = new RectInt(q.x, q.y, kw, kh); foreach (var e in map["events"].Items.Where(e => SelIn(r, e)).ToList()) map["events"].Items.Remove(e);
+                foreach (var e0 in mclip["ev"].Items) { int X = q.x + e0["x"].I, Y = q.y + e0["y"].I; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; var e = e0.Clone(); e["id"] = Uid(); e["x"] = X; e["y"] = Y; map["events"].Add(e); }
+            }
+            dirty = true; ShowNotification(new GUIContent($"はりつけました ({kw}×{kh})"));
+        }
         string curStamp; int texMode;
         void StampAt(JV map, int x, int y)
         {
