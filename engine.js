@@ -1,7 +1,9 @@
 'use strict';
 /* RPGアトリエ: ゲームを動かすところ */
 const ENG = (() => {
-  const VW = 15, VH = 11, W = VW * TS, H = VH * TS, DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
+  const VW = 15, W = VW * TS, H0 = 11 * TS;
+  // たて長の 画面: FH = 画面ぜんたいの 高さ / H = まどや 文字を おく 高さ (パッドより 上)
+  let VH = 11, H = H0, FH = H0; const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
   const QUIT = { quit: 1 };
   const K = 4; let mapFx = []; const cam = [0, 0]; let pic = null, depth = 0; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
   let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set(), mapTok = 0, tintC = [0, 0, 0, 0];
@@ -1115,7 +1117,7 @@ const ENG = (() => {
       if (rows.some(r => r.up)) setTimeout(() => AU.se('lvup'), 650); else if (got.length) setTimeout(() => AU.se('item'), 400);
       const u = { type: 'res', draw: c => {
         const k = Math.min(1, (performance.now() - t0) / 700), n = rows.length, rh = n > 4 ? 14 : 18, x0 = 12, ww = W - 24, hh = 44 + (iL.length ? 12 : 0) + n * rh + 14, y0 = Math.max(4, (H - hh) / 2 - 6);
-        c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(-10, -10, W + 20, H + 20); winBox(c, x0, y0, ww, hh); tx(c, '🏆 しょうり！', W / 2, y0 + 5, '#ffe680', 12, 'center');
+        c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(-10, -10, W + 20, FH + 20); winBox(c, x0, y0, ww, hh); tx(c, '🏆 しょうり！', W / 2, y0 + 5, '#ffe680', 12, 'center');
         tx(c, `${TM('exp')} +${exp}`, x0 + 10, y0 + 24, '#ffffff', 9); tx(c, `+${gold} ${TM('gold')}`, x0 + ww - 10, y0 + 24, '#ffe680', 9, 'right');
         let y = y0 + 37; if (iL.length) { c.save(); c.beginPath(); c.rect(x0 + 4, y - 2, ww - 8, 12); c.clip(); tx(c, '🎁 ' + iL.join('、'), x0 + 10, y, '#a0ffa0', 8); c.restore(); y += 12; }
         c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x0 + 8, y, ww - 16, 1); y += 4;
@@ -1194,7 +1196,7 @@ const ENG = (() => {
   };
   const drawBattle = c => {
     const g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110);
-    const gr2 = c.createLinearGradient(0, 0, 0, 110); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100); c.fillStyle = g[2]; c.fillRect(0, 96, W, H - 96); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + i * i * 1.6, W, 1);
+    const gr2 = c.createLinearGradient(0, 0, 0, 110); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100); c.fillStyle = g[2]; c.fillRect(0, 96, W, FH - 96); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + i * i * 1.6, W, 1);
     if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % 90, 1, 1); }
     const now = performance.now();
     B.en.forEach((b, i) => {
@@ -1225,9 +1227,9 @@ const ENG = (() => {
       c.restore(); });
   };
   const drawTitle = c => {
-    const g = BBG[P.title.bg] || BBG.night, gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, H);
-    if (P.title.img && P.images && IMGS.get(P.images[P.title.img])) { const im = IMGS.get(P.images[P.title.img]); const k = Math.max(W / im.width, H / im.height); c.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, W, H); }
-    else { c.fillStyle = g[2]; for (let x = 0; x < W; x += 2) { const h = 30 + Math.sin(x / 23) * 8 + Math.sin(x / 7) * 3; c.fillRect(x, H - h, 2, h); } c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) if ((i * 7 + Math.floor(t * 2)) % 9) c.fillRect((i * 61) % W, (i * 37) % 80, 1, 1); }
+    const g = BBG[P.title.bg] || BBG.night, gr = c.createLinearGradient(0, 0, 0, FH); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, FH);
+    if (P.title.img && P.images && IMGS.get(P.images[P.title.img])) { const im = IMGS.get(P.images[P.title.img]); const k = Math.max(W / im.width, FH / im.height); c.drawImage(im, (W - im.width * k) / 2, (FH - im.height * k) / 2, im.width * k, im.height * k); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, W, FH); }
+    else { c.fillStyle = g[2]; for (let x = 0; x < W; x += 2) { const h = 30 + Math.sin(x / 23) * 8 + Math.sin(x / 7) * 3; c.fillRect(x, H - h, 2, h + FH - H); } c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) if ((i * 7 + Math.floor(t * 2)) % 9) c.fillRect((i * 61) % W, (i * 37) % 80, 1, 1); }
     const ttl = P.title.name || 'RPG', sz = Math.min(22, (W - 20) / Math.max(1, [...ttl].length) * 1.05);
     c.font = FONT(sz); c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 4; c.strokeStyle = '#18161f'; c.strokeText(ttl, W / 2, 40); tx(c, ttl, W / 2, 40, '#ffe680', sz, 'center');
     if (P.title.sub) { c.font = FONT(10); c.lineWidth = 3; c.strokeText(P.title.sub, W / 2, 44 + sz + 4); tx(c, P.title.sub, W / 2, 44 + sz + 4, '#ffffff', 10, 'center'); }
@@ -1235,10 +1237,10 @@ const ENG = (() => {
   // 天気・画面の色・タイマー
   const drawFx = c => {
     const wt = st.weather || 'none';
-    if (wt === 'rain' || wt === 'storm') { const n = wt === 'storm' ? 140 : 70; c.fillStyle = 'rgba(180,200,255,.6)'; for (let i = 0; i < n; i++) { const y = (i * 37 + t * (wt === 'storm' ? 300 : 200) + i * 13) % (H + 16) - 8, x = ((i * 53) % W - y * 0.25 + W * 2) % W; c.fillRect(x, y, 1, 5); } }
-    if (wt === 'snow') { c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 50; i++) { const y = (i * 29 + t * 25 * (1 + (i % 3) * 0.3)) % (H + 4) - 2, x = ((i * 61 + Math.sin(t + i) * 6) % W + W) % W; c.fillRect(x, y, 2, 2); } }
-    if (tintC[3] > 0.005) { c.fillStyle = `rgba(${tintC[0] | 0},${tintC[1] | 0},${tintC[2] | 0},${tintC[3]})`; c.fillRect(-10, -10, W + 20, H + 20); }
-    if (wt === 'storm' && Math.floor(t * 0.7) % 7 === 0 && (t * 0.7) % 1 < 0.08) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-10, -10, W + 20, H + 20); }
+    if (wt === 'rain' || wt === 'storm') { const n = wt === 'storm' ? 140 : 70; c.fillStyle = 'rgba(180,200,255,.6)'; for (let i = 0; i < n; i++) { const y = (i * 37 + t * (wt === 'storm' ? 300 : 200) + i * 13) % (FH + 16) - 8, x = ((i * 53) % W - y * 0.25 + W * 2) % W; c.fillRect(x, y, 1, 5); } }
+    if (wt === 'snow') { c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 50; i++) { const y = (i * 29 + t * 25 * (1 + (i % 3) * 0.3)) % (FH + 4) - 2, x = ((i * 61 + Math.sin(t + i) * 6) % W + W) % W; c.fillRect(x, y, 2, 2); } }
+    if (tintC[3] > 0.005) { c.fillStyle = `rgba(${tintC[0] | 0},${tintC[1] | 0},${tintC[2] | 0},${tintC[3]})`; c.fillRect(-10, -10, W + 20, FH + 20); }
+    if (wt === 'storm' && Math.floor(t * 0.7) % 7 === 0 && (t * 0.7) % 1 < 0.08) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-10, -10, W + 20, FH + 20); }
     if (st.timer) { const s = Math.max(0, Math.ceil(st.timer.t)), txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; winBox(c, W - 52, 4, 48, 18); tx(c, txt, W - 28, 8, '#ffffff', 10, 'center'); }
   };
   // ミニマップ: タイルの 平均の 色で 1マス 1ドットの 絵を つくり、まわりを 2ばいで 右上に かく
@@ -1268,10 +1270,10 @@ const ENG = (() => {
     const c = cx; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
     const sx = shakeT > 0 ? (Math.random() - 0.5) * 6 : 0, sy = shakeT > 0 ? (Math.random() - 0.5) * 4 : 0;
     if (mode === 'map' && map) {
-      const fr = Math.floor(t * 2.5), b = bx; b.setTransform(K, 0, 0, K, 0, 0); b.imageSmoothingEnabled = false; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
+      const fr = Math.floor(t * 2.5), b = bx; b.setTransform(K, 0, 0, K, 0, 0); b.imageSmoothingEnabled = false; b.fillStyle = '#000'; b.fillRect(0, 0, W, FH);
       const rpx = (pl.x - DX[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS, rpy = (pl.y - DY[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS;
       const mw = map.w * TS, mh = map.h * TS, camX = cam[0] = mw <= W ? (mw - W) / 2 : Math.max(0, Math.min(mw - W, rpx + 8 - W / 2)), camY = cam[1] = mh <= H ? (mh - H) / 2 : Math.max(0, Math.min(mh - H, rpy + 8 - H / 2));
-      const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS)), x1 = Math.min(map.w, x0 + VW + 2), y1 = Math.min(map.h, y0 + VH + 2);
+      const x0 = Math.max(0, Math.floor(camX / TS)), y0 = Math.max(0, Math.floor(camY / TS)), x1 = Math.min(map.w, x0 + VW + 2), y1 = Math.min(map.h, y0 + Math.ceil(FH / TS) + 2);
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = tileAt0(map, x, y, fr); if (a) b.drawImage(a, Math.round(x * TS - camX), Math.round(y * TS - camY), TS, TS); const u = map.L1[y * map.w + x]; if (u && TILES[u] && !TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY), TS, TS); }
       const ch = evs.filter(e => e.pg && !e.gone && e.pg.spr && e.pg.spr !== 'none').map(e => { const ex = (e.x - DX[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ey = (e.y - DY[e.dir] * (e.moving ? 1 - e.mv : 0)) * TS, ob = e.pg.spr.startsWith('o:'); return { y: ey + (e.pg.pri === 'above' ? 1000 : blocks(e) ? 0 : -100), f: () => e.pg.spr.startsWith('en:') ? drawEnSpr(b, e.pg.spr.slice(3), ex - camX, ey - camY) : drawSprite(b, e.pg.spr, ex - camX, ey - camY - (ob ? 0 : 2), e.dir, e.moving ? (e.mv < 0.5 ? 1 + (e.x + e.y) % 2 : 0) : ob ? Math.floor(t * 1.5) : e.pg.step ? [1, 0, 2, 0][Math.floor(t * 5) % 4] : 0, P) }; });
       const lead = st.party.map(m => stat(m).spr).find(Boolean) || 'c:hero';
@@ -1283,14 +1285,14 @@ const ENG = (() => {
       if (dbg.showEv && opts.test) { b.save(); b.lineWidth = 1; evs.forEach(e => { if (e.gone || e.ev.mev) return; const on = !!e.pg; b.strokeStyle = on ? (Math.floor(t * 3) % 2 ? '#ffe14a' : '#ff9a2a') : 'rgba(160,160,160,.7)'; b.strokeRect(Math.round(e.x * TS - camX) + 0.5, Math.round(e.y * TS - camY) + 0.5, TS - 1, TS - 1); }); b.restore(); }
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const u = map.L1[y * map.w + x]; if (u && TILES[u] && TILES[u].over) b.drawImage(tileCv(u, fr), Math.round(x * TS - camX), Math.round(y * TS - camY), TS, TS); }
       if (st.flying) { b.fillStyle = 'rgba(0,0,0,0.3)'; b.fillRect(Math.round(rpx - camX + 3), Math.round(rpy - camY + 12), 10, 3); drawSprite(b, 'o:air', rpx - camX, rpy - camY - 10 - Math.round(Math.sin(t * 3)), pl.dir, Math.floor(t * 3), P); }
-      c.drawImage(buf, 0, 0, W * K, H * K, sx * S, sy * S, cv.width, cv.height);
+      c.drawImage(buf, 0, 0, W * K, FH * K, sx * S, sy * S, W * S, FH * S);
     }
     c.setTransform(S, 0, 0, S, sx * S, sy * S);
     if (mode === 'map' && map) { const nw = performance.now(); mapFx = mapFx.filter(f => nw - f.t0 < 900); for (const f of mapFx) { const g = f.tg, gx = (g.x - DX[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS, gy = (g.y - DY[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS; drawFxImg(c, f.im, (nw - f.t0) / 900, gx - cam[0] + 8, gy - cam[1] + 2, f.sz); } drawFx(c); }
     if (mode === 'battle' && B) drawBattle(c);
     if (mode === 'title') drawTitle(c);
-    if (mode === 'gameover') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); tx(c, 'GAME OVER', W / 2, H / 2 - 12, '#ff4a4a', 20, 'center'); }
-    if (mode === 'end') { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); const k = Math.min(1, (performance.now() - endT) / 1500); c.globalAlpha = k; const L = wrap(endText, W - 30, 12); L.forEach((l, i) => tx(c, l, W / 2, H / 2 - L.length * 9 + i * 18, '#ffffff', 12, 'center')); c.globalAlpha = 1; }
+    if (mode === 'gameover') { c.fillStyle = '#000'; c.fillRect(0, 0, W, FH); tx(c, 'GAME OVER', W / 2, H / 2 - 12, '#ff4a4a', 20, 'center'); }
+    if (mode === 'end') { c.fillStyle = '#000'; c.fillRect(0, 0, W, FH); const k = Math.min(1, (performance.now() - endT) / 1500); c.globalAlpha = k; const L = wrap(endText, W - 30, 12); L.forEach((l, i) => tx(c, l, W / 2, H / 2 - L.length * 9 + i * 18, '#ffffff', 12, 'center')); c.globalAlpha = 1; }
     if (pic && pic.im) { const im = pic.im, k = Math.min(W / im.width, H / im.height); c.save(); c.globalAlpha = pic.a; c.imageSmoothingEnabled = true; c.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); c.restore(); }
     if (mode === 'map' && map && st && miniOn()) drawMini(c);
     if (autoT && performance.now() - autoT < 1400) tx(c, '💾 オートセーブ', 6, 5, '#ffffff', 8);
@@ -1298,8 +1300,8 @@ const ENG = (() => {
     UI.forEach(u => u.draw && u.draw(c));
     if (mode === 'battle' && B) drawFxB(c);
     if (achPop && performance.now() - achPop.t < 2600) { winBox(c, 30, 4, W - 60, 22); tx(c, '★ じっせき たっせい！ ' + achPop.n, W / 2, 11, '#ffe680', 9, 'center'); }
-    if (flashA > 0) { c.fillStyle = `rgba(255,255,255,${flashA})`; c.fillRect(-10, -10, W + 20, H + 20); }
-    if (fadeA > 0) { c.fillStyle = `rgba(0,0,0,${fadeA})`; c.fillRect(-10, -10, W + 20, H + 20); }
+    if (flashA > 0) { c.fillStyle = `rgba(255,255,255,${flashA})`; c.fillRect(-10, -10, W + 20, FH + 20); }
+    if (fadeA > 0) { c.fillStyle = `rgba(0,0,0,${fadeA})`; c.fillRect(-10, -10, W + 20, FH + 20); }
   };
   const update = dt => {
     if (st && mode !== 'title' && mode !== 'gameover') st.pt = (st.pt || 0) + dt;
@@ -1359,13 +1361,20 @@ const ENG = (() => {
   };
   let loopErr = 0;
   const loop = now => { if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; try { padPoll(); update(dt); render(); } catch (e) { console.error(e); if (!loopErr++ && opts.test && typeof toast === 'function') toast('⚠ エラー: ' + ((e && e.message) || e)); } raf = requestAnimationFrame(loop); };
-  const fit = () => { const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1); let w = box.width, h = w * H / W; if (h > box.height) { h = box.height; w = h * W / H; } cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W; };
+  const fit = () => {
+    const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1); let w = box.width, h = w * H0 / W, fh = H0, uh = H0;
+    // たて長なら 画面いっぱいに ひろげて、パッドの ぶんだけ まどを 上に よせる
+    if (box.height > h * 1.08 && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
+    else if (h > box.height) { h = box.height; w = h * W / H0; }
+    if (fh !== FH || uh !== H) { FH = fh; H = uh; VH = Math.ceil(FH / TS); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false; }
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W;
+  };
 
   return {
     W, H,
     start: async (proj, el, o = {}) => {
       P = proj; opts = o; alive = true; fast = false; waiters = []; held.clear(); UI = []; B = null; fadeA = 0; flashA = 0; mode = 'title';
-      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); buf = mkc(W * K, H * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
+      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); FH = H = H0; buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
       SC.clear(); EC.clear(); await loadImgs(P); try { await Promise.race([document.fonts.load('10px "DotGothic16"', 'あア'), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
       last = performance.now(); raf = requestAnimationFrame(loop);

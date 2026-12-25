@@ -186,10 +186,14 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .tprev canvas { width: 100%; max-width: 360px; display: block; margin: 0 auto; border-radius: 10px; image-rendering: pixelated; }
 
 /* プレイ画面 */
-#play { background: #000; display: grid; grid-template-rows: auto 1fr; padding: var(--st) var(--sr) var(--sb) var(--sl); touch-action: none; user-select: none; -webkit-user-select: none; }
-#gameBox { width: 100%; aspect-ratio: 15 / 11; max-height: calc(var(--H) * .62); display: flex; align-items: center; justify-content: center; }
+#play { background: #000; display: block; position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* ゲームは 画面いっぱい・パッドは 上に かさねる (すけて 見える) */
+#gameBox { position: absolute; top: var(--st); left: var(--sl); right: var(--sr); bottom: var(--sb); display: flex; align-items: flex-start; justify-content: center; }
 #gameBox canvas { image-rendering: pixelated; display: block; }
-#pad { display: flex; align-items: center; justify-content: space-between; padding: 10px 22px 18px; }
+#pad { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + 64px); display: flex; align-items: center; justify-content: space-between; padding: 0 18px; pointer-events: none; z-index: 2; }
+#pad > * { pointer-events: auto; }
+#dpad, .abtn { opacity: .55; }
+#dpad:active, .abtn.on { opacity: .8; }
 #dpad { width: 160px; height: 160px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); position: relative; touch-action: none; }
 .dp { background: #2c2d3e; color: #8a8cab; display: grid; place-items: center; font-size: 16px; pointer-events: none; }
 .dp.u { grid-area: 1 / 2; border-radius: 12px 12px 0 0; } .dp.l { grid-area: 2 / 1; border-radius: 12px 0 0 12px; } .dp.c { grid-area: 2 / 2; } .dp.r { grid-area: 2 / 3; border-radius: 0 12px 12px 0; } .dp.d { grid-area: 3 / 2; border-radius: 0 0 12px 12px; }
@@ -202,8 +206,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 #playHint { position: absolute; bottom: calc(var(--sb) + 4px); left: 0; right: 0; text-align: center; color: #fff5; font-size: 11px; pointer-events: none; }
 @media (orientation: landscape) {
   #play { grid-template-rows: 1fr; grid-template-columns: 1fr; }
-  #gameBox { position: absolute; inset: var(--st) 190px var(--sb); width: auto; max-height: none; aspect-ratio: auto; height: auto; }
-  #pad { position: absolute; inset: 0; padding: 0 calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px); pointer-events: none; }
+  #gameBox { inset: var(--st) var(--sr) var(--sb) var(--sl); align-items: center; }
+  #pad { position: absolute; inset: 0; bottom: 0; padding: 0 calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px); pointer-events: none; }
   #pad > * { pointer-events: auto; }
   #ab { flex-direction: column-reverse; transform: none; gap: 18px; }
   #bA { margin: 0 0 0 30px; }
