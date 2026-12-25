@@ -456,3 +456,14 @@ body.solo #playFast { left: calc(var(--sl) + 14px); }
 #play.stickA #dpad, #play.stickA:not(.stickB) #bB { display: none; }
 #play.stickA #bA, #play.stickB #bB { pointer-events: auto; }
 #play.stickA:not(.stickB) #bA { margin-top: 0; }
+
+.btpt { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
+.btpth { display: flex; align-items: center; justify-content: space-between; font-size: 12px; opacity: .85; }
+.btm { display: flex; gap: 6px; align-items: center; }
+.btm select { flex: 1; min-width: 0; }
+.btm input { width: 52px; }
+.btm label { display: flex; gap: 3px; align-items: center; font-size: 12px; white-space: nowrap; }
+.btest .btm button, .btest .btpt > button { margin-left: 0; }
+.btest .btm select.inp { width: auto; flex: 1; }
+.btest .btm input.inp { width: 52px; }
+.btest .btpth button { margin-left: auto; }

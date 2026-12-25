@@ -781,7 +781,10 @@ namespace RPGAtelier
         // 戦闘だけの テスト (エディタの 敵から)
         async Task BattleTest(List<string> ids, bool boss, int lv)
         {
-            st = NewGame(); if (lv > 0) foreach (var m in Party) { m["lv"] = Math.Max(1, Math.Min(99, lv)); m["exp"] = ExpFor(m["lv"].I, m); }
+            st = NewGame();
+            var bp = P["btParty"].Items.Where(q => A(q["a"].S) != null).Take(PMax).ToList();   // 自由に くんだ パーティ (Web版と おなじ)
+            if (bp.Count > 0) { var l = JV.Arr(); foreach (var q in bp) l.Add(NewMember(q["a"].S, Math.Max(1, Math.Min(99, q["lv"].I > 0 ? q["lv"].I : 1)))); st["party"] = l; }
+            else if (lv > 0) foreach (var m in Party) { m["lv"] = Math.Max(1, Math.Min(99, lv)); m["exp"] = ExpFor(m["lv"].I, m); }
             LoadMap(P["start"]["map"].S, P["start"]["x"].I, P["start"]["y"].I, 0); mode = "map"; busy = true;
             for (; ; )
             {

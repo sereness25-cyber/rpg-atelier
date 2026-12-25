@@ -1220,7 +1220,9 @@ const ENG = (() => {
   };
   // 戦闘だけの テスト (データの 敵から)
   const battleTest = async bt => {
-    st = newGame(); if (bt.lv) st.party.forEach(m => { m.lv = Math.max(1, Math.min(99, bt.lv | 0)); m.exp = expFor(m.lv, m); });
+    st = newGame();
+    if (bt.party && bt.party.length) { const pt = bt.party.map(q => newMember(q.a, Math.max(1, Math.min(99, q.lv | 0 || 1)))).filter(Boolean); if (pt.length) st.party = pt; }   // 自由に くんだ パーティ
+    else if (bt.lv) st.party.forEach(m => { m.lv = Math.max(1, Math.min(99, bt.lv | 0)); m.exp = expFor(m.lv, m); });
     const full = () => st.party.forEach(m => { const t2 = stat(m); m.hp = t2.hp; m.mp = t2.mp; m.ail = null; });
     loadMap(st.map, st.x, st.y, st.dir); mode = 'map'; busy = true;
     for (;;) {

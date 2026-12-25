@@ -269,6 +269,37 @@ namespace RPGAtelier.Tools
         }
 
         int btN = 1, btLv = 1;
+        // 戦闘テストの パーティを 自由に くむ (Web版と おなじ P.btParty に おぼえる)
+        void BtPartyGUI()
+        {
+            var acts = P["actors"].Items; if (acts.Count == 0) return;
+            int pmax = Mathf.Clamp(P["pmax"].I > 0 ? P["pmax"].I : 4, 1, 6);
+            if (!P["btParty"].IsArr) { Do(() => { var l = JV.Arr(); int lv0 = 1; foreach (var a in acts) if (P["party"].Items.Any(x => x.S == a["id"].S)) lv0 = Mathf.Max(lv0, a["lv"].I); foreach (var id in P["party"].Items.Take(pmax)) { var q = JV.Obj(); q["a"] = id.S; q["lv"] = lv0; l.Add(q); } if (l.Count == 0) { var q = JV.Obj(); q["a"] = acts[0]["id"].S; q["lv"] = 1; l.Add(q); } P["btParty"] = l; dirty = true; }); return; }
+            var pt = P["btParty"].Items; var names = acts.Select(a => a["name"].S).ToArray();
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.Label($"なかま ({pt.Count}/{pmax}人)", EditorStyles.miniBoldLabel); GUILayout.FlexibleSpace();
+                    GUILayout.Label("みんな Lv", GUILayout.Width(60)); btLv = Mathf.Clamp(EditorGUILayout.IntField(btLv, GUILayout.Width(36)), 1, 99);
+                    if (GUILayout.Button("そろえる", GUILayout.Width(64))) { int v = btLv; Do(() => { foreach (var q in pt) q["lv"] = v; dirty = true; }); }
+                }
+                for (int i = 0; i < pt.Count; i++)
+                {
+                    var q = pt[i]; int ci = acts.FindIndex(a => a["id"].S == q["a"].S); int idx = i;
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        int ni = EditorGUILayout.Popup(Mathf.Max(0, ci), names);
+                        if (ni != ci) { var nid = acts[ni]["id"].S; if (pt.Any(z => z != q && z["a"].S == nid)) ShowNotification(new GUIContent("その なかまは もう いるよ")); else Set(q, "a", nid); }
+                        GUILayout.Label("Lv", GUILayout.Width(18)); int lv = Mathf.Clamp(EditorGUILayout.IntField(Mathf.Max(1, q["lv"].I), GUILayout.Width(36)), 1, 99); if (lv != q["lv"].I) Set(q, "lv", lv);
+                        if (i > 0 && GUILayout.Button("▲", GUILayout.Width(24))) Do(() => { var t = pt[idx - 1]; pt[idx - 1] = pt[idx]; pt[idx] = t; dirty = true; });
+                        if (pt.Count > 1 && GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { pt.RemoveAt(idx); dirty = true; });
+                    }
+                }
+                var free = acts.FirstOrDefault(a => !pt.Any(z => z["a"].S == a["id"].S));
+                if (pt.Count < pmax && free != null && GUILayout.Button("＋ なかまを くわえる")) { var fid = free["id"].S; int lv = pt.Count > 0 ? pt[pt.Count - 1]["lv"].I : 1; Do(() => { var q = JV.Obj(); q["a"] = fid; q["lv"] = lv; pt.Add(q); dirty = true; }); }
+            }
+        }
         void EnemyForm(JV e)
         {
             TextF("名前", e, "name");
@@ -276,9 +307,9 @@ namespace RPGAtelier.Tools
             {
                 GUILayout.Label("⚔ 戦闘だけ テスト", EditorStyles.boldLabel, GUILayout.Width(120));
                 GUILayout.Label("数", GUILayout.Width(18)); btN = EditorGUILayout.IntPopup(btN, new[] { "1", "2", "3" }, new[] { 1, 2, 3 }, GUILayout.Width(40));
-                GUILayout.Label("なかまの Lv", GUILayout.Width(70)); btLv = Mathf.Clamp(EditorGUILayout.IntField(btLv, GUILayout.Width(40)), 1, 99);
                 if (GUILayout.Button("▶ たたかう", GUILayout.Width(90))) { var id = e["id"].S; int n = e["big"].B ? 1 : btN, lv = btLv; Do(() => TestPlayAt($"battle:{id},{n},{lv}")); }
             }
+            BtPartyGUI();
             int tb = TabBar("enemies", new[] { "👾 きほん", "⚔ たたかい", "🔥 属性", "🎁 おとす", "🤝 仲間に なる" });
             if (tb == 0)
             {
