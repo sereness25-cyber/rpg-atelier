@@ -249,7 +249,7 @@ const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wo
 const WTC = { blue: ['8,12,40', '#ffffff'], black: ['12,12,14', '#d8d8d8'], wood: ['72,44,22', '#f0c890'], pink: ['96,32,74', '#ffc8e4'], green: ['14,52,32', '#b8f0c0'], sky: ['22,72,132', '#e6f6ff'], gold: ['22,16,42', '#ffd860'] };
 // 作品の 画面の 向き
 const PADS = [['s', '小さめ'], ['m', 'ふつう'], ['l', '大きめ']];
-const padStyle = (el, P) => { const vw = Math.min(innerWidth, innerHeight > innerWidth ? innerWidth : 9999), fitS = innerHeight > innerWidth ? (vw - 44) / 330 : 9; el.style.setProperty('--padS', Math.min(fitS, { s: 0.8, l: 1.25 }[P.padS] || 1).toFixed(3)); el.style.setProperty('--padA', (P.padA == null ? 55 : P.padA) / 100); };
+const padStyle = (el, P) => { el.classList.toggle('nopad', !P.vpad); const hi = el.querySelector('#playHint'); if (hi) hi.textContent = P.vpad ? 'A=しらべる・けってい　B=メニュー・もどる' : 'さわって あるく・えらぶ　2本指 / ながおし / ≡ = メニュー・もどる'; const vw = Math.min(innerWidth, innerHeight > innerWidth ? innerWidth : 9999), fitS = innerHeight > innerWidth ? (vw - 44) / 330 : 9; el.style.setProperty('--padS', Math.min(fitS, { s: 0.8, l: 1.25 }[P.padS] || 1).toFixed(3)); el.style.setProperty('--padA', (P.padA == null ? 55 : P.padA) / 100); };
 const ORIENTS = [['', 'おまかせ (スマホの 向きに あわせる)'], ['port', '📱 たて向き'], ['land', '🖥 よこ向き']];
 const EXM = ['', '♪', 'anger', 'tear', '！', 'sweat', 'blush', '…', '♪', '…', '…', '…', 'sweat', 'anger', '！', '♪'];
 const EXN = ['ふつう', 'わらう', 'おこる', 'なく', 'おどろく', 'こまる', 'てれる', 'むっ', 'ウインク', 'よこめ', 'しらけ', '目をとじる', '青ざめる', 'いたい', 'さけぶ', 'にやり'];

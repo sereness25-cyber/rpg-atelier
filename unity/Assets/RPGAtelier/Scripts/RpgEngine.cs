@@ -124,7 +124,7 @@ namespace RPGAtelier
         readonly HashSet<string> padNow = new HashSet<string>(), padOld = new HashSet<string>();
         void PollPad()
         {
-            Pad.Read(padNow); ReadTouch(padNow);
+            if (!P["noCtrl"].B) Pad.Read(padNow); ReadTouch(padNow); ReadGesture();
             foreach (var k in padNow) if (!padOld.Contains(k)) { if (k == "fast") ToggleFast(); else Down(k); }
             foreach (var k in padOld) if (!padNow.Contains(k) && k != "fast") Up(k);
             padOld.Clear(); padOld.UnionWith(padNow);
@@ -152,8 +152,12 @@ namespace RPGAtelier
             }
             if (!pl.moving && !busy && UI.Count == 0 && waiters.Count == 0)
             {
-                var ks = new[] { "down", "left", "right", "up" }; int d = Array.FindIndex(ks, k => held.Contains(k)); if (d >= 0) TryMove(d);
+                var ks = new[] { "down", "left", "right", "up" }; int d = Array.FindIndex(ks, k => held.Contains(k));
+                if (d >= 0) { tpath.Clear(); tgoal = null; TryMove(d); }
+                else if (tpath.Count > 0) { int nd = tpath[0]; tpath.RemoveAt(0); int ox = pl.x, oy = pl.y; TryMove(nd); if (!pl.moving && pl.x == ox && pl.y == oy) { tpath.Clear(); if (!busy) tgoal = null; } }
+                else if (tgoal != null) { var g = tgoal.Value; tgoal = null; if (g.z == 1) { for (int i = 0; i < 4; i++) if (pl.x + DX[i] == g.x && pl.y + DY[i] == g.y) { pl.dir = i; st["dir"] = i; } MapKey("a"); } }
             }
+            else if (busy || UI.Count > 0) tpath.Clear();
             // 画面の色・タイマー・並列処理
             var tg = TINTS.TryGetValue(st["tint"].S, out var tt) ? tt : TINTS["normal"];
             for (int i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Mathf.Min(1, dt * 4);
@@ -284,7 +288,7 @@ namespace RPGAtelier
             float rpx = (pl.x - DX[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS, rpy = (pl.y - DY[pl.dir] * (pl.moving ? 1 - pl.mv : 0)) * TS;
             float mw = mw0 * TS, mh = mh0 * TS;
             float camX = mw <= W ? (mw - W) / 2 : Mathf.Max(0, Mathf.Min(mw - W, rpx + 8 - W / 2f));
-            float camY = mh <= H ? (mh - H) / 2 : Mathf.Max(0, Mathf.Min(mh - H, rpy + 8 - H / 2f));
+            float camY = mh <= H ? (mh - H) / 2 : Mathf.Max(0, Mathf.Min(mh - H, rpy + 8 - H / 2f)); camXs = camX; camYs = camY;
             int x0 = Mathf.Max(0, Mathf.FloorToInt(camX / TS)), y0 = Mathf.Max(0, Mathf.FloorToInt(camY / TS)), x1 = Mathf.Min(mw0, x0 + VW + 2), y1 = Mathf.Min(mh0, y0 + VH + 2);
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
                 {

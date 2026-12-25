@@ -152,7 +152,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
+<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・もどる">≡</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
@@ -164,6 +164,7 @@ const PLAYER_JS = `(${(() => {
     dp.addEventListener('pointermove', e => { if (dp.hasPointerCapture(e.pointerId)) set(at(e)); });
     const end = () => set(null); dp.addEventListener('pointerup', end); dp.addEventListener('pointercancel', end);
     [['#bA', 'a'], ['#bB', 'b']].forEach(([s, k]) => { const b = el.querySelector(s); b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); ENG.down(k); if (navigator.vibrate) navigator.vibrate(8); }); const u = () => { b.classList.remove('on'); ENG.up(k); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('pointerleave', u); });
+    { const mb = el.querySelector('#playMenu'); if (mb) { mb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ENG.down('b'); }); const u2 = () => ENG.up('b'); mb.addEventListener('pointerup', u2); mb.addEventListener('pointercancel', u2); } }
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
   window.Pad = Pad; window.showScr = window.showScr || showScr;

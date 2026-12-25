@@ -271,6 +271,9 @@ body.solo #playX { display: none; }
 body.solo #playDbg { display: none; }
 #playFast { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 106px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 15px; z-index: 5; }
 #playFast.on { background: #ffe68088; color: #000; }
+#playMenu { display: none; position: absolute; bottom: calc(var(--sb) + 22px); right: calc(var(--sr) + 14px); width: 48px; height: 48px; border-radius: 50%; border: 0; background: #0008; color: #fff; font-size: 24px; z-index: 5; box-shadow: 0 0 0 2px #fff4; }
+#play.nopad #pad { display: none; }
+#play.nopad #playMenu { display: block; }
 body.solo #playFast { left: calc(var(--sl) + 14px); }
 @media (orientation: landscape) { #playFast { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 106px); } body.solo #playFast { right: calc(var(--sr) + 14px); } }
 @media (orientation: landscape) { #playDbg { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 60px); } }

@@ -13,7 +13,7 @@ namespace RPGAtelier
     public class Mover { public int x, y, dir; public float mv; public bool moving; }
     public class Pl : Mover { public bool noArr; }
     public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone, paraRun; public int ri, rt; }
-    public class UIEl { public Action draw; public int hi = -1; }
+    public class UIEl { public Action draw; public int hi = -1; public Func<float, float, int> hit; public Action<int> pick; }
     public class Stat { public string name = "?", spr = "", face = ""; public JV mon; public int hp, mp, atk, def, spd; }
 
     public partial class RpgEngine : MonoBehaviour

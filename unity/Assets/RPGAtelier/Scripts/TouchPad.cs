@@ -8,13 +8,14 @@ namespace RPGAtelier
     public partial class RpgEngine
     {
         static bool TouchOn => Application.isMobilePlatform;
+        bool VPad => TouchOn && P != null && P["vpad"].B;   // 画面パッド (オフ = さわって あそぶ)
         static Texture2D circleTex;
         float PadScale => P == null ? 1 : P["padS"].S == "s" ? 0.8f : P["padS"].S == "l" ? 1.25f : 1f;
         float PadAlpha => P == null || !P.Has("padA") || P["padA"].IsNull ? 0.55f : Mathf.Clamp(P["padA"].I, 15, 100) / 100f;
         float PadU => Mathf.Min(Screen.width, Screen.height) / 390f;
         static bool Portrait => Screen.height > Screen.width;
         // たて向きで パッドが しめる 下の 高さ (この ぶん ゲームを 上に よせる)
-        float PadZone => TouchOn && Portrait ? (64 + 170 * PadScale) * PadU : 0;
+        float PadZone => TouchOn && Portrait ? (VPad ? (64 + 170 * PadScale) * PadU : 76 * PadU) : 0;
         Rect DpadR { get { float u = PadU, s = 160 * u * PadScale; return Portrait ? new Rect(18 * u, Screen.height - 64 * u - s, s, s) : new Rect(16 * u, (Screen.height - s) / 2, s, s); } }
         Rect BtnR(bool a)
         {
@@ -24,7 +25,7 @@ namespace RPGAtelier
         }
         void ReadTouch(HashSet<string> now)
         {
-            if (!TouchOn) return;
+            if (!VPad) return;
             var dp = DpadR;
             for (int i = 0; i < Input.touchCount; i++)
             {
@@ -38,6 +39,7 @@ namespace RPGAtelier
         void DrawTouchPad()
         {
             if (!TouchOn) return;
+            if (!VPad) { DrawMenuBtn(); return; }
             if (circleTex == null) { int n = 64; circleTex = new Texture2D(n, n); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)); circleTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d))); } circleTex.Apply(); }
             float al = PadAlpha; var dp = DpadR; float t3 = dp.width / 3;
             GUI.color = new Color(0.17f, 0.18f, 0.24f, al);
@@ -53,6 +55,72 @@ namespace RPGAtelier
                 GUI.color = Color.white; GUI.Label(r, a ? "A" : "B", bs);
             }
             GUI.color = Color.white;
+        }
+    
+        // ---------- さわって あそぶ (画面パッドが オフの とき) ----------
+        float camXs, camYs; readonly List<int> tpath = new List<int>(); Vector3Int? tgoal;   // z = 1 なら ついたら しらべる
+        readonly Dictionary<int, (Vector2 p, float t, bool mv, bool lp)> tch = new Dictionary<int, (Vector2, float, bool, bool)>(); bool tch2;
+        Rect MenuBtnR { get { float u = PadU, d = 48 * u; return new Rect(Screen.width - 14 * u - d, Screen.height - 22 * u - d, d, d); } }
+        void DrawMenuBtn()
+        {
+            if (circleTex == null) return; var r = MenuBtnR; GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(r, circleTex); GUI.color = Color.white;
+            var bs = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(r.height * 0.5f) }; bs.normal.textColor = Color.white; GUI.Label(r, "≡", bs);
+        }
+        void Press(string k) { Down(k); Up(k); }
+        void ReadGesture()
+        {
+            if (!TouchOn || VPad) return;
+            if (circleTex == null) { int n = 64; circleTex = new Texture2D(n, n); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)); circleTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d))); } circleTex.Apply(); }
+            float now = Time.unscaledTime;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i); var p = new Vector2(t.position.x, Screen.height - t.position.y);
+                if (t.phase == TouchPhase.Began)
+                {
+                    if (MenuBtnR.Contains(p)) { Press("b"); continue; }
+                    tch[t.fingerId] = (p, now, false, false); if (tch.Count == 2) { tch2 = true; Press("b"); }
+                }
+                else if (!tch.TryGetValue(t.fingerId, out var s0)) continue;
+                else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
+                {
+                    if (Vector2.Distance(p, s0.p) > 14 * PadU) s0.mv = true;
+                    if (!s0.mv && !s0.lp && now - s0.t > 0.55f && tch.Count == 1) { s0.lp = true; Press("b"); }
+                    tch[t.fingerId] = s0;
+                }
+                else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                {
+                    tch.Remove(t.fingerId); if (tch2) { if (tch.Count == 0) tch2 = false; continue; } if (s0.lp || t.phase == TouchPhase.Canceled) continue;
+                    var dv = p - s0.p;
+                    if (dv.magnitude > 24 * PadU) { int d = Mathf.Abs(dv.x) > Mathf.Abs(dv.y) ? (dv.x < 0 ? 1 : 2) : (dv.y < 0 ? 3 : 0); if (mode == "map" && !busy && UI.Count == 0 && waiters.Count == 0) { tpath.Clear(); tpath.Add(d); tgoal = null; } else Press(new[] { "down", "left", "right", "up" }[d]); continue; }
+                    TapAt((p.x - Gfx.OX) / Gfx.S, (p.y - Gfx.OY) / Gfx.S);
+                }
+            }
+        }
+        void TapAt(float px, float py)
+        {
+            var top = UI.Count > 0 ? UI[UI.Count - 1] : null;
+            if (waiters.Count > 0 || UI.Count > 0 || busy || mode != "map")
+            {
+                if (top != null && top.hit != null && waiters.Count > 0) { int r = top.hit(px, py); if (r >= 0) { top.pick?.Invoke(r); Press("a"); return; } if (r == -2) { Press("b"); return; } return; }
+                Press("a"); return;
+            }
+            if (map == null) return;
+            int tx = Mathf.FloorToInt((px + camXs) / TS), ty = Mathf.FloorToInt((py + camYs) / TS), mw = map["w"].I, mh = map["h"].I;
+            if (tx < 0 || ty < 0 || tx >= mw || ty >= mh) return;
+            if (tx == pl.x && ty == pl.y) { MapKey("a"); return; }
+            bool target = EvAt(tx, ty).Count > 0 || !Pass(tx, ty, null), near = Mathf.Abs(tx - pl.x) + Mathf.Abs(ty - pl.y) == 1;
+            if (near && target) { tpath.Clear(); tgoal = new Vector3Int(tx, ty, 1); return; }
+            var prev = new Dictionary<int, int> { [pl.y * mw + pl.x] = -1 }; var q = new List<Vector2Int> { new Vector2Int(pl.x, pl.y) }; Vector2Int? end = null;
+            bool IsG(int x, int y) => target ? Mathf.Abs(x - tx) + Mathf.Abs(y - ty) == 1 : x == tx && y == ty;
+            for (int qi = 0; qi < q.Count && qi < 4000; qi++)
+            {
+                var c = q[qi]; if (IsG(c.x, c.y)) { end = c; break; }
+                for (int d = 0; d < 4; d++) { int nx = c.x + DX[d], ny = c.y + DY[d], k = ny * mw + nx; if (nx < 0 || ny < 0 || nx >= mw || ny >= mh || prev.ContainsKey(k) || !Pass(nx, ny, null)) continue; prev[k] = d; q.Add(new Vector2Int(nx, ny)); }
+            }
+            if (end == null) { AU.SE("buzz"); return; }
+            tpath.Clear(); int ex = end.Value.x, ey = end.Value.y;
+            while (!(ex == pl.x && ey == pl.y)) { int d = prev[ey * mw + ex]; tpath.Insert(0, d); ex -= DX[d]; ey -= DY[d]; }
+            tgoal = new Vector3Int(tx, ty, target ? 1 : 0);
         }
     }
 }

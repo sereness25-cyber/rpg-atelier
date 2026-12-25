@@ -14,6 +14,39 @@ const ENG = (() => {
   const emit = k => { if (waiters.length) { waiters.shift()[0](k); return; } if (mode === 'map' && !busy && !UI.length) mapKey(k); };
   const down = k => { AU.unlock(); if (held.has(k)) return; held.add(k); emit(k); if (['up', 'down', 'left', 'right'].includes(k)) { clearTimeout(rep); rep = setTimeout(function r() { if (held.has(k) && waiters.length) emit(k); rep = setTimeout(r, 110); }, 360); } };
   const up = k => { held.delete(k); };
+  // タッチ操作: さわった ところへ あるく / まどの 行を えらぶ / スワイプで 1マス / 2本指・ながおしで B
+  let tpath = [], tgoal = null;
+  const press = k => { down(k); setTimeout(() => up(k), 60); };
+  const walkTo = (tx, ty) => {
+    if (tx === pl.x && ty === pl.y) { mapKey('a'); return; }
+    const near = Math.abs(tx - pl.x) + Math.abs(ty - pl.y) === 1, target = evAt(tx, ty).length > 0 || !pass(tx, ty, null);
+    if (near && target) { tgoal = { x: tx, y: ty, act: true }; tpath = []; return; }
+    // さがす (はばゆうせん)
+    const Wm = map.w, prev = new Map(), q = [[pl.x, pl.y]], goals = target ? [0, 1, 2, 3].map(i => [tx - DX[i], ty - DY[i]]) : [[tx, ty]], isG = (x, y) => goals.some(g => g[0] === x && g[1] === y); prev.set(pl.y * Wm + pl.x, -1); let end = null;
+    for (let qi = 0; qi < q.length && qi < 4000; qi++) { const [cx0, cy0] = q[qi]; if (isG(cx0, cy0) && !(cx0 === pl.x && cy0 === pl.y && !target)) { end = [cx0, cy0]; break; } for (let d = 0; d < 4; d++) { const nx = cx0 + DX[d], ny = cy0 + DY[d], k = ny * Wm + nx; if (prev.has(k) || !(dbg.thru ? nx >= 0 && ny >= 0 && nx < map.w && ny < Wm * 0 + map.h : pass(nx, ny, null))) continue; prev.set(k, d); q.push([nx, ny]); } }
+    if (!end) { AU.se('buzz'); return; }
+    const path = []; let [ex, ey] = end; while (!(ex === pl.x && ey === pl.y)) { const d = prev.get(ey * Wm + ex); path.unshift(d); ex -= DX[d]; ey -= DY[d]; }
+    tpath = path; tgoal = { x: tx, y: ty, act: target };
+  };
+  const tapAt = (px, py) => {
+    AU.unlock();
+    const top = UI[UI.length - 1];
+    if (waiters.length || UI.length || busy || mode !== 'map') {
+      if (top && top.hit && waiters.length) { const r = top.hit(px, py); if (r >= 0) { top.sel = r; press('a'); return; } if (r === -2) { press('b'); return; } return; }
+      press('a'); return;
+    }
+    if (mode === 'map' && map) { const tx = Math.floor((px + cam[0]) / TS), ty = Math.floor((py + cam[1]) / TS); if (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h) walkTo(tx, ty); }
+  };
+  let tch = new Map(), tch2 = false, lpT = 0;
+  const tPos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * FH]; };
+  const onTDown = e => { if (e.target.closest && e.target.closest('button,#pad')) return; e.preventDefault(); tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (tch.size === 2) { tch2 = true; press('b'); } clearTimeout(lpT); if (tch.size === 1) lpT = setTimeout(() => { const s0 = tch.get(e.pointerId); if (s0 && !s0.mv) { s0.lp = true; press('b'); } }, 550); };
+  const onTMove = e => { const s0 = tch.get(e.pointerId); if (s0 && Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 14) { s0.mv = true; clearTimeout(lpT); } };
+  const onTUp = e => {
+    const s0 = tch.get(e.pointerId); tch.delete(e.pointerId); clearTimeout(lpT); if (!s0) return; if (tch2) { if (!tch.size) tch2 = false; return; } if (s0.lp) return;
+    const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+    if (Math.hypot(dx, dy) > 24) { const d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); if (mode === 'map' && !busy && !UI.length && !waiters.length) { tpath = [d]; tgoal = null; } else press(['down', 'left', 'right', 'up'][d]); return; }
+    const [px, py] = tPos(e); tapAt(px, py);
+  };
   const key = () => new Promise((ok, ng) => { if (!alive) return ng(QUIT); waiters.push([ok, ng]); });
   let fast = false;
   const sleep = ms => new Promise((ok, ng) => { if (!alive) return ng(QUIT); setTimeout(() => (alive ? ok() : ng(QUIT)), fast ? ms / 3 : ms); });
@@ -426,6 +459,8 @@ const ENG = (() => {
       const nr = Math.ceil(its.length / cols); if (u.off > 0) tx(c, '▲', x + w / 2, y - 2, '#ffffff', 7, 'center'); if (u.off + rows < nr) tx(c, '▼', x + w / 2, y + h - 7, '#ffffff', 7, 'center');
       if (o.help && its[u.sel] && its[u.sel].h) { winBox(c, 4, H - 26, W - 8, 22); tx(c, its[u.sel].h, 12, H - 20, '#ffffff', 9); }
     };
+    // タッチ: どの 行を さわったか (-2 = まどの そと)
+    u.hit = (px, py) => { if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 5) / 13), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
     UI.push(u);
     try {
       for (;;) {
@@ -1292,6 +1327,7 @@ const ENG = (() => {
       c.drawImage(buf, 0, 0, W * K, FH * K, sx * S, sy * S, W * S, FH * S);
     }
     c.setTransform(S, 0, 0, S, sx * S, sy * S);
+    if (mode === 'map' && map && tgoal && (tpath.length || tgoal.act)) { const gx = tgoal.x * TS - cam[0], gy = tgoal.y * TS - cam[1], k = (Math.sin(t * 8) + 1) / 2; c.strokeStyle = `rgba(255,230,120,${0.5 + k * 0.4})`; c.lineWidth = 1.5; c.strokeRect(gx + 1.5, gy + 1.5, TS - 3, TS - 3); }
     if (mode === 'map' && map) { const nw = performance.now(); mapFx = mapFx.filter(f => nw - f.t0 < 900); for (const f of mapFx) { const g = f.tg, gx = (g.x - DX[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS, gy = (g.y - DY[g.dir] * (g.moving ? 1 - g.mv : 0)) * TS; drawFxImg(c, f.im, (nw - f.t0) / 900, gx - cam[0] + 8, gy - cam[1] + 2, f.sz); } drawFx(c); }
     if (mode === 'battle' && B) drawBattle(c);
     if (mode === 'title') drawTitle(c);
@@ -1313,7 +1349,10 @@ const ENG = (() => {
     if (st && st.items && (gotT += dt) > 0.5) { gotT = 0; markGot(); if (mode === 'map' && !busy) achCheck(); }
     if (mode !== 'map' || !map) return;
     if (pl.moving) { pl.mv += dt * SPD * (dbg.walk2 ? 2 : 1); if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st.x = pl.x; st.y = pl.y; } else arrive(); } }
-    if (!pl.moving && !busy && !UI.length && !waiters.length) { const d = ['down', 'left', 'right', 'up'].findIndex(k => held.has(k)); if (d >= 0) tryMove(d); }
+    if (!pl.moving && !busy && !UI.length && !waiters.length) { const d = ['down', 'left', 'right', 'up'].findIndex(k => held.has(k)); if (d >= 0) { tpath = []; tgoal = null; tryMove(d); }
+      else if (tpath.length) { const nd = tpath.shift(), ox = pl.x, oy = pl.y; tryMove(nd); if (!pl.moving && pl.x === ox && pl.y === oy) { tpath = []; if (!busy) tgoal = null; } }
+      else if (tgoal) { const g = tgoal; tgoal = null; if (g.act) { const dd = DX.findIndex((dx, i) => pl.x + dx === g.x && pl.y + DY[i] === g.y); if (dd >= 0) { pl.dir = dd; st.dir = dd; } mapKey('a'); } } }
+    else if (busy || UI.length) { tpath = []; }
     // 画面の色・タイマー・並列処理
     const tg = TINTS[st.tint] || TINTS.normal; for (let i = 0; i < 4; i++) tintC[i] += (tg[i] - tintC[i]) * Math.min(1, dt * 4);
     if (tintC[3] < 0.01 && tg[3] > 0) for (let i = 0; i < 3; i++) tintC[i] = tg[i];
@@ -1357,6 +1396,7 @@ const ENG = (() => {
   let padFast = false;
   const padOld = new Set();
   const padPoll = () => {
+    if (P && P.noCtrl) return;
     const gs = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gs.length && !padOld.size) return;
     const now = new Set(), P2 = (g, i) => g.buttons[i] && g.buttons[i].pressed;
     for (const g of gs) { const ax = g.axes || []; if (P2(g, 12) || ax[1] < -0.5) now.add('up'); if (P2(g, 13) || ax[1] > 0.5) now.add('down'); if (P2(g, 14) || ax[0] < -0.5) now.add('left'); if (P2(g, 15) || ax[0] > 0.5) now.add('right'); if (P2(g, 0)) now.add('a'); if (P2(g, 1) || P2(g, 2) || P2(g, 3) || P2(g, 8) || P2(g, 9)) now.add('b'); }
@@ -1370,7 +1410,7 @@ const ENG = (() => {
     // たて長なら 画面いっぱいに ひろげて、パッドの ぶんだけ まどを 上に よせる
     const ori = (P && P.orient) || '';
     if (ori === 'port' && box.height <= h * 1.08) { fh = uh = Math.round(W * 16 / 9); h = box.height; w = h * W / fh; }   // たて向きの 作品を よこ長の 画面で: たて長の まま まんなかに
-    else if (box.height > h * 1.08 && ori !== 'land' && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
+    else if (box.height > h * 1.08 && ori !== 'land' && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(), mb = document.getElementById('playMenu'), mr = mb && mb.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : mr && mr.height ? Math.max(0, box.bottom - mr.top + 8) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
     else if (h > box.height) { h = box.height; w = h * W / H0; }
     if (fh !== FH || uh !== H) { FH = fh; H = uh; VH = Math.ceil(FH / TS); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false; }
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W;
@@ -1383,6 +1423,7 @@ const ENG = (() => {
       cv = el.querySelector('canvas'); cx = cv.getContext('2d'); FH = H = H0; buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
       SC.clear(); EC.clear(); await loadImgs(P); try { await Promise.race([document.fonts.load('10px "DotGothic16"', 'あア'), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+      tch.clear(); tpath = []; tgoal = null; const gb = cv.parentElement; gb.onpointerdown = onTDown; gb.onpointermove = onTMove; gb.onpointerup = gb.onpointercancel = onTUp;
       last = performance.now(); raf = requestAnimationFrame(loop);
       if (o.resume) { try { st = JSON.parse(o.resume); } catch (e) { st = newGame(); } if (!P.maps.find(m => m.id === st.map)) { st.map = P.start.map; st.x = P.start.x; st.y = P.start.y; } guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
       else if (o.battle) guard(battleTest(o.battle));
@@ -1392,6 +1433,7 @@ const ENG = (() => {
     stop: () => { if (opts.test && !opts.battle && st && map && ['map', 'battle'].includes(mode)) { try { const q = { ...st, map: map.id, x: pl.x, y: pl.y, dir: pl.dir }; sessionStorage.setItem('rpgResume:' + P.id, JSON.stringify(q)); } catch (e) { } } alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
     fast: () => toggleFast(), isFast: () => fast,
+    _cam: () => [cam[0], cam[1], FH, H], _pl: () => pl, _mode: () => mode, _ui: () => UI.length,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };
 })();

@@ -130,6 +130,9 @@ namespace RPGAtelier
                 if (off + rows < nr) Tx("▼", x0 + w / 2, y0 + h - 7, "#ffffff", 7, 1);
                 if (o.help && sel >= 0 && sel < its.Count && !string.IsNullOrEmpty(its[sel].h)) { Gfx.Box(4, H - 26, W - 8, 22); Tx(its[sel].h, 12, H - 20, "#ffffff", 9); }
             };
+            // タッチ: どの 行を さわったか (-2 = まどの そと)
+            u.hit = (px, py) => { if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 5) / 13f), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
+            u.pick = r => sel = r;
             UI.Add(u);
             try
             {
