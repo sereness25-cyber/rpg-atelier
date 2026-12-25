@@ -161,7 +161,7 @@ namespace RPGAtelier.Tools
         }
 
         // ================= マップ自動生成 =================
-        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (へやと 通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と 草原"), ("snow", "❄ 雪の 野原"), ("beach", "🏖 砂はまと 海"), ("town", "🏘 町"), ("city", "🏙 げんだいの 町"), ("house", "🛏 いえの 中"), ("shopin", "🏪 お店の 中"), ("castle", "👑 お城の 中") };
+        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (へやと 通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と 草原"), ("snow", "❄ 雪の 野原"), ("beach", "🏖 砂はまと 海"), ("town", "🏘 町"), ("city", "🏙 げんだいの 町"), ("house", "🛏 いえの 中"), ("shopin", "🏪 お店の 中"), ("innin", "🛌 宿屋の 中"), ("school", "🏫 学校の 中"), ("castle", "👑 お城の 中") };
         JV GenEv(string key, int x, int y, string name = null)
         {
             string ek = key == "stairs" ? "door" : key == "npc" ? "talk" : key;
@@ -463,9 +463,9 @@ namespace RPGAtelier.Tools
                 }
                 for (int i = 0; i < w * h; i++) { int x = i % w, y = i / w; if (L0[i] != SW || L1[i] != 0) continue; if (x % 5 == 0 && y % 6 == 2) TryPut("lamp", x, y, v => v == SW); else if (R() < 0.01) Try1(136, x, y); }
             }
-            else if (type == "house" || type == "shopin" || type == "castle")
+            else if (type == "house" || type == "shopin" || type == "innin" || type == "school" || type == "castle")
             {
-                int WL = type == "castle" ? 477 : 476; for (int i = 0; i < w * h; i++) L0[i] = WL; m["bgm"] = type == "castle" ? "castle" : type == "shopin" ? "shop" : "village"; m["bbg"] = type == "castle" ? "castle" : "field";
+                int WL = type == "castle" ? 477 : 476; for (int i = 0; i < w * h; i++) L0[i] = WL; m["bgm"] = type == "castle" ? "castle" : type == "shopin" ? "shop" : type == "school" ? "town" : "village"; m["bbg"] = type == "castle" ? "castle" : "field";
                 int ex = w >> 1; L0[I(ex, h - 1)] = type == "castle" ? 482 : 478;
                 if (type == "castle")
                 {   // まんなかに 玉座の 間、左右に へや
@@ -482,12 +482,57 @@ namespace RPGAtelier.Tools
                     Try1(141, x0, 2); Try1(141, x0 + cw - 1, 2);
                     foreach (var r in side) Furnish(r, new[] { 35, 35, 36, 34, 32 }, new[] { 33, 32, 412, 413 });
                 }
+                else if (type == "school")
+                {   // まんなかに ろうか、上と下に 教室 (1つは 図書室)
+                    int HW = 480, hy = Math.Max(4, Math.Min(h - 6, h >> 1)); var all = new List<(int x, int y, int w, int h, int f)>();
+                    for (int y = hy; y <= hy + 1; y++) for (int x = 1; x < w - 1; x++) L0[I(x, y)] = HW;
+                    void Band(int x0, int x1, int y0, int y1, int dy)
+                    {
+                        if (y1 - y0 < 1) return; int x = x0;
+                        while (x <= x1)
+                        {
+                            int xe = Math.Min(x1, x + Ri(6, 9) - 1); if (x1 - xe < 4) xe = x1;
+                            if (xe - x >= 2) { int f = Pick(new[] { 478, 478, 479 }); for (int y = y0; y <= y1; y++) for (int xx = x; xx <= xe; xx++) L0[I(xx, y)] = f; L0[I(x + ((xe - x) >> 1), dy)] = f; all.Add((x, y0, xe - x + 1, y1 - y0 + 1, f)); }
+                            x = xe + 2;
+                        }
+                    }
+                    Band(1, w - 2, 2, hy - 2, hy - 1); Band(1, ex - 2, hy + 3, h - 2, hy + 2); Band(ex + 2, w - 2, hy + 3, h - 2, hy + 2);
+                    for (int y = hy + 2; y < h; y++) L0[I(ex, y)] = HW;
+                    start = (ex, h - 2); AddEv("door", ex, h - 1, "出口 (行き先を きめてね)"); Connect(all, WL);
+                    int lib = all.Count > 2 ? Ri(0, all.Count - 1) : -1, tc = 0;
+                    for (int n = 0; n < all.Count; n++)
+                    {
+                        var r = all[n];
+                        if (n == lib) { for (int y = r.y; y < r.y + r.h - 1; y += 2) for (int x = r.x; x < r.x + r.w; x++) if (x != r.x + (r.w >> 1)) Try1(35, x, y); continue; }
+                        int cx = r.x + (r.w >> 1); Try1(34, cx, r.y); if (tc < 2 && Walk(cx, r.y + 1) && AddSafe("npc", cx, r.y + 1, "先生") != null) tc++;
+                        for (int y = r.y + 2; y < r.y + r.h - 1; y += 2) for (int x = r.x + 1; x < r.x + r.w - 1; x += 2) Try1(34, x, y);
+                        Try1(35, r.x, r.y); Try1(35, r.x + r.w - 1, r.y);
+                    }
+                    if (all.Count > 0) for (int t = 0, n = 0; t < 40 && n < 3; t++) { var r = Pick(all); int x = Ri(r.x, r.x + r.w - 1), y = Ri(r.y, r.y + r.h - 1); if (Walk(x, y) && AddSafe("npc", x, y, "せいと") != null) n++; }
+                    if (lib >= 0) { var r = all[lib]; for (int t = 0; t < 20; t++) { int x = Ri(r.x, r.x + r.w - 1), y = Ri(r.y, r.y + r.h - 1); if (Walk(x, y) && AddSafe("chest", x, y) != null) break; } }
+                    for (int x = 2; x < w - 2; x += 5) Try1(Pick(new[] { 404, 33 }), x, hy);
+                }
                 else
                 {
-                    var rs = Rooms(WL, type == "shopin" ? new[] { 478, 479 } : new[] { 478, 478, 479, 483, 480 }, 1, 2, w - 2, h - 2);
+                    var rs = Rooms(WL, type == "shopin" ? new[] { 478, 479 } : type == "innin" ? new[] { 479, 483, 479 } : new[] { 478, 478, 479, 483, 480 }, 1, 2, w - 2, h - 2);
                     start = (ex, h - 2); if (!Walk(ex, h - 2)) L0[I(ex, h - 2)] = 478; AddEv("door", ex, h - 1, "出口 (行き先を きめてね)");
                     Connect(rs, WL);
-                    if (type == "shopin")
+                    if (type == "innin")
+                    {   // いちばん 大きい へやが ロビー (うけつけ)、ほかは ベッドの ある 客室
+                        int ri0 = 0; for (int n = 1; n < rs.Count; n++) if (rs[n].w * rs[n].h > rs[ri0].w * rs[ri0].h) ri0 = n;
+                        var r = rs[ri0]; int cy = r.y + Math.Min(2, r.h - 2);
+                        for (int y = r.y; y < r.y + r.h; y++) for (int x = r.x; x < r.x + r.w; x++) L0[I(x, y)] = 478; r.f = 478; rs[ri0] = r;
+                        if (r.h >= 4)
+                        {
+                            int cw = Math.Min(r.w - 2, 5); for (int x = r.x; x < r.x + cw; x++) L1[I(x, cy)] = 34; int sx = r.x + (cw >> 1); if (Walk(sx, cy + 1)) AddSafe("inn", sx, cy + 1, "宿屋の人");
+                            for (int x = r.x; x < r.x + cw; x++) if (R() < 0.6) Try1(Pick(new[] { 35, 32, 33 }), x, r.y);
+                            if (!ReachOk()) for (int x = r.x; x < r.x + r.w; x++) if (L1[I(x, cy)] == 34) { L1[I(x, cy)] = 0; break; }
+                        }
+                        for (int t = 0; t < 10; t++) { int x = Ri(r.x, r.x + r.w - 1), y = Ri(r.y + 3, r.y + r.h - 1); if (Walk(x, y) && !(x == start.Item1 && y == start.Item2) && AddSafe("npc", x, y, "たびびと") != null) break; }
+                        Try1(404, r.x + r.w - 1, r.y + r.h - 1);
+                        for (int n = 0; n < rs.Count; n++) { if (n == ri0) continue; var q = rs[n]; for (int x = q.x; x < q.x + q.w; x += 2) Try1(36, x, q.y); Furnish(q, new[] { 33, 34 }, new[] { 32, 33, 404 }); }
+                    }
+                    else if (type == "shopin")
                     {   // いちばん 大きい へやに カウンターと 店の人
                         var r = rs.OrderByDescending(q => q.w * q.h).First(); int cy = r.y + Math.Min(2, r.h - 2);
                         if (r.h >= 4)
@@ -505,7 +550,11 @@ namespace RPGAtelier.Tools
                         if (rs.Count > 0) { var r0 = rs[0]; for (int t = 0; t < 10; t++) { int x = Ri(r0.x, r0.x + r0.w - 1), y = Ri(r0.y, r0.y + r0.h - 1); if (Walk(x, y) && !(x == start.Item1 && y == start.Item2) && AddSafe("npc", x, y) != null) break; } }
                     }
                 }
-                Windows(WL, 1);
+                // かべの 見た目: へやの 上がわ (下に ゆかが ある かべ) だけ かべの 面を 見せ、ほかは 黒い かべの 上に する
+                int FACE = type == "castle" ? 11 : 12;
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (L0[I(x, y)] == WL) { int b = y + 1 < h ? L0[I(x, y + 1)] : WL; L0[I(x, y)] = b != WL && b != FACE && b != 20 && P1(b) ? FACE : 20; }
+                for (int x = 1; x < w - 1; x++) if (L0[I(x, 1)] == FACE && x % 3 == 1 && L1[I(x, 1)] == 0) L1[I(x, 1)] = 40;
+                for (int y = 2; y < h; y++) for (int x = 1; x < w - 1; x++) if (L0[I(x, y)] == FACE && L0[I(x - 1, y)] == FACE && L0[I(x + 1, y)] == FACE && x % 4 == 2 && L1[I(x, y)] == 0 && R() < 0.5) L1[I(x, y)] = 40;
             }
             // さいごに: スタートから とどかない イベントは けす
             { var d = Dist(start.Item1, start.Item2); evs = evs.Where(e => D5.Any(q => d.ContainsKey(I(e["x"].I + q.Item1, e["y"].I + q.Item2)) && Inb(e["x"].I + q.Item1, e["y"].I + q.Item2))).ToList(); }
