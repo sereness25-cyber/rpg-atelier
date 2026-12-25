@@ -45,7 +45,7 @@ const UnityExport = (() => {
     return zip(files);
   };
   return {
-    build,
+    build, zip,
     async run(p) {
       toast('じゅんびちゅう…');
       try { const b = await build(p); shareOrDownload(`${p.title.name || p.name}_unity.zip`, b); }

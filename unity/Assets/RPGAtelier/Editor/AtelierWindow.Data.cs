@@ -707,7 +707,10 @@ namespace RPGAtelier.Tools
                 BoolF("🎮 スマホの 画面に パッドを 出す (オフ = さわって あそぶ)", P, "vpad");
                 { bool ct = !P["noCtrl"].B; bool nc = EditorGUILayout.Toggle("🕹 コントローラーで あそべる", ct); if (nc != ct) Do(() => P["noCtrl"] = !nc); }
                 if (P["vpad"].B) { int pt = P["padType"].S == "dpad" ? 1 : 0; int np = EditorGUILayout.Popup("🎮 パッドの しゅるい", pt, new[] { "どこでも スティック (さわった ところに 出る)", "十字キーと A・B" }); if (np != pt) Do(() => { if (np == 1) P["padType"] = "dpad"; else P.Remove("padType"); }); }
-                PopupJV("🎮 パッドの 大きさ (スマホ)", P, "padS", new List<(JV, string)> { ("", "ふつう"), ("s", "小さめ"), ("l", "大きめ") });
+                if (P["vpad"].B && P["padType"].S != "dpad") { if (!P.Has("stickBtn") && P["stickA"].B) Do(() => { P["stickBtn"] = "a"; P.Remove("stickA"); }); PopupJV("🅰 スティックの ときの ボタン", P, "stickBtn", new List<(JV, string)> { ("", "なし (さわって けってい)"), ("a", "A だけ"), ("ab", "A と B") }); }
+                PopupJV("🎮 パッド・スティックの 大きさ (スマホ)", P, "padS", new List<(JV, string)> { ("", "ふつう"), ("s", "小さめ"), ("l", "大きめ") });
+                if (P["vpad"].B && (P["padType"].S == "dpad" || P["stickBtn"].B)) PopupJV("🅰 ボタンの 大きさ", P, "btnS", new List<(JV, string)> { ("", "パッドと おなじ"), ("s", "小さめ"), ("m", "ふつう"), ("l", "大きめ"), ("xl", "とても 大きい") });
+                AppIconGUI();
                 { int pa = P.Has("padA") && !P["padA"].IsNull ? P["padA"].I : 55; int na = EditorGUILayout.IntSlider("🎮 パッドの こさ (%)", pa, 15, 100); if (na != pa) Do(() => P["padA"] = na); }
                 EditorGUILayout.LabelField("タイトル画面", EditorStyles.boldLabel);
                 var t = P["title"];

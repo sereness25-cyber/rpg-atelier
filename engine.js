@@ -32,7 +32,7 @@ const ENG = (() => {
     AU.unlock();
     const top = UI[UI.length - 1];
     if (waiters.length || UI.length || busy || mode !== 'map') {
-      if (top && top.hit && waiters.length) { const r = top.hit(px, py); if (r >= 0) { top.sel = r; press('a'); return; } if (r === -2) { press('b'); return; } return; }
+      if (top && top.hit && waiters.length) { const r = top.hit(px, py); if (r >= 0) { top.sel = r; top.fl = performance.now(); setTimeout(() => press('a'), 120); return; } if (r === -2) { press('b'); return; } return; }
       press('a'); return;
     }
     if (mode === 'map' && map) { const tx = Math.floor((px + cam[0]) / TS), ty = Math.floor((py + cam[1]) / TS); if (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h) walkTo(tx, ty); }
@@ -448,23 +448,25 @@ const ENG = (() => {
   // 選ぶまど
   const choose = async (items, o = {}) => {
     const its = items.map(x => (typeof x === 'string' ? { t: x } : x)), cols = o.cols || 1, base = o.rows || 7;
+    // たて長の 画面では 行を 高く・文字を 大きく (指で さわりやすく)
+    const RH = H > H0 ? 18 : 13, FS = H > H0 ? 11 : 10, PADY = (RH - 13) / 2;
     // たて長の 画面では、上から ひらく リストの 行を ふやして 一度に たくさん 見せる
-    let mr = base; if (H > H0 && !o.up && Math.ceil(its.length / cols) > base) { const y0 = o.y != null ? o.y : 4; mr = Math.max(base, Math.min(24, Math.floor((H - y0 - (o.help ? 32 : 8) - 10) / 13))); }
+    let mr = base; if (H > H0 && !o.up && Math.ceil(its.length / cols) > base) { const y0 = o.y != null ? o.y : 4; mr = Math.max(base, Math.min(24, Math.floor((H - y0 - (o.help ? 32 : 8) - 10) / RH))); }
     const rows = Math.min(Math.ceil(its.length / cols), mr);
     const u = { type: 'choose', sel: Math.min(o.sel || 0, its.length - 1), off: 0 };
-    cx.font = FONT(10); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => mw(x.t) + (x.r ? mw(x.r) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
+    cx.font = FONT(FS); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => mw(x.t) + (x.r ? mw(x.r) + 16 : 0))) + 26 + io), h = rows * RH + 10;
     const x = o.alignR ? (o.x != null ? o.x : W - 4) - w : (o.x != null ? o.x : 4), y = o.up ? (o.y != null ? o.y : H - 4) - h : (o.y != null ? o.y : 4);
     u.draw = c => {
       if (o.title) { winBox(c, x, y - 17, w, 17); tx(c, o.title, x + 8, y - 13, '#ffe680', 9); }
       winBox(c, x, y, w, h);
       const sr = Math.floor(u.sel / cols); if (sr < u.off) u.off = sr; if (sr >= u.off + rows) u.off = sr - rows + 1;
       const cw = (w - 4) / cols;
-      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const idx = (u.off + r) * cols + q, it = its[idx]; if (!it) break; const yy = y + 5 + r * 13, xx = x + q * cw, col = it.dis ? '#7a7f99' : '#ffffff'; const im = io && iconImg(it.ic, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.globalAlpha = it.dis ? 0.5 : 1; c.drawImage(im, xx + 15, yy - 1, 11, 11); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; } tx(c, it.t, xx + 16 + io, yy, col); if (it.r) tx(c, it.r, xx + cw - 6, yy, col, 10, 'right'); if (idx === u.sel && (Math.floor(t * 3) % 3 || o.still)) tx(c, '▶', xx + 5, yy, '#ffffff', 9); }
+      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const idx = (u.off + r) * cols + q, it = its[idx]; if (!it) break; const yy = y + 5 + r * RH + PADY, xx = x + q * cw; if (u.fl && idx === u.sel && performance.now() - u.fl < 260) { c.fillStyle = 'rgba(255,230,120,0.35)'; c.fillRect(xx + 3, y + 4 + r * RH, cw - 2, RH); } const col = it.dis ? '#7a7f99' : '#ffffff'; const im = io && iconImg(it.ic, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.globalAlpha = it.dis ? 0.5 : 1; c.drawImage(im, xx + 15, yy - 1, 11, 11); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; } tx(c, it.t, xx + 16 + io, yy, col, FS); if (it.r) tx(c, it.r, xx + cw - 6, yy, col, FS, 'right'); if (idx === u.sel && (Math.floor(t * 3) % 3 || o.still)) tx(c, '▶', xx + 5, yy, '#ffffff', 9); }
       const nr = Math.ceil(its.length / cols); if (u.off > 0) tx(c, '▲', x + w / 2, y - 2, '#ffffff', 7, 'center'); if (u.off + rows < nr) tx(c, '▼', x + w / 2, y + h - 7, '#ffffff', 7, 'center');
       if (o.help && its[u.sel] && its[u.sel].h) { winBox(c, 4, H - 26, W - 8, 22); tx(c, its[u.sel].h, 12, H - 20, '#ffffff', 9); }
     };
     // タッチ: どの 行を さわったか (-2 = まどの そと)
-    u.hit = (px, py) => { if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 5) / 13), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
+    u.hit = (px, py) => { if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
     UI.push(u);
     try {
       for (;;) {
@@ -1414,7 +1416,7 @@ const ENG = (() => {
     // たて長なら 画面いっぱいに ひろげて、パッドの ぶんだけ まどを 上に よせる
     const ori = (P && P.orient) || '';
     if (ori === 'port' && box.height <= h * 1.08) { fh = uh = Math.round(W * 16 / 9); h = box.height; w = h * W / fh; }   // たて向きの 作品を よこ長の 画面で: たて長の まま まんなかに
-    else if (box.height > h * 1.08 && ori !== 'land' && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(), mb = document.getElementById('playMenu'), mr = mb && mb.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : mr && mr.height ? Math.max(0, box.bottom - mr.top + 8) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
+    else if (box.height > h * 1.08 && ori !== 'land' && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(), mb = document.getElementById('playMenu'), mr = mb && mb.getBoundingClientRect(); const ba = document.getElementById('bA'), bar = ba && ba.getBoundingClientRect(), ptop = pr && pr.height ? Math.min(pr.top, bar && bar.height ? bar.top - 6 : 1e9) : 0; const pc = pr && pr.height ? Math.max(0, box.bottom - ptop) : mr && mr.height ? Math.max(0, box.bottom - mr.top + 8) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
     else if (h > box.height) { h = box.height; w = h * W / H0; }
     if (fh !== FH || uh !== H) { FH = fh; H = uh; VH = Math.ceil(FH / TS); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false; }
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W;

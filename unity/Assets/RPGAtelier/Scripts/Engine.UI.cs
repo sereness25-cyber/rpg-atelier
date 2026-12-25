@@ -105,11 +105,13 @@ namespace RPGAtelier
         {
             int cols = o.cols, nrow = (int)Math.Ceiling(its.Count / (double)cols), mr = o.rows;
             // たて長の 画面では、上から ひらく リストの 行を ふやす
-            if (H > H0 && !o.up && nrow > o.rows) { float yy0 = o.y ?? 4; mr = Math.Max(o.rows, Math.Min(24, (int)Math.Floor((H - yy0 - (o.help ? 32 : 8) - 10) / 13f))); }
+            // たて長の 画面では 行を 高く・文字を 大きく (指で さわりやすく)
+            float RH = H > H0 ? 18 : 13, PADY = (RH - 13) / 2; int FS = H > H0 ? 11 : 10;
+            if (H > H0 && !o.up && nrow > o.rows) { float yy0 = o.y ?? 4; mr = Math.Max(o.rows, Math.Min(24, (int)Math.Floor((H - yy0 - (o.help ? 32 : 8) - 10) / RH))); }
             int rows = Math.Min(nrow, mr);
             var u = new UIEl(); int sel = Math.Min(o.sel, its.Count - 1), off = 0;
             float io = its.Any(x => !string.IsNullOrEmpty(x.ic)) ? 13 : 0;
-            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Mw(x.t, 10) + (x.r != null ? Mw(x.r, 10) + 16 : 0))) + 26 + io), h = rows * 13 + 10;
+            float w = Math.Min(W - 8, o.w ?? (its.Count == 0 ? 0 : its.Max(x => Mw(x.t, FS) + (x.r != null ? Mw(x.r, FS) + 16 : 0))) + 26 + io), h = rows * RH + 10;
             float x0 = o.alignR ? (o.x ?? W - 4) - w : (o.x ?? 4), y0 = o.up ? (o.y ?? H - 4) - h : (o.y ?? 4);
             u.draw = () =>
             {
@@ -120,9 +122,10 @@ namespace RPGAtelier
                 for (int r = 0; r < rows; r++) for (int q = 0; q < cols; q++)
                     {
                         int idx = (off + r) * cols + q; if (idx >= its.Count) break; var it = its[idx];
-                        float yy = y0 + 5 + r * 13, xx = x0 + q * cw; string col = it.dis ? "#7a7f99" : "#ffffff";
+                        float yy = y0 + 5 + r * RH + PADY, xx = x0 + q * cw; string col = it.dis ? "#7a7f99" : "#ffffff";
+                        if (idx == sel && u.fl > 0 && Time.unscaledTime - u.fl < 0.26f) Gfx.Rect(xx + 3, y0 + 4 + r * RH, cw - 2, RH, new Color(1f, 0.9f, 0.47f, 0.35f));
                         if (io > 0) { var ict = G.Icon(it.ic); if (ict != null) Gfx.Img(ict, xx + 15, yy - 1, 11, 11, it.dis ? 0.5f : 1, false); }
-                        Tx(it.t, xx + 16 + io, yy, col); if (it.r != null) Tx(it.r, xx + cw - 6, yy, col, 10, 2);
+                        Tx(it.t, xx + 16 + io, yy, col, FS); if (it.r != null) Tx(it.r, xx + cw - 6, yy, col, FS, 2);
                         if (idx == sel && (Mathf.FloorToInt(t * 3) % 3 != 0 || o.still)) Tx("▶", xx + 5, yy, "#ffffff", 9);
                     }
                 int nr = (int)Math.Ceiling(its.Count / (double)cols);
@@ -131,7 +134,7 @@ namespace RPGAtelier
                 if (o.help && sel >= 0 && sel < its.Count && !string.IsNullOrEmpty(its[sel].h)) { Gfx.Box(4, H - 26, W - 8, 22); Tx(its[sel].h, 12, H - 20, "#ffffff", 9); }
             };
             // タッチ: どの 行を さわったか (-2 = まどの そと)
-            u.hit = (px, py) => { if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 5) / 13f), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
+            u.hit = (px, py) => { if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 4) / RH), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
             u.pick = r => sel = r;
             UI.Add(u);
             try

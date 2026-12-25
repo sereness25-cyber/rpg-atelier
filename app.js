@@ -111,10 +111,11 @@ const Home = {
     catch (e) { toast('このファイルは 読みこめませんでした'); return null; }
   },
   more(p) {
-    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li danger" data-k="del">🗑 けす</button></div>` });
+    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="app">📲 スマホアプリの形で書き出す (.zip)<small>ネットに おくと、リンクを ひらくだけで 遊べて、ホーム画面に アイコンで おけます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li danger" data-k="del">🗑 けす</button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); const k = b.dataset.k;
       if (k === 'html') Exporter.html(p);
+      if (k === 'app') Exporter.app(p);
       if (k === 'json') Exporter.json(p);
       if (k === 'unity') UnityExport.run(p);
       if (k === 'unitykit') { const l = document.createElement('a'); l.href = 'rpg-atelier-unity.zip'; l.download = 'rpg-atelier-unity.zip'; document.body.appendChild(l); l.click(); l.remove(); }
@@ -130,21 +131,40 @@ const Exporter = {
   json(p) { shareOrDownload(`${p.name}.rpg.json`, new Blob([JSON.stringify(p)], { type: 'application/json' })); },
   async html(p) {
     toast('じゅんびちゅう…');
+    try { const html = await Exporter.page(p, false); shareOrDownload(`${p.title.name || p.name}.html`, new Blob([html], { type: 'text/html' })); }
+    catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
+  },
+  // スマホアプリの形 (PWA): index.html + manifest + sw.js + アイコン
+  async app(p) {
+    toast('じゅんびちゅう…');
     try {
+      const name = p.title.name || p.name, html = await Exporter.page(p, true), enc = new TextEncoder(), png = c => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/png'));
+      const orient = p.orient === 'port' ? 'portrait' : p.orient === 'land' ? 'landscape' : 'any', bg = (p.appIcon || {}).bg || '#4a6cd4';
+      const man = { name, short_name: name.slice(0, 12), start_url: './', scope: './', display: 'fullscreen', orientation: orient, background_color: '#000000', theme_color: bg, icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+      const ver = Date.now().toString(36), sw = `const C='game-${ver}';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'])))});self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});`;
+      const how = `「${name}」を スマホアプリの形で 遊ぶ ほうほう\n\n1. この zip を ひらいて、中の ファイルを ぜんぶ ネットの ばしょに おきます。\n   れい: GitHub Pages / Netlify Drop (https://app.netlify.com/drop に フォルダを ドラッグ) など\n2. できた リンク (https://〜/) を 家族や ともだちに おくります。\n3. スマホで リンクを ひらくと、すぐ 遊べます。\n   ・iPhone: 共有ボタン →「ホーム画面に追加」\n   ・Android: メニュー →「ホーム画面に追加」/「アプリを インストール」\n   ホーム画面の アイコンから ひらくと、ぜんがめんで 遊べます。いちど ひらけば、電波が なくても 遊べます。\n\n※ index.html を ダブルクリックするだけでも 遊べますが、ホーム画面に おくには ネットに おく ひつようが あります。\n`;
+      await appIconLoad(p);
+      const files = [{ name: 'index.html', data: enc.encode(html) }, { name: 'manifest.webmanifest', data: enc.encode(JSON.stringify(man, null, 1)) }, { name: 'sw.js', data: enc.encode(sw) }, { name: 'icon-192.png', data: await png(drawAppIcon(p, 192)) }, { name: 'icon-512.png', data: await png(drawAppIcon(p, 512)) }, { name: 'icon-180.png', data: await png(drawAppIcon(p, 180)) }, { name: 'あそびかた.txt', data: enc.encode(how) }];
+      shareOrDownload(`${name}_app.zip`, UnityExport.zip(files));
+    } catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
+  },
+  async page(p, app) {
+    {
       const [d, a, e, css] = await Promise.all(['data.js', 'audio.js', 'engine.js', 'app.css'].map(f => fetch(f).then(r => r.text())));
       const q = clone(p); q.pcData = {}; const toURL = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
       for (const n of pcUsed(p).flatMap(pcFiles)) { try { q.pcData[n] = await toURL(await (await fetch('chars/' + n + '.png')).blob()); } catch {} }
       if (texUsed(p)) { try { q.pcData.tiles_ex = await toURL(await (await fetch('chars/tiles_ex.png')).blob()); } catch {} }
       q.iconData = {}; for (const n of iconsUsed(p)) { try { q.iconData[n] = await toURL(await (await fetch('icons/' + n + '.png')).blob()); } catch {} }
       const data = JSON.stringify(q).replace(/<\//g, '<\\/');
-      const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>${esc(p.title.name || p.name)}</title>
+      await appIconLoad(p); const ico = app ? '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">' : `<link rel="apple-touch-icon" href="${drawAppIcon(p, 180).toDataURL()}"><link rel="icon" href="${drawAppIcon(p, 64).toDataURL()}">`;
+      const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="${esc(p.title.name || p.name)}"><meta name="theme-color" content="#000000">${ico}<title>${esc(p.title.name || p.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"><style>${css}</style></head><body class="solo">
 ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 <script id="gameData" type="application/json">${data}</script>
 <script>${d}<\/script><script>${a}<\/script><script>${e}<\/script>
-<script>${PLAYER_JS}<\/script></body></html>`;
-      shareOrDownload(`${p.title.name || p.name}.html`, new Blob([html], { type: 'text/html' }));
-    } catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
+<script>${PLAYER_JS}<\/script>${app ? `<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});<\/script>` : ''}</body></html>`;
+      return html;
+    }
   },
 };
 
