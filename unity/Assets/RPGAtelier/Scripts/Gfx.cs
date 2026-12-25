@@ -6,7 +6,7 @@ namespace RPGAtelier
 {
     public static class Gfx
     {
-        public const int W = 240, H = 176;
+        public const int W = 240; public static int H = 176;
         public static float S = 1, OX, OY;     // 画面の拡大と位置
         public static float Alpha = 1;         // 全体の透明度
         static Texture2D white;

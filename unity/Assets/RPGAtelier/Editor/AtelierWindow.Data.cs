@@ -702,6 +702,8 @@ namespace RPGAtelier.Tools
             int stab = TabBar("settings", new[] { "🎮 ゲーム", "⚔ しくみ", "🛡 装備・属性", "🎨 見た目・名前", "🔢 スイッチ・変数" });
             if (stab == 0)
             {
+                EditorGUILayout.LabelField("📱 画面の 向き", EditorStyles.boldLabel);
+                PopupJV("この 作品の 向き", P, "orient", new List<(JV, string)> { ("", "おまかせ (画面に あわせる)"), ("port", "📱 たて向き"), ("land", "🖥 よこ向き") });
                 EditorGUILayout.LabelField("タイトル画面", EditorStyles.boldLabel);
                 var t = P["title"];
                 TextF("ゲームの 名前", t, "name"); TextF("サブタイトル", t, "sub");

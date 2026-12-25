@@ -16,6 +16,7 @@ namespace RPGAtelier
         {
             G = g; icG = g; P = g.P; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
             battleOnly = false;
+            if (Application.isMobilePlatform) Screen.orientation = P["orient"].S == "port" ? ScreenOrientation.Portrait : P["orient"].S == "land" ? ScreenOrientation.LandscapeLeft : ScreenOrientation.AutoRotation;
             if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
             else if (atMap != null && atMap.StartsWith("battle:")) { var q = atMap.Substring(7).Split('|'); var en = EN(q[0]); battleOnly = true; Guard(BattleTest(Enumerable.Repeat(q[0], Math.Max(1, ax)).ToList(), en != null && en["big"].B, ay)); }
             else if (atMap != null) { st = NewGame(); fadeA = 1; Begin(atMap, ax, ay); Guard(FadeTo(0, 300)); }
@@ -246,7 +247,7 @@ namespace RPGAtelier
                 return;
             }
             if (ev.type != EventType.Repaint || !alive || G == null) return;
-            Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1; Gfx.SetTheme(P["winTheme"].S, P["winA"].I, P["winSq"].B);
+            UpdateView(); Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1; Gfx.SetTheme(P["winTheme"].S, P["winA"].I, P["winSq"].B);
             GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
             float bx = Gfx.OX, by = Gfx.OY;
             if (shakeT > 0) { Gfx.OX += Mathf.Round(((float)Rand() - 0.5f) * 6 * Gfx.S); Gfx.OY += Mathf.Round(((float)Rand() - 0.5f) * 4 * Gfx.S); }
@@ -340,24 +341,24 @@ namespace RPGAtelier
         void DrawBattle()
         {
             var g = BBG.TryGetValue(B.bg, out var gg) ? gg : BBG["field"];
-            Gfx.VGrad(0, 0, W, 100, g[0], g[1]); Gfx.Rect(0, 96, W, H - 96, g[2]);
-            for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + i * i * 1.6f, W, 1, g[3]);
-            if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % 90, 1, 1, Color.white);
+            int oy = BY; Gfx.VGrad(0, 0, W, 100 + oy, g[0], g[1]); Gfx.Rect(0, 96 + oy, W, H - 96 - oy, g[2]);
+            for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + oy + i * i * 1.6f, W, 1, g[3]);
+            if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % (90 + oy), 1, 1, Color.white);
             double now = Now;
             for (int i = 0; i < B.en.Count; i++)
             {
-                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = 118 - h, a = 1, dx = 0;
+                var b = B.en[i]; var img = G.Enemy(b.e); float w = b.w, h = w, y = (118 + oy) - h, a = 1, dx = 0;
                 float ik = Mathf.Min(1, (float)((now - B.it0) / B.itD));
-                if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = 118 - h; } else y -= 8 * (1 - ik); }
+                if (ik < 1) { a = ik; if (B.boss) { float sc = 0.3f + 0.7f * (1 - Mathf.Pow(1 - ik, 3)); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
                 if (b.sh > 0 && now - b.sh < 300) dx = Mathf.Sin((float)(now - b.sh) / 18) * 3 * (1 - (float)(now - b.sh) / 300);
-                if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = 118 - h; }
-                else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = 118 - h; }
+                if (b.rise > 0) { float rk = Mathf.Min(1, (float)(now - b.rise) / 700); a = rk; h = b.w * (0.35f + 0.65f * (1 - (1 - rk) * (1 - rk))); y = (118 + oy) - h; }
+                else if (b.dead > 0) { float dk = Mathf.Min(1, (float)(now - b.dead) / 400); a = 1 - dk; if (a <= 0) continue; h = b.w * (1 - dk * 0.6f); y = (118 + oy) - h; }
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
                 if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
-                if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, 118, 1); }
-                if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = 118 - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
+                if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, (118 + oy), 1); }
+                if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = (118 + oy) - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
             if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
             if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }

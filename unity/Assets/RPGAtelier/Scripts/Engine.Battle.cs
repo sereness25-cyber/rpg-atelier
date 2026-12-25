@@ -76,7 +76,7 @@ namespace RPGAtelier
             B.pre = o.pre ?? nextPre; nextPre = null;
             int n = B.en.Count; float Sz(BEn b) => b.e["big"].B ? 80 : n > 3 ? 48 : 64;
             float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2;
-            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = 118 - w / 2; xx += w + 4; }
+            foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY + 118 - w / 2; xx += w + 4; }
             mode = "battle"; AU.BGM(!string.IsNullOrEmpty(o.bgm) ? o.bgm : o.boss ? "boss" : map != null && map["bbgm"].S != "" ? map["bbgm"].S : "battle");
             var pw = PartyWin(true); UI.Add(pw);
             async Task Say(string s, double ms = 700) { B.text = s; await SleepOrKey(ms); }

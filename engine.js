@@ -3,7 +3,8 @@
 const ENG = (() => {
   const VW = 15, W = VW * TS, H0 = 11 * TS;
   // たて長の 画面: FH = 画面ぜんたいの 高さ / H = まどや 文字を おく 高さ (パッドより 上)
-  let VH = 11, H = H0, FH = H0; const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
+  let VH = 11, H = H0, FH = H0; const BY = () => Math.max(0, Math.round((H - H0) * 0.55));
+  const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1], SPD = 4.6;
   const QUIT = { quit: 1 };
   const K = 4; let mapFx = []; const cam = [0, 0]; let pic = null, depth = 0; let P = null, st = null, cv, cx, buf, bx, S = 1, raf = 0, alive = false, opts = {}, last = 0, t = 0;
   let mode = 'title', busy = false, map = null, evs = [], pl = null, UI = [], fadeA = 0, flashA = 0, shakeT = 0, B = null, ranAuto = new Set(), mapTok = 0, tintC = [0, 0, 0, 0];
@@ -774,7 +775,7 @@ const ENG = (() => {
     if (!B.en.length) { B = null; return 'win'; }
     const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; b.bk = b.e.brk | 0; });
     B.pre = o.pre || nextPre; nextPre = null;
-    const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = 118 - w / 2; xx += w + 4; });
+    const n = B.en.length, sz = b => (b.e.big ? 80 : n > 3 ? 48 : 64), totalW = B.en.reduce((a, b) => a + sz(b), 0) + (n - 1) * 4; let xx = (W - totalW) / 2; B.en.forEach(b => { const w = sz(b); b.x = xx + w / 2; b.w = w; b.cy = BY() + 118 - w / 2; xx += w + 4; });
     mode = 'battle'; AU.bgm(o.bgm || (o.boss ? 'boss' : (map && map.bbgm) || 'battle'));
     const pw = partyWin(true); UI.push(pw);
     const say = async (s, ms = 700) => { B.text = s; await sleepOrKey(ms); };
@@ -1195,22 +1196,22 @@ const ENG = (() => {
     night: ['#0a0f2a', '#2a3a6a', '#2a4a3a', '#1a3a2a'], sea: ['#6ac0f0', '#d0f0ff', '#3a7bd5', '#2650a0'], lava: ['#3a0a0a', '#8a2a1a', '#5a2a1a', '#d8461c'],
   };
   const drawBattle = c => {
-    const g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110);
-    const gr2 = c.createLinearGradient(0, 0, 0, 110); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100); c.fillStyle = g[2]; c.fillRect(0, 96, W, FH - 96); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + i * i * 1.6, W, 1);
-    if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % 90, 1, 1); }
+    const oy = BY(), g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110 + oy); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110 + oy);
+    const gr2 = c.createLinearGradient(0, 0, 0, 110 + oy); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100 + oy); c.fillStyle = g[2]; c.fillRect(0, 96 + oy, W, FH - 96 - oy); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + oy + i * i * 1.6, W, 1);
+    if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % (90 + oy), 1, 1); }
     const now = performance.now();
     B.en.forEach((b, i) => {
-      const img = enemyCv(b.e, P); let w = b.w, h = w, y = 118 - h, a = 1, dx = 0;
-      const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = 118 - h; } else y -= 8 * (1 - ik); }
+      const img = enemyCv(b.e, P); let w = b.w, h = w, y = (118 + oy) - h, a = 1, dx = 0;
+      const ik = Math.min(1, (now - B.it0) / B.itD); if (ik < 1) { a = ik; if (B.boss) { const sc = 0.3 + 0.7 * (1 - (1 - ik) ** 3); w = b.w * sc; h = w; y = (118 + oy) - h; } else y -= 8 * (1 - ik); }
       if (b.sh && now - b.sh < 300) dx = Math.sin((now - b.sh) / 18) * 3 * (1 - (now - b.sh) / 300);
-      if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = 118 - h; }
-      else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = 118 - h; }
+      if (b.rise) { const rk = Math.min(1, (now - b.rise) / 700); a = rk; h = b.w * (0.35 + 0.65 * (1 - (1 - rk) ** 2)); y = (118 + oy) - h; }
+      else if (b.dead) { const dk = Math.min(1, (now - b.dead) / 400); a = 1 - dk; if (a <= 0) return; h = b.w * (1 - dk * 0.6); y = (118 + oy) - h; }
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
       c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead && !b.rise) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
       if (B.sel === i) tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center');
-      if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, 118, 'center'); }
-      if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = 118 - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
+      if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, (118 + oy), 'center'); }
+      if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = (118 + oy) - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
     });
     if (B.sum) { const sl = `🔮 ${B.sum.name} あと${B.sum.t}ターン`; c.font = FONT(8); winBox(c, 4, 45, Math.min(W - 8, c.measureText(sl).width + 16), 15); tx(c, sl, 9, 48, '#a0ffa0', 8); }
     if (B.ally != null && B.ally >= 0) { const { w, x0 } = pwLay(st.party.length, true); tx(c, '▲', x0 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }
@@ -1364,7 +1365,9 @@ const ENG = (() => {
   const fit = () => {
     const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1); let w = box.width, h = w * H0 / W, fh = H0, uh = H0;
     // たて長なら 画面いっぱいに ひろげて、パッドの ぶんだけ まどを 上に よせる
-    if (box.height > h * 1.08 && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
+    const ori = (P && P.orient) || '';
+    if (ori === 'port' && box.height <= h * 1.08) { fh = uh = Math.round(W * 16 / 9); h = box.height; w = h * W / fh; }   // たて向きの 作品を よこ長の 画面で: たて長の まま まんなかに
+    else if (box.height > h * 1.08 && ori !== 'land' && opts.tall !== false) { const sc = w / W; fh = Math.floor(box.height / sc); const pad = document.getElementById('pad'), pr = pad && pad.getBoundingClientRect(); const pc = pr && pr.height ? Math.max(0, box.bottom - pr.top) : 0; uh = Math.max(H0, Math.min(fh, Math.round(fh - pc / sc))); h = fh * sc; }
     else if (h > box.height) { h = box.height; w = h * W / H0; }
     if (fh !== FH || uh !== H) { FH = fh; H = uh; VH = Math.ceil(FH / TS); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false; }
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); S = cv.width / W;

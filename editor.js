@@ -1168,6 +1168,7 @@ const Editor = {
       box.append(h('<div class="sgrp">コマンドの 名前 (からで いつもの 名前)</div>'), Form(o7, CMDN.map(([k, d]) => ({ k, t: 'text', l: `${CMG[k[0]]}: ${d}`, ph: d })), P, () => { const o = {}; CMDN.forEach(([k]) => { const v = String(o7[k] || '').trim(); if (v) o[k] = v.slice(0, 10); }); P.cmdN = Object.keys(o).length ? o : undefined; Editor.save(); }));
       const o6 = Object.fromEntries(TERMS.map(([k]) => [k, (P.terms || {})[k] || '']));
       box.append(h('<div class="sgrp">ステータスの 名前 (からで いつもの 名前)</div>'), Form(o6, TERMS.map(([k, d]) => ({ k, t: 'text', l: { hp: 'HP', mp: 'MP', atk: 'こうげき', def: 'ぼうぎょ', spd: 'すばやさ', lv: 'レベル', exp: 'けいけんち', gold: 'お金の 単位 (G)' }[k], ph: d })), P, () => { const o = {}; TERMS.forEach(([k]) => { const v = String(o6[k] || '').trim(); if (v) o[k] = v.slice(0, 8); }); P.terms = Object.keys(o).length ? o : undefined; Editor.save(); }));
+      const oO = { orient: P.orient || '' }; box.append(h('<div class="sgrp">📱 画面の 向き</div>'), Form(oO, [{ k: 'orient', t: 'sel', l: 'この 作品の 向き', wide: true, opts: ORIENTS }], P, () => { P.orient = oO.orient || ''; if (!P.orient) delete P.orient; Editor.save(); }), h('<p class="note">たて向き = スマホを たてに もって あそぶ 作品 (上下に ひろく 見える)。よこ向き = いつも 15×11マスの 画面。</p>'));
       const o4 = { spLv: P.spLv == null ? 1 : P.spLv, warpMenu: !!P.warpMenu, mini: !!P.mini, autoSave: !!P.autoSave, noFast: !!P.noFast, noResult: !!P.noResult }; box.append(h('<div class="sgrp">ゲームの しくみ (スキルポイント・ワープ・セーブ・戦闘)</div>'), Form(o4, [{ k: 'spLv', t: 'num', l: 'レベルが 1 あがると もらえる SP', min: 0, max: 99 }, { k: 'warpMenu', t: 'bool', l: 'メニューの「きろく」から いつでも ワープできる' }, { k: 'mini', t: 'bool', l: '🧭 ミニマップを 右上に 出す' }, { k: 'autoSave', t: 'bool', l: '💾 マップを いどうしたら オートセーブ (「つづきから」で えらべる)' }, { k: 'noFast', t: 'bool', l: '⏩ 早送りボタンを 出さない' }, { k: 'noResult', t: 'bool', l: '🏆 勝ったときの リザルト画面を つかわない (メッセージで 出す)' }], P, () => { P.noResult = !!o4.noResult; P.spLv = o4.spLv | 0; P.warpMenu = !!o4.warpMenu; P.mini = !!o4.mini; P.autoSave = !!o4.autoSave; P.noFast = !!o4.noFast; Editor.save(); }));
       const o3 = { atkF: P.atkF || '' }; box.append(Form(o3, [{ k: 'atkF', t: 'formula', l: 'ふつうの こうげきの ダメージ 計算式 (みかたも てきも。からっぽ = いつもの)' }], P, () => { P.atkF = o3.atkF.trim(); Editor.save(); })); }
     // スイッチ・変数の 名前: 20こずつの ページ・さがす・しぼりこみ
@@ -1199,11 +1200,11 @@ const Editor = {
     const ex = h(`<div class="list"><button class="li" data-k="html">📱 遊べるファイルで 書き出す<small>家族のスマホに送ると、ブラウザだけで 遊べます(ネットにつながっていれば もじも きれい)</small></button><button class="li" data-k="json">💾 作りかけを 書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button></div>`); box.append(ex);
     $$('[data-k]', ex).forEach(b => (b.onclick = () => (b.dataset.k === 'html' ? Exporter.html(P) : Exporter.json(P))));
     // 設定を タブで わける (見出しの 名前で なかま わけ)
-    { const CATS = [['🎮 ゲーム', ['タイトル画面', 'はじまり']], ['⚔ しくみ', ['ゲームの しくみ']], ['🛡 装備・属性', ['装備', '種族']], ['🎨 見た目・名前', ['まどの', 'コマンドの', 'ステータスの']], ['🔢 スイッチ・変数', ['スイッチの', '変数の']], ['📤 書き出し', ['書き出し']]];
+    { const CATS = [['🎮 ゲーム', ['タイトル画面', 'はじまり', '📱 画面の']], ['⚔ しくみ', ['ゲームの しくみ']], ['🛡 装備・属性', ['装備', '種族']], ['🎨 見た目・名前', ['まどの', 'コマンドの', 'ステータスの']], ['🔢 スイッチ・変数', ['スイッチの', '変数の']], ['📤 書き出し', ['書き出し']]];
       let cur = 0; const kids = [...box.children].map(el => { if (el.classList.contains('sgrp')) { const t = el.textContent, i = CATS.findIndex(c => c[1].some(x => t.startsWith(x))); if (i >= 0) cur = i; } return [el, cur]; });
       const bar = h(`<div class="ftabs stabs">${CATS.map(([l], i) => `<button data-i="${i}">${l}</button>`).join('')}</div>`);
-      const show = () => { const t = Editor.setTab | 0; kids.forEach(([el, c]) => el.classList.toggle('stHide', c !== t)); bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === t)); };
-      bar.querySelectorAll('button').forEach(b => (b.onclick = () => { Editor.setTab = +b.dataset.i; show(); bar.scrollIntoView({ block: 'nearest' }); })); box.prepend(bar); show(); }
+      const show = () => { const t = Editor.setSub | 0; kids.forEach(([el, c]) => el.classList.toggle('stHide', c !== t)); bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === t)); };
+      bar.querySelectorAll('button').forEach(b => (b.onclick = () => { Editor.setSub = +b.dataset.i; show(); bar.scrollIntoView({ block: 'nearest' }); })); box.prepend(bar); show(); }
     document.fonts.load('20px "DotGothic16"').then(drawT, drawT); drawT();
   },
 };

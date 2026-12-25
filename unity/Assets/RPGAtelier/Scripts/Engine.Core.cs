@@ -18,7 +18,16 @@ namespace RPGAtelier
 
     public partial class RpgEngine : MonoBehaviour
     {
-        public const int TS = 16, VW = 15, VH = 11, W = VW * TS, H = VH * TS;
+        public const int TS = 16, VW = 15, W = VW * TS, H0 = 11 * TS;
+        // 画面の 高さ: よこ向き = 176 / たて向き = 画面に あわせて たて長
+        public static int VH = 11, H = H0;
+        static int BY => Math.Max(0, (int)Math.Round((H - H0) * 0.55));
+        void UpdateView()
+        {
+            string o = P["orient"].S; float asp = (float)Screen.height / Math.Max(1, Screen.width); int h = H0;
+            if (o != "land" && asp > (float)H0 / W * 1.08f) h = Mathf.RoundToInt(W * asp); else if (o == "port") h = Mathf.RoundToInt(W * 16f / 9f);
+            H = Gfx.H = h; VH = Mathf.CeilToInt(h / (float)TS);
+        }
         static readonly int[] DX = { 0, -1, 1, 0 }, DY = { 1, 0, 0, -1 };
         const float SPD = 4.6f;
 
