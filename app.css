@@ -274,6 +274,10 @@ body.solo #playDbg { display: none; }
 #playMenu { display: none; position: absolute; bottom: calc(var(--sb) + 22px); right: calc(var(--sr) + 14px); width: 48px; height: 48px; border-radius: 50%; border: 0; background: #0008; color: #fff; font-size: 24px; z-index: 5; box-shadow: 0 0 0 2px #fff4; }
 #play.nopad #pad { display: none; }
 #play.nopad #playMenu { display: block; }
+/* どこでも スティック: さわった ところに 出る */
+#stick { display: none; position: absolute; left: 0; top: 0; width: calc(110px * var(--padS, 1)); height: calc(110px * var(--padS, 1)); margin: calc(-55px * var(--padS, 1)) 0 0 calc(-55px * var(--padS, 1)); border-radius: 50%; background: radial-gradient(circle, #ffffff10 40%, #ffffff30 70%, #ffffff00 72%); border: 2px solid #ffffff66; pointer-events: none; z-index: 4; opacity: calc(var(--padA, .55) + .3); }
+#stick.on { display: block; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; margin: -22% 0 0 -22%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c8d4ff); box-shadow: 0 2px 8px #0008; }
 body.solo #playFast { left: calc(var(--sl) + 14px); }
 @media (orientation: landscape) { #playFast { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 106px); } body.solo #playFast { right: calc(var(--sr) + 14px); } }
 @media (orientation: landscape) { #playDbg { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 60px); } }

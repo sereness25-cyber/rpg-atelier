@@ -706,6 +706,7 @@ namespace RPGAtelier.Tools
                 PopupJV("この 作品の 向き", P, "orient", new List<(JV, string)> { ("", "おまかせ (画面に あわせる)"), ("port", "📱 たて向き"), ("land", "🖥 よこ向き") });
                 BoolF("🎮 スマホの 画面に パッドを 出す (オフ = さわって あそぶ)", P, "vpad");
                 { bool ct = !P["noCtrl"].B; bool nc = EditorGUILayout.Toggle("🕹 コントローラーで あそべる", ct); if (nc != ct) Do(() => P["noCtrl"] = !nc); }
+                if (P["vpad"].B) { int pt = P["padType"].S == "dpad" ? 1 : 0; int np = EditorGUILayout.Popup("🎮 パッドの しゅるい", pt, new[] { "どこでも スティック (さわった ところに 出る)", "十字キーと A・B" }); if (np != pt) Do(() => { if (np == 1) P["padType"] = "dpad"; else P.Remove("padType"); }); }
                 PopupJV("🎮 パッドの 大きさ (スマホ)", P, "padS", new List<(JV, string)> { ("", "ふつう"), ("s", "小さめ"), ("l", "大きめ") });
                 { int pa = P.Has("padA") && !P["padA"].IsNull ? P["padA"].I : 55; int na = EditorGUILayout.IntSlider("🎮 パッドの こさ (%)", pa, 15, 100); if (na != pa) Do(() => P["padA"] = na); }
                 EditorGUILayout.LabelField("タイトル画面", EditorStyles.boldLabel);

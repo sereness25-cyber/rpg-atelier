@@ -37,11 +37,15 @@ const ENG = (() => {
     }
     if (mode === 'map' && map) { const tx = Math.floor((px + cam[0]) / TS), ty = Math.floor((py + cam[1]) / TS); if (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h) walkTo(tx, ty); }
   };
-  let tch = new Map(), tch2 = false, lpT = 0;
+  let tch = new Map(), tch2 = false, lpT = 0, stk = null;
+  const stickOn = () => P && P.vpad && (P.padType || 'stick') === 'stick';
+  const stickEl = () => document.getElementById('stick');
+  const stickDir = d => { const ks = ['down', 'left', 'right', 'up']; if (stk.dir === d) return; if (stk.dir != null) up(ks[stk.dir]); stk.dir = d; if (d != null) { tpath = []; tgoal = null; down(ks[d]); } };
   const tPos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * FH]; };
-  const onTDown = e => { if (e.target.closest && e.target.closest('button,#pad')) return; e.preventDefault(); tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (tch.size === 2) { tch2 = true; press('b'); } clearTimeout(lpT); if (tch.size === 1) lpT = setTimeout(() => { const s0 = tch.get(e.pointerId); if (s0 && !s0.mv) { s0.lp = true; press('b'); } }, 550); };
-  const onTMove = e => { const s0 = tch.get(e.pointerId); if (s0 && Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 14) { s0.mv = true; clearTimeout(lpT); } };
+  const onTDown = e => { if (e.target.closest && e.target.closest('button,#pad')) return; e.preventDefault(); if (stickOn() && !tch.size) { stk = { id: e.pointerId, x: e.clientX, y: e.clientY, dir: null }; const el = stickEl(); if (el) { const r = el.parentElement.getBoundingClientRect(); el.style.left = (e.clientX - r.left) + 'px'; el.style.top = (e.clientY - r.top) + 'px'; el.firstChild.style.transform = ''; el.classList.add('on'); } } tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (tch.size === 2) { tch2 = true; press('b'); } clearTimeout(lpT); if (tch.size === 1) lpT = setTimeout(() => { const s0 = tch.get(e.pointerId); if (s0 && !s0.mv) { s0.lp = true; press('b'); } }, 550); };
+  const onTMove = e => { if (stk && stk.id === e.pointerId) { const dx = e.clientX - stk.x, dy = e.clientY - stk.y, dd = Math.hypot(dx, dy), el = stickEl(), R = 34 * (({ s: 0.8, l: 1.25 })[P.padS] || 1); if (el) { const k = Math.min(1, R / Math.max(1, dd)); el.firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`; } if (dd > 16) stickDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0)); else if (dd < 8) stickDir(null); } const s0 = tch.get(e.pointerId); if (s0 && Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 14) { s0.mv = true; clearTimeout(lpT); } };
   const onTUp = e => {
+    if (stk && stk.id === e.pointerId) { const was = stk.dir != null; stickDir(null); stk = null; const el = stickEl(); if (el) el.classList.remove('on'); if (was) { tch.delete(e.pointerId); clearTimeout(lpT); return; } }
     const s0 = tch.get(e.pointerId); tch.delete(e.pointerId); clearTimeout(lpT); if (!s0) return; if (tch2) { if (!tch.size) tch2 = false; return; } if (s0.lp) return;
     const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
     if (Math.hypot(dx, dy) > 24) { const d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); if (mode === 'map' && !busy && !UI.length && !waiters.length) { tpath = [d]; tgoal = null; } else press(['down', 'left', 'right', 'up'][d]); return; }

@@ -8,7 +8,9 @@ namespace RPGAtelier
     public partial class RpgEngine
     {
         static bool TouchOn => Application.isMobilePlatform;
-        bool VPad => TouchOn && P != null && P["vpad"].B;   // 画面パッド (オフ = さわって あそぶ)
+        bool VPad => TouchOn && P != null && P["vpad"].B && P["padType"].S == "dpad";   // 十字キーと A・B
+        bool Stick => TouchOn && P != null && P["vpad"].B && P["padType"].S != "dpad";   // どこでも スティック (さわった ところに 出る)
+        int stkId = -1; Vector2 stkO, stkP; int stkDir = -1; bool stkMv;
         static Texture2D circleTex;
         float PadScale => P == null ? 1 : P["padS"].S == "s" ? 0.8f : P["padS"].S == "l" ? 1.25f : 1f;
         float PadAlpha => P == null || !P.Has("padA") || P["padA"].IsNull ? 0.55f : Mathf.Clamp(P["padA"].I, 15, 100) / 100f;
@@ -25,6 +27,13 @@ namespace RPGAtelier
         }
         void ReadTouch(HashSet<string> now)
         {
+            if (Stick && stkId >= 0)
+            {
+                for (int i = 0; i < Input.touchCount; i++) { var t = Input.GetTouch(i); if (t.fingerId == stkId) stkP = new Vector2(t.position.x, Screen.height - t.position.y); }
+                var dv = stkP - stkO; float dd = dv.magnitude;
+                if (dd > 16 * PadU) { stkDir = Mathf.Abs(dv.x) > Mathf.Abs(dv.y) ? (dv.x < 0 ? 1 : 2) : (dv.y < 0 ? 3 : 0); stkMv = true; tpath.Clear(); tgoal = null; } else if (dd < 8 * PadU) stkDir = -1;
+                if (stkDir >= 0) now.Add(new[] { "down", "left", "right", "up" }[stkDir]);
+            }
             if (!VPad) return;
             var dp = DpadR;
             for (int i = 0; i < Input.touchCount; i++)
@@ -39,7 +48,7 @@ namespace RPGAtelier
         void DrawTouchPad()
         {
             if (!TouchOn) return;
-            if (!VPad) { DrawMenuBtn(); return; }
+            if (!VPad) { DrawMenuBtn(); if (Stick && stkId >= 0) DrawStick(); return; }
             if (circleTex == null) { int n = 64; circleTex = new Texture2D(n, n); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)); circleTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d))); } circleTex.Apply(); }
             float al = PadAlpha; var dp = DpadR; float t3 = dp.width / 3;
             GUI.color = new Color(0.17f, 0.18f, 0.24f, al);
@@ -67,9 +76,18 @@ namespace RPGAtelier
             var bs = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(r.height * 0.5f) }; bs.normal.textColor = Color.white; GUI.Label(r, "≡", bs);
         }
         void Press(string k) { Down(k); Up(k); }
+        void MakeCircle() { int n = 64; circleTex = new Texture2D(n, n); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)); circleTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d))); } circleTex.Apply(); }
+        void DrawStick()
+        {
+            if (circleTex == null) return; float u = PadU * PadScale, R = 55 * u, al = Mathf.Min(1, PadAlpha + 0.3f);
+            GUI.color = new Color(1, 1, 1, al * 0.35f); GUI.DrawTexture(new Rect(stkO.x - R, stkO.y - R, R * 2, R * 2), circleTex);
+            var dv = stkP - stkO; float lim = 34 * u; if (dv.magnitude > lim) dv = dv.normalized * lim; float r = 24 * u;
+            GUI.color = new Color(0.9f, 0.93f, 1f, al); GUI.DrawTexture(new Rect(stkO.x + dv.x - r, stkO.y + dv.y - r, r * 2, r * 2), circleTex); GUI.color = Color.white;
+        }
         void ReadGesture()
         {
             if (!TouchOn || VPad) return;
+            if (circleTex == null) MakeCircle();
             if (circleTex == null) { int n = 64; circleTex = new Texture2D(n, n); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)); circleTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d))); } circleTex.Apply(); }
             float now = Time.unscaledTime;
             for (int i = 0; i < Input.touchCount; i++)
@@ -78,6 +96,7 @@ namespace RPGAtelier
                 if (t.phase == TouchPhase.Began)
                 {
                     if (MenuBtnR.Contains(p)) { Press("b"); continue; }
+                    if (Stick && tch.Count == 0) { stkId = t.fingerId; stkO = stkP = p; stkDir = -1; stkMv = false; }
                     tch[t.fingerId] = (p, now, false, false); if (tch.Count == 2) { tch2 = true; Press("b"); }
                 }
                 else if (!tch.TryGetValue(t.fingerId, out var s0)) continue;
@@ -89,6 +108,7 @@ namespace RPGAtelier
                 }
                 else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
                 {
+                    if (t.fingerId == stkId) { bool was = stkMv; stkId = -1; stkDir = -1; stkMv = false; if (was) { tch.Remove(t.fingerId); continue; } }
                     tch.Remove(t.fingerId); if (tch2) { if (tch.Count == 0) tch2 = false; continue; } if (s0.lp || t.phase == TouchPhase.Canceled) continue;
                     var dv = p - s0.p;
                     if (dv.magnitude > 24 * PadU) { int d = Mathf.Abs(dv.x) > Mathf.Abs(dv.y) ? (dv.x < 0 ? 1 : 2) : (dv.y < 0 ? 3 : 0); if (mode == "map" && !busy && UI.Count == 0 && waiters.Count == 0) { tpath.Clear(); tpath.Add(d); tgoal = null; } else Press(new[] { "down", "left", "right", "up" }[d]); continue; }

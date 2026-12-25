@@ -152,7 +152,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・もどる">≡</button><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
+<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・もどる">≡</button><div id="stick"><i></i></div><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
