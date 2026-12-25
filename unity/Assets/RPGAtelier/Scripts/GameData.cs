@@ -56,6 +56,7 @@ namespace RPGAtelier
             g.tiles = Tex(Path.Combine(dir, "tiles.png"), FilterMode.Point);
             foreach (var t in g.P["_tiles"].Items)
                 g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I, anim = t["anim"].I, pass = t["p"].B, over = t["over"].B, name = t["n"].S };
+            MergeTex(g);
             foreach (var f in Files(dir, "sprites"))
             {
                 var n = Path.GetFileNameWithoutExtension(f); int u = n.IndexOf('_');
@@ -68,6 +69,25 @@ namespace RPGAtelier
                 if (File.Exists(f)) { var tx = Tex(f, FilterMode.Point); g.images[kv.Key] = kv.Key.StartsWith("e") ? Smooth(tx) : tx; }
             }
             return g;
+        }
+        // 絵の パーツ (木・建物など) が 入っていない ゲームにも、キットに 入っている 絵を くわえる (前に 書き出した ゲームでも つかえる)
+        static void MergeTex(GameData g)
+        {
+            try
+            {
+                var ja = Resources.Load<TextAsset>("RPGAtelierTex/tiles_ex"); var pa = Resources.Load<TextAsset>("RPGAtelierTex/tiles_ex_png"); if (ja == null || pa == null) return;
+                var J = JV.Parse(ja.text); if (!g.P["_tgrp"].IsObj) g.P["_tgrp"] = J["tgrp"];
+                var miss = J["tiles"].Items.Where(t => !g.tileInfo.ContainsKey(t["id"].I)).ToList(); if (miss.Count == 0) return;
+                var ex = new Texture2D(2, 2, TextureFormat.RGBA32, false); ex.LoadImage(pa.bytes);
+                int h1 = g.tiles.height, h2 = ex.height, W = Math.Max(g.tiles.width, ex.width);
+                var nt = new Texture2D(W, h1 + h2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "tiles+ex" };
+                nt.SetPixels32(new Color32[W * (h1 + h2)]);
+                nt.SetPixels(0, h2, g.tiles.width, h1, g.tiles.GetPixels()); nt.SetPixels(0, 0, ex.width, h2, ex.GetPixels()); nt.Apply();
+                int off = h1 / 16;
+                foreach (var t in miss) g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I + off, anim = 0, pass = t["p"].B, over = t["over"].B, name = t["n"].S };
+                g.tiles = nt;
+            }
+            catch (Exception e) { Debug.LogWarning("RPGアトリエ: 絵の パーツを よみこめませんでした " + e.Message); }
         }
         static IEnumerable<string> Files(string dir, string sub)
         {
