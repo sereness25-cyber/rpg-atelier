@@ -233,7 +233,7 @@ namespace RPGAtelier
         void OnApplicationFocus(bool f) { if (!f) ReleaseAll(); }
 
         /* ---------- 描く ---------- */
-        static readonly Dictionary<string, string[]> BBG = new Dictionary<string, string[]>
+        public static readonly Dictionary<string, string[]> BBG = new Dictionary<string, string[]>
         {
             ["field"] = new[] { "#7ec8f0", "#cfeefc", "#5cab3e", "#4c9832" }, ["forest"] = new[] { "#3a7a5a", "#8ac8a0", "#2f7a2a", "#245e20" },
             ["cave"] = new[] { "#1a1410", "#3d322a", "#5a493b", "#3d322a" }, ["castle"] = new[] { "#2a2040", "#5a4a7a", "#8a8090", "#6f6f7c" },
@@ -243,7 +243,7 @@ namespace RPGAtelier
             ["rainst"] = new[] { "#283459", "#3a3a6a", "#333658", "#2a2c4a" }, ["ruinst"] = new[] { "#2b403c", "#3a5550", "#435958", "#354a48" }, ["aqua"] = new[] { "#0f6992", "#125f8d", "#103a6a", "#114879" }, ["sewer"] = new[] { "#473a35", "#576254", "#5f504f", "#635351" }, ["skyclock"] = new[] { "#b38ab0", "#b49598", "#c5a9b2", "#d2b5bc" }, ["ruinpark"] = new[] { "#934c7a", "#5c3c52", "#5b344f", "#6c3e59" }, ["dusktown"] = new[] { "#be7458", "#865e4d", "#694a4c", "#7e5651" }, ["nightst"] = new[] { "#674a61", "#765d67", "#4b4154", "#5a4b59" }, ["crossing"] = new[] { "#5e83b0", "#7d7d8d", "#706d7e", "#636273" }, ["station"] = new[] { "#60a3c5", "#798680", "#c6afa6", "#d6bcac" },
         };
         // 絵の 背景 (chars/bg_<key>.png): 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下を のばす (engine.js の drawBgImg と おなじ)
-        static readonly HashSet<string> BBGI = new HashSet<string> { "arcade", "park", "rainst", "ruinst", "aqua", "sewer", "skyclock", "ruinpark", "dusktown", "nightst", "crossing", "station" };
+        public static readonly HashSet<string> BBGI = new HashSet<string> { "arcade", "park", "rainst", "ruinst", "aqua", "sewer", "skyclock", "ruinpark", "dusktown", "nightst", "crossing", "station" };
         Texture2D BgImg(string k) => k != null && BBGI.Contains(k) ? G.PC("bg_" + k) : null;
         void DrawBgImg(Texture2D im, float R)
         {

@@ -137,9 +137,9 @@ namespace RPGAtelier.Tools
             }
             if (mtb == 1)
             {
-                PopupJV("BGM", map, "bgm", Pairs(L("bgms")));
-                PopupJV("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
-                { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); PopupJV("戦闘の BGM", map, "bbgm", bo); }
+                BgmField("BGM", map, "bgm", Pairs(L("bgms")));
+                BbgField("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
+                { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("戦闘の BGM", map, "bbgm", bo, "battle"); }
             }
             if (mtb == 2)
             {

@@ -337,7 +337,7 @@ namespace RPGAtelier.Tools
                     case "var": s = "変数" + v.I + (P["varNames"][v.S].B ? ":" + P["varNames"][v.S].S : ""); break;
                     case "sw": s = "スイッチ" + v.I + (P["swNames"][v.S].B ? ":" + P["swNames"][v.S].S : ""); break;
                     case "bool": s = v.B ? "✓" + Short(f["l"].S, 8) : null; break;
-                    case "sel": case "fxsel":
+                    case "sel": case "fxsel": case "bbgsel": case "bgmsel":
                         s = v.S; if (f["opts"].IsArr) foreach (var o in f["opts"].Items) if (o[0].S == v.S) s = o[1].S;
                         if (k == "common") s = NameOf(P["commons"], v.S);
                         if (f["opts"].S == "DYN" && f["k"].S == "a") s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S);
@@ -515,6 +515,8 @@ namespace RPGAtelier.Tools
                         else PopupJV(l, c, k, Pairs(f["opts"]));
                         break;
                     case "fxsel": PopupJV(l, c, k, Pairs(f["opts"])); FxPreview(c[k].S); break;
+                    case "bbgsel": BbgField(l, c, k, Pairs(f["opts"])); break;
+                    case "bgmsel": BgmField(l, c, k, Pairs(f["opts"]), f["def"].S); break;
                     case "opts":
                         {
                             EditorGUILayout.LabelField(l); var arr = c[k];

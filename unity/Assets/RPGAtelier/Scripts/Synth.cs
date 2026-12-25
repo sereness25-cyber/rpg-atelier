@@ -170,6 +170,15 @@ namespace RPGAtelier
             t0 = Now + 0.08; sched = t0; foreach (var p in parts) p.t = t0;
         }
         public void Stop() => BGM("none");
+        /// <summary>エディタの 試聴よう: 曲を sec びょうぶん 音に する (モノラル)</summary>
+        public float[] RenderPreview(string name, float sec, int sr)
+        {
+            rate = sr; lock (lk) { clock = 0; voices.Clear(); pending.Clear(); } cur = "none"; parts = new List<Part>(); bool m = mute; mute = false;
+            BGM(name); mute = m;
+            int n = (int)(sec * sr); var outp = new float[n]; var buf = new float[1024];
+            for (int i = 0; i < n; i += buf.Length) { Update(); Array.Clear(buf, 0, buf.Length); OnAudioFilterRead(buf, 1); Array.Copy(buf, 0, outp, i, Math.Min(buf.Length, n - i)); }
+            return outp;
+        }
 
         void Update()
         {

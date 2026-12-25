@@ -837,8 +837,8 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.LabelField("タイトル画面", EditorStyles.boldLabel);
                 var t = P["title"];
                 TextF("ゲームの 名前", t, "name"); TextF("サブタイトル", t, "sub");
-                PopupJV("タイトルの 曲", t, "bgm", Pairs(L("bgms")));
-                PopupJV("背景", t, "bg", Pairs(L("bbgs")));
+                BgmField("タイトルの 曲", t, "bgm", Pairs(L("bgms")));
+                BbgField("背景", t, "bg", Pairs(L("bbgs")));
                 ImageField("タイトルの 絵", t, "img", "t");
                 TextF("ファイルの 名前 (一覧用)", P, "name");
                 EditorGUILayout.LabelField("はじまり", EditorStyles.boldLabel);
