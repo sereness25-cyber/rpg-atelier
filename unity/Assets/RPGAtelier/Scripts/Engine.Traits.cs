@@ -116,7 +116,7 @@ namespace RPGAtelier
         int MpCost(JV m, JV sk) => Math.Max(0, (int)Math.Ceiling(sk["mp"].I * (1 - Math.Min(90, TSum(m, "mpc")) / 100)));
         // 連携わざ (with): その キャラが パーティに いて たおれて いない ときだけ。wmp で あいても MPを つかう
         JV Partner(JV m, JV sk) => sk["with"].S == "" ? null : Party.FirstOrDefault(x => x != m && x["a"].S == sk["with"].S && x["hp"].I > 0 && (!sk["wmp"].B || x["mp"].I >= sk["mp"].I));
-        string WhyNot(JV m, JV s) => !WOk(m, s) ? WNeed(s) + "を そうびすると つかえる" : s["with"].S != "" && Partner(m, s) == null ? (A(s["with"].S)?["name"].S ?? "?") + "と いっしょの ときだけ" : s["desc"].S;
+        string WhyNot(JV m, JV s) => !WhereOk(s["where"].S) ? (s["where"].S == "battle" ? "戦闘の ときだけ つかえる" : "マップで メニューから つかう") : !WOk(m, s) ? WNeed(s) + "を そうびすると つかえる" : s["with"].S != "" && Partner(m, s) == null ? (A(s["with"].S)?["name"].S ?? "?") + "と いっしょの ときだけ" : s["desc"].S;
         // スキルポイント: sp の ある わざは SPを つかって おぼえる (req = さきに おぼえる わざ)
         int SpLv() => P["spLv"].IsNull ? 1 : P["spLv"].I;
         bool SpAny() => P["skills"].Items.Any(s => s["sp"].I > 0);
@@ -127,8 +127,27 @@ namespace RPGAtelier
             foreach (var q in (a != null ? a["skills"].Items : new List<JV>()).Concat(cl != null ? cl["skills"].Items : new List<JV>())) { var s = SK(q["s"].S); if (s != null && s["sp"].I > 0 && !o.Any(x => x.Item1 == s)) o.Add((s, q["lv"].I)); }
             return o;
         }
+        // 使える 場所 (where / iwhere)
+        bool WhereOk(string w) => w == "" || w == "both" || (B != null ? w == "battle" : w == "field");
+        bool ItWhereOk(JV it) => WhereOk(it["iwhere"].S != "" ? it["iwhere"].S : it["kind"].S == "cure" ? "battle" : "both");
+        // 効果の はんい: わざの しゅるい (1体 ⇔ 全体) を なおして、じぶんだけ・ランダム の しるしを つける
+        void NormScope()
+        {
+            var PAIR = new Dictionary<string, string> { ["atk"] = "all", ["heal"] = "healall", ["buff"] = "buffall", ["debuff"] = "debuffall" };
+            var REV = PAIR.ToDictionary(kv => kv.Value, kv => kv.Key);
+            foreach (var s in P["skills"].Items)
+            {
+                string sc = s["scope"].S, k = s["kind"].S; if (sc == "") continue;
+                if (sc == "all" && PAIR.ContainsKey(k)) s["kind"] = PAIR[k]; else if (sc != "all" && REV.ContainsKey(k)) s["kind"] = REV[k];
+                k = s["kind"].S;
+                s["allP"] = sc == "all" && (k == "cure" || k == "mpheal" || k == "revive");
+                s["self"] = sc == "self" && (k == "heal" || k == "cure" || k == "mpheal" || k == "buff");
+                s["rand"] = sc == "rand" && (k == "atk" || k == "debuff" || k == "steal");
+            }
+        }
         bool CanUse(JV m, JV sk)
         {
+            if (!WhereOk(sk["where"].S)) return false;
             if (m["mp"].I < MpCost(m, sk) || (sk["hpc"].I > 0 && m["hp"].I <= sk["hpc"].I) || !WOk(m, sk) || (sk["with"].S != "" && Partner(m, sk) == null)) return false;
             if (sk["kind"].S == "trans") { if (B == null || FormOf(m) != null) return false; if (sk["hpU"].D > 0 && m["hp"].I > StatOf(m).hp * sk["hpU"].D / 100) return false; if (sk["once"].B && transUsed.Contains(m["a"].S + ":" + sk["id"].S)) return false; }
             return true;

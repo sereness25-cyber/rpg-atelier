@@ -454,6 +454,11 @@ namespace RPGAtelier.Tools
             var vl = new Dictionary<string, string> { ["heal"] = "かいふくする HP", ["mp"] = "かいふくする MP", ["revive"] = "いきかえった時の HP(%)", ["weapon"] = "こうげき +", ["armor"] = "ぼうぎょ +", ["shield"] = "ぼうぎょ +", ["head"] = "ぼうぎょ +", ["foot"] = "ぼうぎょ +", ["key"] = "(つかわない)", ["cure"] = "(つかわない)" };
             string kd = o["kind"].S; bool eq = GameData.IsEquip(P, o), dt = System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0, other = eq && kd != "weapon" && !dt;
             int tb = eq ? TabBar("items", new[] { "🎁 きほん", "🧑 だれが そうび", "🎓 職業・わざ", "✨ エフェクト", "💎 特殊効果" }) : 0;
+            if (tb == 0 && (kd == "heal" || kd == "mp" || kd == "revive" || kd == "cure"))
+            {
+                PopupJV("使える 場所", o, "iwhere", new List<(JV, string)> { ("", "おまかせ (かいふくは どこでも・状態異常は 戦闘だけ)"), ("both", "戦闘でも マップでも"), ("battle", "戦闘の ときだけ"), ("field", "マップ (メニュー) の ときだけ") });
+                PopupJV("効果の はんい", o, "iscope", new List<(JV, string)> { ("", "おまかせ (仲間1人)"), ("one", "仲間1人を えらぶ"), ("all", "仲間 全員") });
+            }
             if (tb == 0)
             {
                 if (dt) { var so = new List<(JV, string)> { ("", "ぼうぎょ") }; so.AddRange(Pairs(L("accSt")).Where(x => x.v.S != "")); PopupJV("のびる つよさ (からで ぼうぎょ)", o, "st", so); if (o["st"].S != "") other = true; }
@@ -544,6 +549,8 @@ namespace RPGAtelier.Tools
             }
             if (tb == 0)
             {
+                if (kd != "passive") PopupJV("使える 場所", o, "where", new List<(JV, string)> { ("", "おまかせ (しゅるいで きまる)"), ("both", "戦闘でも マップでも"), ("battle", "戦闘の ときだけ"), ("field", "マップ (メニュー) の ときだけ") });
+                if (new[] { "atk", "all", "heal", "healall", "cure", "revive", "mpheal", "buff", "buffall", "debuff", "debuffall", "steal" }.Contains(kd)) PopupJV("効果の はんい", o, "scope", new List<(JV, string)> { ("", "おまかせ (しゅるいで きまる)"), ("one", "1人 (1体) を えらぶ"), ("all", "全体 (みんな)"), ("self", "じぶんだけ"), ("rand", "ランダムな 1体") });
                 IntF("つかう MP", o, "mp", 0, 999); IntF("つかう HP (0で なし)", o, "hpc", 0, 9999);
             }
             if (tb == 1)
@@ -556,7 +563,7 @@ namespace RPGAtelier.Tools
                 {
                     TextF("かわった あとの 名前 (からで そのまま)", o, "tname"); FaceField("かわった ときの 顔", o, "tface", false); SpriteField("かわった ときの 見た目", o, "tspr"); IntF("つづく ターン (0で 戦闘が おわるまで)", o, "tt", 0, 99);
                     IntF("こうげき (%) からで 100", o, "tm_atk", 0, 1000); IntF("ぼうぎょ (%) からで 100", o, "tm_def", 0, 1000); IntF("すばやさ (%) からで 100", o, "tm_spd", 0, 1000);
-                    IntF("かわった ときに HPが かいふく (%)", o, "thp", 0, 100); IntF("HPが この % いかの ときだけ つかえる (0で いつでも)", o, "hpU", 0, 100); BoolF("1回の 戦闘で 1回だけ", o, "once");
+                    IntF("かわった ときに HPが かいふく (%)", o, "thp", 0, 100); IntF("HPが この % いかの ときだけ つかえる (0で いつでも)", o, "hpU", 0, 100); IntF("HPが この % いかに なったら じどうで 変身 (0で しない)", o, "autoHp", 0, 100); BoolF("1回の 戦闘で 1回だけ", o, "once");
                     EditorGUILayout.LabelField("かわって いる あいだの 効果", EditorStyles.miniBoldLabel); TraitFields(o);
                 }
                 if (tb == 0) { PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList()); TextF("せつめい", o, "desc"); }

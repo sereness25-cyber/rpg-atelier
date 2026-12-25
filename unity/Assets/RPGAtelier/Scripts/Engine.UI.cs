@@ -250,7 +250,21 @@ namespace RPGAtelier
             var it = IT(id); if (it == null) return false; string kind = it["kind"].S;
             if (GameData.IsEquip(P, IT(id))) { await Message("「そうび」から そうびしてね。"); return false; }
             if (kind == "key") { await Message(it["desc"].Or("だいじなものだ。")); return false; }
-            if (kind == "cure") { AU.SE("buzz"); await Message("戦闘の ときに つかってね。"); return false; }
+            bool use = kind == "heal" || kind == "mp" || kind == "revive" || kind == "cure";
+            if (use && !ItWhereOk(it)) { AU.SE("buzz"); await Message("戦闘の ときに つかってね。"); return false; }
+            if (kind == "cure") { AU.SE("buzz"); await Message("なにも おこらなかった。"); return false; }
+            if (use && it["iscope"].S == "all")
+            {
+                bool ok = false;
+                foreach (var pm in Party.ToList())
+                {
+                    var ps = StatOf(pm);
+                    if (kind == "revive") { if (pm["hp"].I <= 0) { pm["hp"] = Math.Max(1, (int)Round(ps.hp * it["val"].Or(50) / 100)); ok = true; } }
+                    else if (pm["hp"].I > 0) { if (kind == "mp") { if (pm["mp"].I < ps.mp) ok = true; pm["mp"] = Math.Min(ps.mp, pm["mp"].I + it["val"].I); } else { if (pm["hp"].I < ps.hp) ok = true; pm["hp"] = Math.Min(ps.hp, pm["hp"].I + it["val"].I); } }
+                }
+                if (!ok) { AU.SE("buzz"); await Message("なにも おこらなかった。"); return false; }
+                if (!it["keep"].B) st["items"][id] = st["items"][id].I - 1; AU.SE("heal"); await Message($"みんなに {it["name"].S}を つかった！"); return true;
+            }
             if (kind == "warp") { if (!await WarpMenu()) return false; if (!it["keep"].B) st["items"][id] = st["items"][id].I - 1; return true; }
             int i = await PickMember($"{it["name"].S}を だれに？"); if (i < 0) return false;
             var m = Party[i]; var s = StatOf(m);
@@ -868,9 +882,9 @@ namespace RPGAtelier
                         CL.AddRange(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !FK.Contains(s["kind"].S) || !CanUse(m, s) || m["hp"].I <= 0, h = WhyNot(m, s) }));
                         int j = await Choose(CL, new CO { x = 4, y = 4, w = 170, help = true });
                         if (j < 0) continue; if (lc == 1 && j == 0) { await LearnMenu(m); continue; } var sk = L[j - lc]; string kd = sk["kind"].S;
-                        int tg = kd == "healall" ? 0 : await PickMember($"{sk["name"].S}を だれに？", kd != "revive"); if (tg < 0) continue;
+                        int tg = kd == "healall" || sk["allP"].B ? 0 : sk["self"].B ? mi : await PickMember($"{sk["name"].S}を だれに？", kd != "revive"); if (tg < 0) continue;
                         m["mp"] = m["mp"].I - MpCost(m, sk); if (sk["hpc"].I > 0) m["hp"] = Math.Max(1, m["hp"].I - sk["hpc"].I);
-                        foreach (var x in kd == "healall" ? Party.Where(p => p["hp"].I > 0).ToList() : new List<JV> { Party[tg] })
+                        foreach (var x in kd == "healall" ? Party.Where(p => p["hp"].I > 0).ToList() : sk["allP"].B ? Party.Where(p => kd == "revive" ? p["hp"].I <= 0 : p["hp"].I > 0).ToList() : new List<JV> { Party[tg] })
                         {
                             var xs = StatOf(x); int v = SkVal(sk, m, x);
                             if (kd == "revive") { if (x["hp"].I <= 0) x["hp"] = Math.Max(1, (int)Round(xs.hp * sk["power"].Or(50) / 100)); }
