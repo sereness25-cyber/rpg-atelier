@@ -44,7 +44,7 @@ const TABS = (spec, G) => {
   for (let i = spec.length - 1, nx = G.length - 1; i >= 0; i--) { if (T[i] < 0) T[i] = nx; else nx = T[i]; }
   const out = []; G.forEach(([l], ti) => { out.push({ t: 'tab', l }); spec.forEach((f, i) => { if (T[i] === ti) out.push(f); }); }); return out;
 };
-const TABMEM = {};
+const TABMEM = {}, TABSL = {};
 const Form = (o, spec, P, onCh) => {
   const el = h('<div class="form"></div>');
   // タブ (TABS で つくった spec)
@@ -58,7 +58,13 @@ const Form = (o, spec, P, onCh) => {
   const ph = () => { const d = document.createElement('div'); d.style.display = 'none'; return d; };
   const live = () => slots.forEach(sl => { const on = vis(sl.f) && onT(sl.f); if (on === sl.on) return; const n = on ? buildRow(sl.f) : ph(); sl.node.replaceWith(n); sl.node = n; sl.on = on; });
   const draw = () => {
+    // タブを きりかえても、タブの よこの 位置と 画面の たての 位置を そのままに する
+    const ot = $('.ftabs', el); if (ot) TABSL[tkey] = ot.scrollLeft;
+    let sp = el.parentElement; while (sp && !(sp.scrollHeight > sp.clientHeight && /auto|scroll/.test(getComputedStyle(sp).overflowY))) sp = sp.parentElement;
+    const sy = sp ? sp.scrollTop : 0;
     el.innerHTML = ''; if (tabL.length) el.append(tabBar()); slots = spec.map(f => { const on = vis(f) && onT(f), node = on ? buildRow(f) : ph(); el.append(node); return { f, on, node }; });
+    if (sp) sp.scrollTop = sy;
+    const nt = $('.ftabs', el); if (nt) { const sl = TABSL[tkey] || 0; nt.scrollLeft = sl; requestAnimationFrame(() => { nt.scrollLeft = sl; const on = $('button.on', nt); if (on) { const L = on.offsetLeft - nt.offsetLeft; if (L < nt.scrollLeft) nt.scrollLeft = L - 8; else if (L + on.offsetWidth > nt.scrollLeft + nt.clientWidth) nt.scrollLeft = L + on.offsetWidth - nt.clientWidth + 8; } }); }
   };
   const buildRow = f => {
     {
