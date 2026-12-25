@@ -554,7 +554,7 @@ namespace RPGAtelier.Tools
             {
                 if (tb == 1)
                 {
-                    TextF("かわった あとの 名前 (からで そのまま)", o, "tname"); IntF("つづく ターン (0で 戦闘が おわるまで)", o, "tt", 0, 99);
+                    TextF("かわった あとの 名前 (からで そのまま)", o, "tname"); FaceField("かわった ときの 顔", o, "tface", false); SpriteField("かわった ときの 見た目", o, "tspr"); IntF("つづく ターン (0で 戦闘が おわるまで)", o, "tt", 0, 99);
                     IntF("こうげき (%) からで 100", o, "tm_atk", 0, 1000); IntF("ぼうぎょ (%) からで 100", o, "tm_def", 0, 1000); IntF("すばやさ (%) からで 100", o, "tm_spd", 0, 1000);
                     IntF("かわった ときに HPが かいふく (%)", o, "thp", 0, 100); IntF("HPが この % いかの ときだけ つかえる (0で いつでも)", o, "hpU", 0, 100); BoolF("1回の 戦闘で 1回だけ", o, "once");
                     EditorGUILayout.LabelField("かわって いる あいだの 効果", EditorStyles.miniBoldLabel); TraitFields(o);

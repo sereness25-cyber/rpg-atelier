@@ -185,7 +185,8 @@ namespace RPGAtelier
             { var sc = StcOf(m); if (sc != null) { int R(int v, string k) => sc["s_" + k].I > 0 && sc["s_" + k].I != 100 ? (int)Round(v * sc["s_" + k].I / 100.0) : v; st0.atk = R(st0.atk, "atk"); st0.def = R(st0.def, "def"); st0.spd = R(st0.spd, "spd"); } }
             if (IsBare(m)) { double bp = TraitsOf(m).Sum(t => t["bareA"].D); if (bp != 0) st0.atk = (int)Round(st0.atk * (1 + bp / 100)); }
             st0.hp = Math.Max(1, st0.hp); st0.mp = Math.Max(0, st0.mp); st0.atk = Math.Max(0, st0.atk); st0.def = Math.Max(0, st0.def); st0.spd = Math.Max(0, st0.spd);
-            var fm = FormOf(m); if (fm != null && fm.sk["tname"].S != "") st0.name = fm.sk["tname"].S;
+            var aw = m["aw"]; if (aw.IsObj) { if (aw["name"].S != "") st0.name = aw["name"].S; if (aw["face"].S != "") st0.face = aw["face"].S; if (aw["spr"].S != "") st0.spr = aw["spr"].S; }   // 覚醒した すがた
+            var fm = FormOf(m); if (fm != null) { if (fm.sk["tname"].S != "") st0.name = fm.sk["tname"].S; if (fm.sk["tface"].S != "") st0.face = fm.sk["tface"].S; if (fm.sk["tspr"].S != "" && fm.sk["tspr"].S != "none") st0.spr = fm.sk["tspr"].S; }   // 戦闘中の 変身
             return st0;
         }
         JV NewMember(string aid, int lv)
@@ -203,6 +204,7 @@ namespace RPGAtelier
             Texture2D Af(string f, string spr) => G.Face(f != "" ? f : (spr != null && spr.StartsWith("pc:") ? spr : ""), ex);
             if (name.Contains("{主人公}") && Party.Count > 0) { var s = StatOf(Party[0]); return Af(s.face ?? "", s.spr ?? ""); }
             var nm = Fill(name);
+            foreach (var pm in Party.Concat(Res)) { var ps = StatOf(pm); if (ps.name == nm) return Af(ps.face ?? "", ps.spr ?? ""); }
             foreach (var a in P["actors"].Items) if (a["name"].S == nm) return Af(a["face"].S, a["spr"].S);
             var sp = e != null && e.pg != null ? e.pg["spr"].S : "";
             return sp.StartsWith("pc:") ? G.Face(sp, ex) : null;
@@ -680,6 +682,38 @@ namespace RPGAtelier
                         int wi = st["warps"].Items.FindIndex(w => w["n"].S == n); if (wi >= 0) st["warps"][wi] = o; else st["warps"].Add(o); return null;
                     }
                 case "warp": await WarpMenu(); warpFlag = false; return null;
+                case "awake":
+                    {
+                        var inP = new HashSet<JV>(Party);
+                        foreach (var m in Party.Concat(Res).Where(m => c["a"].S == "" || m["a"].S == c["a"].S).ToList())
+                        {
+                            var b0 = StatOf(m);
+                            if (c["undo"].B) m.Remove("aw");
+                            else
+                            {
+                                if (!m["aw"].IsObj) m["aw"] = JV.Obj(); var aw = m["aw"];
+                                if (c["name"].S != "") aw["name"] = c["name"].S; if (c["face"].S != "") aw["face"] = c["face"].S; if (c["spr"].S != "" && c["spr"].S != "none") aw["spr"] = c["spr"].S;
+                                if (c["tocls"].S != "")
+                                {
+                                    m["cls"] = c["tocls"].S;
+                                    var E = EqOf(m); for (int i = 0; i < E.Count; i++) { var it = IT(E[i].S); if (it != null && !it["curse"].B && !GameData.CanEquip(CatsOf(m), m["a"].S, it)) { st["items"][E[i].S] = st["items"][E[i].S].I + 1; E[i] = ""; } }
+                                }
+                                if (!m["bn"].IsObj) m["bn"] = JV.Obj(); foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) if (c[k].I != 0) m["bn"][k] = m["bn"][k].I + c[k].I;
+                                if (!m["xsk"].IsArr) m["xsk"] = JV.Arr(); foreach (var x in c["sks"].Items) if (!m["xsk"].Items.Any(y => y.S == x.S)) m["xsk"].Add(x.S);
+                            }
+                            var s = StatOf(m);
+                            if (c["heal"].B) { m["hp"] = s.hp; m["mp"] = s.mp; }
+                            else { m["hp"] = Math.Max(m["hp"].I > 0 ? 1 : 0, Math.Min(s.hp, m["hp"].I + Math.Max(0, s.hp - b0.hp))); m["mp"] = Math.Min(s.mp, m["mp"].I + Math.Max(0, s.mp - b0.mp)); }
+                            Refresh();
+                            if (c["show"].NotFalse && inP.Contains(m))
+                            {
+                                flashA = 1; AU.SE("lvup"); await Sleep(450);
+                                string t = c["text"].S != "" ? c["text"].S : c["undo"].B ? "{まえの名前}は もとの すがたに もどった。" : b0.name == s.name ? "{名前}は 覚醒した！" : "{まえの名前}は {名前}に 覚醒した！";
+                                await Message(t.Replace("{まえの名前}", b0.name).Replace("{名前}", s.name));
+                            }
+                        }
+                        Refresh(); return null;
+                    }
                 case "job":
                     foreach (var m in Party.Concat(Res).Where(m => c["a"].S == "" || m["a"].S == c["a"].S).ToList())
                     {

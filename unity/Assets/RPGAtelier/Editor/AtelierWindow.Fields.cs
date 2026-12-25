@@ -489,6 +489,10 @@ namespace RPGAtelier.Tools
                         if (k == "ids") ChecksF(l, c, k, P["recipes"].Items.Select(r => (r["id"].S, r["name"].S != "" ? r["name"].S : NameOf(P["items"], r["out"].S))).ToList(), "「データ」→「合成」で レシピを つくると えらべます");
                         break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;
+                    case "face": FaceField(l, c, k, false); break;
+                    case "spr": SpriteField(l, c, k); break;
+                    case "skillsM": MultiF(l, c, k, "skills"); break;
+                    case "hdr": EditorGUILayout.Space(4); EditorGUILayout.LabelField(l, EditorStyles.boldLabel); break;
                     case "msgEx":
                         if (c["face"].S.StartsWith("pc:") || c["face"].S == "") ExField(l, c, k);
                         break;
@@ -499,6 +503,7 @@ namespace RPGAtelier.Tools
                             if (k == "id") PopupJV(l, c, k, IdList("commons"));
                             else if (k == "a") { var o0 = new List<(JV, string)> { ("", "みんな") }; foreach (var a0 in P["actors"].Items) o0.Add((a0["id"].S, a0["name"].S)); PopupJV(l, c, k, o0); }
                             else if (k == "cls") PopupJV(l, c, k, ClsOpts());
+                            else if (k == "tocls") { var oc = new List<(JV, string)> { ("", "そのまま") }; foreach (var x in P["classes"].Items) oc.Add((x["id"].S, x["name"].S)); PopupJV(l, c, k, oc); }
                             else if (k == "who")
                             {
                                 var o = new List<(JV, string)> { ("this", "このイベント"), ("player", "主人公") };

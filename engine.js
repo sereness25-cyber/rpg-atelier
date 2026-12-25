@@ -112,7 +112,8 @@ const ENG = (() => {
     { const sc = stcOf(m); if (sc) ['atk', 'def', 'spd'].forEach(k => { const r = sc['s_' + k]; if (r && r !== 100) s[k] = Math.round(s[k] * r / 100); }); }
     if (isBare(m)) { const bp = traitsOf(m).reduce((n, t) => n + (+t.bareA || 0), 0); if (bp) s.atk = Math.round(s.atk * (1 + bp / 100)); }
     TR_ST.forEach(k => { s[k] = Math.max(k === 'hp' ? 1 : 0, s[k]); });
-    const fm = B && B.form && B.form.get(m); if (fm && fm.sk.tname) s.name = fm.sk.tname;
+    if (m.aw) { if (m.aw.name) s.name = m.aw.name; if (m.aw.face) s.face = m.aw.face; if (m.aw.spr) s.spr = m.aw.spr; }   // 覚醒した すがた
+    const fm = B && B.form && B.form.get(m); if (fm) { if (fm.sk.tname) s.name = fm.sk.tname; if (fm.sk.tface) s.face = fm.sk.tface; if (fm.sk.tspr && fm.sk.tspr !== 'none') s.spr = fm.sk.tspr; }   // 戦闘中の 変身
     return s;
   };
   const mpCost = (m, sk) => Math.max(0, Math.ceil((sk.mp | 0) * (1 - Math.min(90, tsum(m, 'mpc')) / 100)));
@@ -142,7 +143,8 @@ const ENG = (() => {
     if (!c.name) return null;
     const af = a => img(a.face || (a.spr && a.spr.startsWith('pc:') ? a.spr : ''));
     if (/\{主人公\}/.test(c.name) && st.party[0]) return af(stat(st.party[0]));
-    const nm = fill(c.name), a = P.actors.find(a => a.name === nm); if (a) return af(a);
+    const nm = fill(c.name), mm = [...st.party, ...RES()].find(m => stat(m).name === nm); if (mm) return af(stat(mm));
+    const a = P.actors.find(a => a.name === nm); if (a) return af(a);
     const sp = e && e.pg && e.pg.spr; return sp && sp.startsWith('pc:') ? img(sp) : null;
   };
   const leader = () => st.party[0] ? stat(st.party[0]).name : '';
@@ -384,6 +386,17 @@ const ENG = (() => {
     arena: async c => arena(c),
     warpreg: async c => { const W0 = st.warps || (st.warps = []), n = c.n || map.name, o = { n, map: map.id, x: st.x, y: st.y }, i = W0.findIndex(w => w.n === n); if (i >= 0) W0[i] = o; else W0.push(o); },
     warp: async c => { await warpMenu(); warpFlag = false; },
+    awake: async c => { const L = [...st.party, ...RES()].filter(m => !c.a || m.a === c.a), inP = new Set(st.party);
+      for (const m of L) { const b0 = stat(m);
+        if (c.undo) delete m.aw;
+        else { m.aw = { ...(m.aw || {}) }; if (c.name) m.aw.name = c.name; if (c.face) m.aw.face = c.face; if (c.spr && c.spr !== 'none') m.aw.spr = c.spr;
+          if (c.tocls) { m.cls = c.tocls; eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); }
+          m.bn = m.bn || {}; ['hp', 'mp', 'atk', 'def', 'spd'].forEach(k => { if (c[k]) m.bn[k] = (m.bn[k] | 0) + (c[k] | 0); });
+          (c.sks || []).forEach(id => { if (!(m.xsk || []).includes(id)) m.xsk = [...(m.xsk || []), id]; }); }
+        const s = stat(m); if (c.heal) { m.hp = s.hp; m.mp = s.mp; } else { m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(s.hp, m.hp + Math.max(0, s.hp - b0.hp))); m.mp = Math.min(s.mp, m.mp + Math.max(0, s.mp - b0.mp)); }
+        refresh();
+        if (c.show !== false && inP.has(m)) { flashA = 1; AU.se('lvup'); await sleep(450); const t = c.text || (c.undo ? '{まえの名前}は もとの すがたに もどった。' : b0.name === s.name ? '{名前}は 覚醒した！' : '{まえの名前}は {名前}に 覚醒した！'); await message(t.replace(/\{まえの名前\}/g, b0.name).replace(/\{名前\}/g, s.name)); }
+      } refresh(); },
     job: async c => { const L = [...st.party, ...RES()].filter(m => !c.a || m.a === c.a); for (const m of L) { m.cls = c.cls || ''; if (c.reset) { m.lv = 1; m.exp = expFor(1, m); }
         eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); const s = stat(m); m.hp = Math.min(m.hp, s.hp); m.mp = Math.min(m.mp, s.mp); } refresh(); },
     uncurse: async c => { let n = 0; for (const m of [...st.party, ...RES()].filter(m => !c.a || m.a === c.a)) eqOf(m).forEach((id, i) => { const it = IT(id); if (it && it.curse) { if (!c.lose) st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; n++; } }); if (n) AU.se('heal'); },
