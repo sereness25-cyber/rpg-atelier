@@ -1372,7 +1372,7 @@ const ENG = (() => {
   const BBG = {
     field: ['#7ec8f0', '#cfeefc', '#5cab3e', '#4c9832'], forest: ['#3a7a5a', '#8ac8a0', '#2f7a2a', '#245e20'], cave: ['#1a1410', '#3d322a', '#5a493b', '#3d322a'], castle: ['#2a2040', '#5a4a7a', '#8a8090', '#6f6f7c'],
     night: ['#0a0f2a', '#2a3a6a', '#2a4a3a', '#1a3a2a'], sea: ['#6ac0f0', '#d0f0ff', '#3a7bd5', '#2650a0'], lava: ['#3a0a0a', '#8a2a1a', '#5a2a1a', '#d8461c'],
-    arcade: ['#916352', '#e08a50', '#b45839', '#a04e32'], park: ['#7ab8e8', '#cfe6f0', '#aa9176', '#9a8266'], rainst: ['#283459', '#3a3a6a', '#333658', '#2a2c4a'], ruinst: ['#2b403c', '#3a5550', '#435958', '#354a48'],
+    arcade: ['#916352', '#e08a50', '#b45839', '#a04e32'], park: ['#7ab8e8', '#cfe6f0', '#aa9176', '#9a8266'], rainst: ['#283459', '#3a3a6a', '#333658', '#2a2c4a'], ruinst: ['#2b403c', '#3a5550', '#435958', '#354a48'], aqua: ['#0f6992', '#125f8d', '#103a6a', '#114879'], sewer: ['#473a35', '#576254', '#5f504f', '#635351'], skyclock: ['#b38ab0', '#b49598', '#c5a9b2', '#d2b5bc'], ruinpark: ['#934c7a', '#5c3c52', '#5b344f', '#6c3e59'],
   };
   // 絵の 背景: 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下の 色を のばす
   const drawBgImg = (c, im, R) => { const k = Math.max(W / im.width, R / im.height), dw = im.width * k, dh = im.height * k, dx = (W - dw) / 2, dy = R - dh; c.imageSmoothingEnabled = true; c.drawImage(im, dx, dy, dw, dh); c.drawImage(im, 0, im.height - 2, im.width, 2, dx, R - 0.5, dw, FH - R + 1); };
