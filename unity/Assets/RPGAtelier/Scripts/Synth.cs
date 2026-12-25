@@ -1,6 +1,7 @@
 // RPGアトリエ for Unity — ピコピコ音 (効果音とBGM)。音は その場で作る (audio.js と おなじ)
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace RPGAtelier
     [RequireComponent(typeof(AudioSource))]
     public class Synth : MonoBehaviour
     {
-        class Voice { public int type; public double f, slide, t, d, v; public double hp, prevIn, prevOut; public double phase; }
+        class Voice { public int type; public double f, slide, t, d, v; public double hp, prevIn, prevOut; public double phase; public double end, atk, dec, vib, lp, lpY; public bool rich, rv; }
         // type: 0=square 1=triangle 2=sawtooth 3=noise
         readonly List<Voice> voices = new List<Voice>();
         readonly List<Voice> pending = new List<Voice>();
@@ -19,7 +20,8 @@ namespace RPGAtelier
         System.Random rng = new System.Random(1);
 
         string cur = "none";
-        class Part { public int type; public double v; public List<int[]> notes; public double step, t; public int i, loops; }
+        class Part { public int type; public string inst; public double v; public List<int[]> notes; public double step, t; public int i, loops; }
+        bool rvOn;
         List<Part> parts = new List<Part>();
         double loopLen, t0, sched;
 
@@ -38,7 +40,55 @@ namespace RPGAtelier
             => Add(new Voice { type = type, f = f, t = t, d = d, v = v, slide = slide });
         void Noise(double t, double d, double v = 0.3, double hp = 800)
             => Add(new Voice { type = 3, t = t, d = d, v = v, hp = hp });
-        void Add(Voice x) { lock (lk) pending.Add(x); }
+        void Add(Voice x) { if (x.end == 0) x.end = x.t + x.d + 0.03; lock (lk) pending.Add(x); }
+        // ---------- 32ビット風の 音色 (audio.js の INST と おなじ) ----------
+        // w: 0=矩形 1=三角 2=のこぎり 4=サイン / m: 高さの 倍率 / v: 音量 / atk: 立ちあがり / dec: へる はやさ (0 で のばす) / lp: こもらせる (Hz) / vib: ビブラート
+        const int SIN = 4;
+        static readonly Dictionary<string, (int w, double m, double v, double atk, double dec, double lp, double vib)[]> INST = new Dictionary<string, (int, double, double, double, double, double, double)[]>
+        {
+            ["ep"] = new[] { (SIN, 1.0, 1.0, 0.004, 1.1, 0.0, 0.0), (SIN, 2.0, 0.25, 0.004, 0.35, 0.0, 0.0), (SIN, 3.0, 0.08, 0.002, 0.12, 0.0, 0.0) },
+            ["str"] = new[] { (SAW, 1.004, 0.5, 0.14, 0.0, 2200.0, 0.0), (SAW, 0.996, 0.5, 0.14, 0.0, 2200.0, 0.0) },
+            ["pad"] = new[] { (TRI, 1.0, 0.6, 0.3, 0.0, 0.0, 0.0), (TRI, 1.006, 0.6, 0.3, 0.0, 0.0, 0.0), (SIN, 0.5, 0.3, 0.3, 0.0, 0.0, 0.0) },
+            ["fl"] = new[] { (SIN, 1.0, 1.0, 0.06, 0.0, 0.0, 0.005), (TRI, 2.0, 0.06, 0.06, 0.0, 0.0, 0.0) },
+            ["bell"] = new[] { (SIN, 1.0, 1.0, 0.002, 1.2, 0.0, 0.0), (SIN, 2.76, 0.35, 0.002, 0.4, 0.0, 0.0), (SIN, 5.4, 0.12, 0.002, 0.2, 0.0, 0.0) },
+            ["bass"] = new[] { (TRI, 1.0, 1.0, 0.008, 0.0, 0.0, 0.0), (SIN, 1.0, 0.6, 0.008, 0.0, 0.0, 0.0) },
+            ["pl"] = new[] { (TRI, 1.0, 1.0, 0.003, 0.5, 0.0, 0.0), (SIN, 2.0, 0.3, 0.003, 0.25, 0.0, 0.0) },
+            ["brass"] = new[] { (SAW, 1.0, 0.7, 0.04, 0.0, 1700.0, 0.0), (SQ, 1.003, 0.2, 0.04, 0.0, 1700.0, 0.0) },
+        };
+        void Play(string inst, int m, double t, double d, double v)
+        {
+            if (inst == "dr") { Drum(m, t, v); return; }
+            if (!INST.TryGetValue(inst, out var I)) return;
+            foreach (var o in I)
+            {
+                double end = o.dec > 0 ? t + Math.Min(Math.Min(d + 0.8, o.dec * 4), d + 0.4) : t + d + 0.2;
+                Add(new Voice { rich = true, type = o.w, f = N(m) * o.m, t = t, d = d, v = v * o.v, atk = Math.Min(o.atk, d * 0.5), dec = o.dec, lp = o.lp, vib = o.vib, rv = rvOn, end = end });
+            }
+        }
+        // ドラム: C2 = バスドラ, D2 = スネア, F#2 = ハイハット, A#2 = オープンハイハット
+        void Drum(int m, double t, double v)
+        {
+            if (m == 36) Add(new Voice { rich = true, type = SIN, f = 150, slide = 0.3, t = t, d = 0.15, v = v, atk = 0.001, dec = 0.06, end = t + 0.2 });
+            else if (m == 38) { Noise(t, 0.14, v * 0.6, 1200); Tone(200, t, 0.08, TRI, v * 0.4, 0.6); }
+            else if (m == 42) Noise(t, 0.035, v, 7000);
+            else if (m == 46) Noise(t, 0.2, v * 0.8, 6000);
+        }
+        // ひびき (かんたんな リバーブ: くし形 4つ + オールパス 2つ)
+        float[][] cb; int[] cbi; double[] cbf; float[][] apb; int[] api;
+        double Reverb(double x)
+        {
+            if (cb == null)
+            {
+                double k = rate / 44100.0; int[] cl = { 1116, 1188, 1277, 1356 }, al = { 556, 441 };
+                cb = cl.Select(n => new float[(int)(n * k)]).ToArray(); cbi = new int[4]; cbf = new double[4];
+                apb = al.Select(n => new float[(int)(n * k)]).ToArray(); api = new int[2];
+            }
+            double o = 0;
+            for (int i = 0; i < 4; i++) { var b = cb[i]; double y = b[cbi[i]]; cbf[i] = y * 0.8 + cbf[i] * 0.2; b[cbi[i]] = (float)(x + cbf[i] * 0.84); cbi[i] = (cbi[i] + 1) % b.Length; o += y; }
+            o *= 0.25;
+            for (int i = 0; i < 2; i++) { var b = apb[i]; double bo = b[api[i]]; double y = -o + bo; b[api[i]] = (float)(o + bo * 0.5); api[i] = (api[i] + 1) % b.Length; o = y; }
+            return o;
+        }
         static double N(int m) => 440 * Math.Pow(2, (m - 69) / 12.0);
         void Arp(double t, int[] notes, double step, int type = 0, double v = 0.2, double len = 0)
         { for (int i = 0; i < notes.Length; i++) Tone(N(notes[i]), t + i * step, len > 0 ? len : step * 1.1, type, v); }
@@ -121,6 +171,18 @@ namespace RPGAtelier
             }
         }
 
+        // 32ビット風の 曲 (なめらかな 音色・ドラム・ひびき。audio.js と おなじ)
+        static readonly Dictionary<string, (int bpm, (string inst, double v, string s)[] p)> SONGS32 = new Dictionary<string, (int, (string, double, string)[])>
+        {
+            ["title32"] = (84, new[] { ("fl", 0.13, "G5:4 E5:2 C6:2 B5:4 G5:4 A5:2 C6:2 E6:4 F6:4 C6:4 E6:3 D6:1 C6:4 D6:2 B5:2 G5:4 A5:2 C6:2 F6:4 D6:8"), ("pad", 0.039, "C4:8 G4:8 A4:8 F4:8 C4:8 G4:8 F4:8 G4:8"), ("pad", 0.039, "E4:8 B4:8 C5:8 A4:8 E4:8 B4:8 A4:8 B4:8"), ("pad", 0.039, "G4:8 D5:8 E5:8 C5:8 G4:8 D5:8 C5:8 D5:8"), ("bass", 0.13, "C2:8 G2:8 A2:8 F2:8 C2:8 G2:8 F2:8 G2:8"), ("pl", 0.065, "C4:1 E4:1 G4:1 C5:1 G4:1 E4:1 C5:1 G4:1 G4:1 B4:1 D5:1 G5:1 D5:1 B4:1 G5:1 D5:1 A4:1 C5:1 E5:1 A5:1 E5:1 C5:1 A5:1 E5:1 F4:1 A4:1 C5:1 F5:1 C5:1 A4:1 F5:1 C5:1 C4:1 E4:1 G4:1 C5:1 G4:1 E4:1 C5:1 G4:1 G4:1 B4:1 D5:1 G5:1 D5:1 B4:1 G5:1 D5:1 F4:1 A4:1 C5:1 F5:1 C5:1 A4:1 F5:1 C5:1 G4:1 B4:1 D5:1 G5:1 D5:1 B4:1 G5:1 D5:1") }),
+            ["town32"] = (96, new[] { ("ep", 0.156, "C6:3 A5:1 F5:2 A5:2 G5:3 E5:1 C5:4 D5:2 F5:2 A5:2 D6:2 C6:4 A5:2 E5:2 F5:2 Bb5:2 D6:2 C6:2 A5:3 G5:1 F5:4 G5:2 Bb5:2 E5:2 G5:2 F5:8"), ("str", 0.033, "F4:8 C4:8 D4:8 A4:8 Bb4:8 F4:8 C4:8 F4:8"), ("str", 0.033, "A4:8 E4:8 F4:8 C5:8 D5:8 A4:8 E4:8 A4:8"), ("str", 0.033, "C5:8 G4:8 A4:8 E5:8 F5:8 C5:8 G4:8 C5:8"), ("bass", 0.13, "F2:2 C3:2 F3:2 C3:2 C2:2 G2:2 C3:2 G2:2 D2:2 A2:2 D3:2 A2:2 A2:2 E3:2 A3:2 E3:2 Bb2:2 F3:2 Bb3:2 F3:2 F2:2 C3:2 F3:2 C3:2 C2:2 G2:2 C3:2 G2:2 F2:2 C3:2 F3:2 C3:2"), ("dr", 0.26, "C2:4 D2:4 C2:4 D2:4 C2:4 D2:4 C2:4 D2:4 C2:4 D2:4 C2:4 D2:4 C2:4 D2:4 C2:4 D2:4"), ("dr", 0.046, "F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2") }),
+            ["field32"] = (128, new[] { ("brass", 0.085, "F#5:2 A5:2 D6:3 C#6:1 B5:2 A5:2 E5:4 F#5:2 B5:2 D6:2 F#6:2 E6:3 D6:1 B5:4 A5:2 F#5:2 A5:2 D6:2 B5:2 D6:2 G6:2 F#6:2 E6:2 D6:2 B5:2 G5:2 A5:4 C#6:2 E6:2"), ("str", 0.033, "D4:8 A4:8 B4:8 G4:8 D4:8 G4:8 E4:8 A4:8"), ("str", 0.033, "F#4:8 C#5:8 D5:8 B4:8 F#4:8 B4:8 G4:8 C#5:8"), ("str", 0.033, "A4:8 E5:8 F#5:8 D5:8 A4:8 D5:8 B4:8 E5:8"), ("bass", 0.13, "D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 G2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1"), ("dr", 0.293, "C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2 C2:1 C2:1 D2:2"), ("dr", 0.052, "F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 A#2:1") }),
+            ["battle32"] = (160, new[] { ("brass", 0.091, "D5:1 F5:1 A5:2 G5:1 F5:1 E5:1 F5:1 D5:2 Bb5:2 A5:2 F5:2 G5:1 A5:1 Bb5:2 C6:2 E5:2 F5:4 A5:4 D6:2 C6:1 Bb5:1 A5:2 F5:2 Bb5:2 D6:2 F6:2 D6:2 C6:2 E6:2 G6:2 E6:2 C#6:4 A5:4"), ("str", 0.033, "D4:8 Bb4:8 C4:8 D4:8 D4:8 Bb4:8 C4:8 A4:8"), ("str", 0.033, "F4:8 D5:8 E4:8 F4:8 F4:8 D5:8 E4:8 C#5:8"), ("str", 0.033, "A4:8 F5:8 G4:8 A4:8 A4:8 F5:8 G4:8 E5:8"), ("bass", 0.13, "D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 Bb2:1 Bb3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 C2:1 C3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1"), ("dr", 0.293, "C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1"), ("dr", 0.052, "F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1") }),
+            ["boss32"] = (168, new[] { ("brass", 0.085, "E5:1 G5:1 B5:2 A5:1 G5:1 F#5:2 E5:2 G5:2 C6:4 D6:2 C6:1 B5:1 A5:2 F#5:2 D#5:4 F#5:4 E6:2 D6:1 B5:1 G5:2 E5:2 G5:2 C6:2 E6:4 E6:2 C6:2 A5:2 E5:2 D#6:4 B5:4"), ("str", 0.039, "E4:8 C4:8 D4:8 B4:8 E4:8 C4:8 A4:8 B4:8"), ("str", 0.039, "G4:8 E4:8 F#4:8 Eb5:8 G4:8 E4:8 C5:8 Eb5:8"), ("str", 0.039, "B4:8 G4:8 A4:8 F#5:8 B4:8 G4:8 E5:8 F#5:8"), ("bass", 0.143, "E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 D2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 E2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 C2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 A2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1 B2:1"), ("dr", 0.325, "C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1 C2:1 C2:1 D2:1 C2:1 C2:1 C2:1 D2:1 D2:1"), ("dr", 0.058, "F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1 F#2:1") }),
+            ["dungeon32"] = (72, new[] { ("bell", 0.098, "E5:2 A5:2 C6:4 A5:4 F5:4 D5:2 F5:2 A5:4 G#5:8 C6:2 B5:2 A5:4 F5:4 A5:4 B5:2 G#5:2 E5:4 A5:8"), ("pad", 0.046, "A4:8 F4:8 D4:8 E4:8 A4:8 F4:8 E4:8 A4:8"), ("pad", 0.046, "C5:8 A4:8 F4:8 G#4:8 C5:8 A4:8 G#4:8 C5:8"), ("pad", 0.046, "E5:8 C5:8 A4:8 B4:8 E5:8 C5:8 B4:8 E5:8"), ("bass", 0.143, "A2:8 F2:8 D2:8 E2:8 A2:8 F2:8 E2:8 A2:8") }),
+            ["castle32"] = (100, new[] { ("brass", 0.091, "C5:2 E5:1 G5:1 C6:4 A5:2 C6:2 F6:4 D6:2 B5:2 G5:2 D6:2 C6:8 E6:2 C6:2 A5:2 E6:2 F6:2 A5:2 C6:2 F6:2 G6:2 F6:2 E6:2 D6:2 C6:8"), ("str", 0.033, "C4:8 F4:8 G4:8 C4:8 A4:8 F4:8 G4:8 C4:8"), ("str", 0.033, "E4:8 A4:8 B4:8 E4:8 C5:8 A4:8 B4:8 E4:8"), ("str", 0.033, "G4:8 C5:8 D5:8 G4:8 E5:8 C5:8 D5:8 G4:8"), ("bass", 0.13, "C2:4 G2:4 F2:4 C3:4 G2:4 D3:4 C2:4 G2:4 A2:4 E3:4 F2:4 C3:4 G2:4 D3:4 C2:4 G2:4"), ("dr", 0.26, "C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1 C2:2 D2:1 D2:1"), ("dr", 0.039, "F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2 F#2:2") }),
+            ["sad32"] = (66, new[] { ("ep", 0.156, "E5:4 C5:2 A4:2 B4:4 G4:4 A4:2 C5:2 F5:4 E5:6 G4:2 F5:4 D5:2 A4:2 C5:4 E5:4 D5:2 B4:2 G#4:4 A4:8"), ("str", 0.033, "A4:8 E4:8 F4:8 C4:8 D4:8 A4:8 E4:8 A4:8"), ("str", 0.033, "C5:8 G4:8 A4:8 E4:8 F4:8 C5:8 G#4:8 C5:8"), ("str", 0.033, "E5:8 B4:8 C5:8 G4:8 A4:8 E5:8 B4:8 E5:8"), ("bass", 0.117, "A2:8 E2:8 F2:8 C2:8 D2:8 A2:8 E2:8 A2:8") }),
+        };
         // 曲: "C5:2 E5:2 -:4" (長さは 8分音符の数)
         static readonly Dictionary<string, (int bpm, (int type, double v, string s)[] p)> SONGS = new Dictionary<string, (int, (int, double, string)[])>
         {
@@ -163,10 +225,15 @@ namespace RPGAtelier
             name = string.IsNullOrEmpty(name) ? "none" : name;
             if (name == cur) return; cur = name; parts = new List<Part>();
             lock (lk) { voices.RemoveAll(v => v.t > clock); pending.RemoveAll(v => v.t > clock + 0.02); }
+            rvOn = false;
+            if (SONGS32.TryGetValue(cur, out var s32)) { rvOn = true; double st = 60.0 / s32.bpm / 2; foreach (var (inst, v, str) in s32.p) parts.Add(new Part { inst = inst, v = v, notes = Parse(str), step = st }); }
+            else
+            {
             if (!SONGS.TryGetValue(cur, out var s)) return;
             double step = 60.0 / s.bpm / 2;
             foreach (var (type, v, str) in s.p) parts.Add(new Part { type = type, v = v, notes = Parse(str), step = step });
-            loopLen = 0; foreach (var p in parts) { double l = 0; foreach (var n in p.notes) l += n[1] * step; loopLen = Math.Max(loopLen, l); }
+            }
+            loopLen = 0; foreach (var p in parts) { double l = 0; foreach (var n in p.notes) l += n[1] * p.step; loopLen = Math.Max(loopLen, l); }
             t0 = Now + 0.08; sched = t0; foreach (var p in parts) p.t = t0;
         }
         public void Stop() => BGM("none");
@@ -190,7 +257,7 @@ namespace RPGAtelier
                     while (pt.t < sched + 0.06 && pt.t < end)
                     {
                         var nt = pt.notes[pt.i]; double d = nt[1] * pt.step;
-                        if (nt[0] != 0) Tone(N(nt[0]), pt.t, Math.Max(0.05, d * 0.92), pt.type, pt.v);
+                        if (nt[0] != 0) { if (pt.inst != null) Play(pt.inst, nt[0], pt.t, Math.Max(0.05, d * 0.92), pt.v); else Tone(N(nt[0]), pt.t, Math.Max(0.05, d * 0.92), pt.type, pt.v); }
                         pt.t += d; pt.i++;
                         if (pt.i >= pt.notes.Count) { pt.i = 0; pt.loops++; pt.t = t0 + pt.loops * loopLen; }
                     }
@@ -208,11 +275,12 @@ namespace RPGAtelier
             int frames = data.Length / ch; double dt = 1.0 / rate, c0 = clock;
             for (int i = 0; i < frames; i++)
             {
-                double t = c0 + i * dt, sum = 0;
+                double t = c0 + i * dt, sum = 0, wet = 0;
                 for (int k = 0; k < vs.Count; k++)
                 {
-                    var v = vs[k]; if (t < v.t || t > v.t + v.d + 0.03) continue;
+                    var v = vs[k]; if (t < v.t || t > v.end) continue;
                     double lt = t - v.t, g = Env(v, lt), smp;
+                    if (v.rich) { smp = Rich(v, lt, dt); sum += smp; if (v.rv) wet += smp; continue; }
                     if (v.type == 3)
                     {
                         double x = rng.NextDouble() * 2 - 1, rc = 1 / (2 * Math.PI * v.hp), al = rc / (rc + dt);
@@ -226,11 +294,25 @@ namespace RPGAtelier
                     }
                     sum += smp * g;
                 }
+                if (rvOn || wet != 0) sum += Reverb(wet) * 0.28;
                 float o = (float)Math.Max(-1, Math.Min(1, sum * volume));
                 for (int c = 0; c < ch; c++) data[i * ch + c] = o;
             }
-            clock = c0 + frames * dt; double now = clock; voices.RemoveAll(v => now > v.t + v.d + 0.05);
+            clock = c0 + frames * dt; double now = clock; voices.RemoveAll(v => now > v.end + 0.02);
             }
+        }
+        // 32ビット風の 音: 波の 形・ビブラート・こもらせ・音量の 形 を こみで 1サンプル
+        static double Rich(Voice v, double lt, double dt)
+        {
+            double f = v.slide > 0 ? v.f * Math.Pow(Math.Max(20, v.f * v.slide) / v.f, Math.Min(1, lt / v.d)) : v.f;
+            if (v.vib > 0) f *= 1 + v.vib * Math.Sin(2 * Math.PI * 5 * lt);
+            v.phase += f * dt; v.phase -= Math.Floor(v.phase); double p = v.phase;
+            double x = v.type == SIN ? Math.Sin(2 * Math.PI * p) : v.type == SQ ? (p < 0.5 ? 1 : -1) : v.type == TRI ? (p < 0.5 ? 4 * p - 1 : 3 - 4 * p) : 2 * p - 1;
+            if (v.lp > 0) { double rc = 1 / (2 * Math.PI * v.lp), a = dt / (rc + dt); v.lpY += a * (x - v.lpY); x = v.lpY; }
+            double g = lt < v.atk ? v.v * lt / Math.Max(1e-4, v.atk) : v.v;
+            if (v.dec > 0) { g *= Math.Exp(-Math.Max(0, lt - v.atk) / v.dec); if (lt > v.d) g *= Math.Exp(-(lt - v.d) / 0.08); }
+            else if (lt > v.d) g *= Math.Pow(0.0001 / Math.Max(1e-4, v.v), Math.Min(1, (lt - v.d) / 0.18));
+            return x * g;
         }
         static double Env(Voice v, double lt)
         {
