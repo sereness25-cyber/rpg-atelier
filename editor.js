@@ -834,6 +834,8 @@ const Editor = {
     $('#mapFind').onclick = () => findSheet(Editor.P);
     $('#mapCheck').onclick = () => checkSheet(Editor.P);
     $('#mapEv').onclick = () => mapEvSheet(Editor.P, Editor.m);
+    // もっと: あまり つかわない ボタンを 名前つきで ならべる
+    $('#mapMore').onclick = () => { const body = h(`<div class="list"><button class="li" data-b="mapWorld">🗺 ワールドの 地図<small>マップどうしの つながりを 見る・マップを ひらく</small></button><button class="li" data-b="mapFind">🔍 さがす・置きかえ<small>ことば・スイッチ・アイテムを ぜんぶの イベントから さがす</small></button><button class="li" data-b="mapCheck">🩺 ゲームの 健康診断<small>まちがいや わすれものを さがす</small></button><button class="li" data-b="mapEv">🎬 マップの イベント<small>マップに 入ったとき・ずっと うごく イベント</small></button></div>`), s = sheet({ title: '⋯ もっと', body }); $$('[data-b]', body).forEach(b => (b.onclick = () => { s.close(); $('#' + b.dataset.b).click(); })); };
     $('#undo').onclick = () => Editor.undo(); $('#redo').onclick = () => Editor.redo();
     $('#zfull').onclick = () => Editor.setFull(!$('#edit').classList.contains('mapfull')); $('#fUndo').onclick = () => Editor.undo(); $('#fRedo').onclick = () => Editor.redo();
     $('#zin').onclick = () => Editor.zoomAt(1.4); $('#zout').onclick = () => Editor.zoomAt(1 / 1.4);
@@ -858,6 +860,7 @@ const Editor = {
     $$('#tools [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === Editor.tool));
     $$('#layers [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === Editor.layer && Editor.tool !== 'event'));
     $('#palette').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand'); $('#pcats').classList.toggle('dim', Editor.tool === 'event' || Editor.tool === 'hand');
+    { const hn = $('#hint'); hn.classList.remove('fade'); clearTimeout(Editor._hintT); Editor._hintT = setTimeout(() => hn.classList.add('fade'), 5000); }
     $('#hint').textContent = { pen: 'なぞって ぬる・2本指で 移動とズーム・2本指で トン で もどす', rect: 'ドラッグで 四角く ぬる', fill: 'タップで おなじ所を ぬりつぶす', erase: 'なぞって けす', pick: 'タップした タイルを えらぶ', event: 'タップで イベントを 作る・ひらく・ドラッグで うごかす', hand: 'ドラッグで 移動・2本指で ズーム', sel: Editor.pasting ? '📋 ゆびを はなした 場所に はりつけ (ほかの マップでも OK)・もういちど「えらぶ」で はりつけを やめる' : 'ドラッグで はんいを えらぶ → コピー・切り取り・けす' + (Editor.mclip ? '・もういちど「えらぶ」で はりつけ' : '') }[Editor.tool];
     $('#palette').classList.toggle('dim', ['event', 'hand', 'sel'].includes(Editor.tool)); $('#pcats').classList.toggle('dim', ['event', 'hand', 'sel'].includes(Editor.tool));
   },
