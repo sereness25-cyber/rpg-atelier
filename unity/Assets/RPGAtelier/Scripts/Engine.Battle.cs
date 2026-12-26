@@ -191,7 +191,8 @@ namespace RPGAtelier
                 var cov = new HashSet<string>(); foreach (var q in E) { if (q["c"].S == "sk") cov.Add(q["s"].S); if (q["c"].S == "sg") foreach (var x in q["ss"].Items) cov.Add(x.S); }
                 var BL = E.Select(q => q["n"].S.Trim() != "" ? q["n"].S.Trim() : q["c"].S == "sk" ? SKS.First(s => s["id"].S == q["s"].S)["name"].S : q["c"].S == "sg" ? "わざ" : CN(q["c"].S)).ToArray();
                 var cmds = Items(BL); for (int ci = 0; ci < E.Count; ci++) if (E[ci]["c"].S == "b_run") cmds[ci].dis = !canRun;
-                B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); int k0 = await Choose(cmds, new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
+                B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); if (SIDE) B.cw = Math.Max(SideBox().xr - 6, CW(BL, 26));
+                int k0 = await Choose(cmds, SIDE ? new CO { x = 4, up = true, y = H - 4, w = B.cw, cancel = true } : new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
                 if (k0 == -1) return null;
                 string C = E[k0]["c"].S; int k = C == "b_fight" ? 0 : C == "b_item" ? 2 : C == "b_guard" ? 3 : C == "b_run" ? 4 : C == "b_stance" ? 5 : 1;
                 if (C == "sk")
@@ -390,7 +391,47 @@ namespace RPGAtelier
             foreach (var b in tgs) { int bi = t.a; for (int i = t.a; i <= t.z; i++) if (Math.Abs(cx + (t.path[i * 2] - pm) * sxa - b.x) < Math.Abs(cx + (t.path[bi * 2] - pm) * sxa - b.x)) bi = i; double ms = bi * 1000.0 / t.fps; _ = HitLater(bb, b.x, b.cy, ms); r.Add(ms); }
             return r;
         }
-        Vector2 MemXY(JV m) { int n = Party.Count; var (w, x0) = PwLay(n, true); int i = Party.IndexOf(m); return new Vector2(x0 + i * w + w / 2, 23); }
+        // サイドビュー: 仲間を 右に ななめに ならべる (engine.js の sideLay / pose / drawSide と おなじ)
+        bool SIDE => P["bview"].S == "side";
+        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective" };
+        (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 50 : 42, sp = pt ? 16 : 12; return (Mathf.Round(W * (pt ? 0.58f : 0.62f) + hh * 0.7f + i * (pt ? 10 : 12)), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
+        readonly Dictionary<JV, (int p, double t)> poses = new Dictionary<JV, (int, double)>();
+        void Pose(JV m, int p, double ms) { if (B != null) poses[m] = (p, Now + ms); }
+        void DrawSide()
+        {
+            int n = Party.Count; double now = Now;
+            for (int i = 0; i < n; i++)
+            {
+                var m = Party[i]; var a = A(m["a"].S); string spr = a != null ? a["spr"].S : "", k = spr.StartsWith("pc:") ? spr.Substring(3).Split('#')[0] : ""; var L = SideLay(i, n);
+                int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if ((p > 0 && p < 3) || B.act == i) x -= 8; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
+                var bt = k != "" && PBT.Contains(k) ? G.PC(k + "_bt") : null; var wk = k != "" ? G.PC(k) : null;
+                if (bt != null) { float hh = L.hh * 1.25f; Gfx.Img(bt, p * 160, 0, 160, 160, x - hh / 2, y - hh, hh, hh, 1, false); }
+                else if (wk != null) { float hh = L.hh * 0.9f, ww = hh * 0.75f; Gfx.Img(wk, 96, 128, 96, 128, x - ww / 2, y - hh, ww, hh, p == 4 ? 0.5f : 1, false); }
+            }
+        }
+        // サイドビューの 下の まど: 左に 敵の 名前、右に 仲間の 名前・HP・MP の 一覧 (engine.js の sideBox / drawSideStat と おなじ)
+        (float lh, float hh, float y0, float xr, float wr) SideBox() { int n = Party.Count; float lh = 10, hh = Math.Max(46, n * lh + 8), xr = Mathf.Round(W * 0.4f); return (lh, hh, H - hh - 4, xr, W - 4 - xr); }
+        static string Fit(string s, float w, float size) { if (Gfx.Measure(s, size) <= w) return s; while (s.Length > 1 && Gfx.Measure(s + "…", size) > w) s = s.Substring(0, s.Length - 1); return s + "…"; }
+        void DrawSideStat(int hi)
+        {
+            var (lh, hh, y0, xr, wr) = SideBox();
+            if (B.act < 0)
+            {
+                Gfx.Box(4, y0, xr - 6, hh); var cnt = new List<(string n, int k)>();
+                foreach (var b in B.en) { if (b.hp <= 0 || b.dead > 0) continue; int j = cnt.FindIndex(z => z.n == b.name); if (j < 0) cnt.Add((b.name, 1)); else cnt[j] = (b.name, cnt[j].k + 1); }
+                for (int i = 0; i < cnt.Count && i < (int)((hh - 6) / lh); i++) { Tx(Fit(cnt[i].n, xr - 38, 9), 10, y0 + 5 + i * lh, "#ffffff", 9); if (cnt[i].k > 1) Tx("×" + cnt[i].k, xr - 8, y0 + 5 + i * lh, "#ffffff", 9, 2); }
+            }
+            Gfx.Box(xr, y0, wr, hh);
+            for (int i = 0; i < Party.Count; i++)
+            {
+                var m = Party[i]; var s = StatOf(m); float y = y0 + 5 + i * lh; bool dead = m["hp"].I <= 0; string col = dead ? "#ff7a7a" : m["hp"].I < s.hp / 4f ? "#ffd23a" : "#ffffff";
+                if (i == hi || B.act == i) Gfx.Rect(xr + 3, y - 1, wr - 6, lh, "#ffe680", 0.22f);
+                Tx(Fit(s.name, wr * 0.42f, 9), xr + 6, y, col, 9);
+                Tx($"{m["hp"].I}/{s.hp}", xr + wr * 0.8f, y, col, 9, 2); Tx(m["mp"].I.ToString(), xr + wr - 6, y, "#a8d8ff", 9, 2);
+                if (!dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, xr + wr * 0.43f, y - 1, 0); }
+            }
+        }
+        Vector2 MemXY(JV m) { if (SIDE && B != null) { var L = SideLay(Party.IndexOf(m), Party.Count); return new Vector2(L.x, L.y - L.hh * 0.7f); } int n = Party.Count; var (w, x0) = PwLay(n, true); int i = Party.IndexOf(m); return new Vector2(x0 + i * w + w / 2, 23); }
         static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
         {
             int n = Math.Max(1, (int)Math.Ceiling(Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 1.5f)); var c = Gfx.Hex(col);
@@ -421,9 +462,9 @@ namespace RPGAtelier
         void LayoutEn()
         {
             // たて長の 画面では 足もとを さげて 敵を 大きく する (engine.js の layoutEn と おなじ)
-            int n = B.en.Count; float ek = BPort ? 1.4f : 1; float Sz0(BEn b) => (b.e["big"].B ? 80 : n > 3 ? 48 : 64) * ek;
-            float fit = Math.Min(1f, (W - 8) / (B.en.Sum(Sz0) + (n - 1) * 4)); float Sz(BEn b) => Mathf.Round(Sz0(b) * fit);
-            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (W - totalW) / 2; int fy = BFY;
+            float AW = SIDE ? Mathf.Round(W * (BPort ? 0.56f : 0.6f)) : W; int n = B.en.Count; float ek = BPort ? 1.4f : 1; float Sz0(BEn b) => (b.e["big"].B ? 80 : n > 3 ? 48 : 64) * ek;
+            float fit = Math.Min(1f, (AW - 8) / (B.en.Sum(Sz0) + (n - 1) * 4)); float Sz(BEn b) => Mathf.Round(Sz0(b) * fit);
+            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (AW - totalW) / 2; int fy = BFY;
             foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = fy - w / 2; xx += w + 4; }
         }
         // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ (engine.js の formChg と おなじ)
@@ -449,7 +490,7 @@ namespace RPGAtelier
         async Task HitMember(JV m, int dmg, Func<string, double, Task> say)
         {
             if (m["guard"].B) dmg = Math.Max(1, (int)Round(dmg / 2.0));
-            m["hp"] = Math.Max(dbgGod ? 1 : 0, m["hp"].I - dmg); shakeT = 0.3f; AU.SE("damage"); B.hurt = Party.IndexOf(m); Guard(ClearHurt());
+            m["hp"] = Math.Max(dbgGod ? 1 : 0, m["hp"].I - dmg); Pose(m, 3, 450); shakeT = 0.3f; AU.SE("damage"); B.hurt = Party.IndexOf(m); Guard(ClearHurt());
             await say($"{StatOf(m).name}は {dmg}の ダメージを うけた！", 650); await WakeHit(m, say);
             if (m["hp"].I <= 0) await say($"{StatOf(m).name}は たおれた…", 700);
         }
@@ -598,7 +639,7 @@ namespace RPGAtelier
                 for (int h = 0; h < n; h++)
                 {
                     // 敵全体を よこぎる 武器 (ブーメラン 全体): 1かい なげて、とおった 敵 みんなに 0.7ばいの ダメージ
-                    string K = AtkFx(m, dw && h < ws.Count ? ws[h] : null);
+                    Pose(m, 1, 700); string K = AtkFx(m, dw && h < ws.Count ? ws[h] : null);
                     if (K != null && K.StartsWith("x:") && FXT.TryGetValue(K.Substring(2), out var TA) && TA.all)
                     {
                         var tgs = B.en.Where(x => x.hp > 0).OrderBy(x => x.x).ToList(); if (tgs.Count == 0) return; if (h > 0) await say(dw ? $"{s.name}の ひだり手の こうげき！" : $"{s.name}の 2かいめの こうげき！", 300);
@@ -666,7 +707,7 @@ namespace RPGAtelier
                 m["mp"] = m["mp"].I - mc; if (sk["hpc"].I > 0) m["hp"] = m["hp"].I - sk["hpc"].I;
                 bool phys = sk["phys"].B; string kind = sk["kind"].S; double pw = sk["power"].D; string f = sk["f"].S;
                 var pt = Partner(m, sk); if (pt != null && sk["wmp"].B) pt["mp"] = Math.Max(0, pt["mp"].I - sk["mp"].I);
-                await say(pt != null ? $"{s.name}と {StatOf(pt).name}の {sk["name"].S}！" : $"{s.name}は {sk["name"].S}を となえた！", 450); string fk = FxKey(sk); AU.SE(phys ? "crit" : FxSE(fk)); flashA = phys ? 0 : 0.35f;
+                await say(pt != null ? $"{s.name}と {StatOf(pt).name}の {sk["name"].S}！" : $"{s.name}は {sk["name"].S}を となえた！", 450); string fk = FxKey(sk); Pose(m, phys ? 1 : 2, 900); AU.SE(phys ? "crit" : FxSE(fk)); flashA = phys ? 0 : 0.35f;
                 if (kind == "trans")
                 {
                     if (FormOf(m) != null) { await say("しかし なにも おこらなかった。", 500); return; }

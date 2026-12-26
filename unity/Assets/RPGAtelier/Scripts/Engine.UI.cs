@@ -206,6 +206,7 @@ namespace RPGAtelier
             var o = new UIEl();
             o.draw = () =>
             {
+                if (top && B != null && SIDE) { DrawSideStat(o.hi); return; }
                 int n = Party.Count; var (w, x0) = PwLay(n, top); float y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12;
                 for (int i = 0; i < n; i++)
                 {

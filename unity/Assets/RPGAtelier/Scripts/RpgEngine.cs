@@ -385,9 +385,12 @@ namespace RPGAtelier
                 if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, fy, 1); }
                 if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
+            if (SIDE) DrawSide();
             if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
-            if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
-            if (!string.IsNullOrEmpty(B.text))
+            if (B.ally >= 0 && SIDE) { var L = SideLay(B.ally, Party.Count); Tx("▶", L.x - L.hh * 0.6f + Mathf.Sin(t * 8) * 1.5f, L.y - L.hh * 0.6f, "#ffe680", 10, 1); }
+            else if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
+            if (!string.IsNullOrEmpty(B.text) && SIDE) { Gfx.Box(4, 4, W - 8, 32); var L2 = Wrap(B.text, W - 22); for (int i = 0; i < Math.Min(2, L2.Count); i++) Tx(L2[i], 12, 10 + i * 12, "#ffffff", 10); }
+            else if (!string.IsNullOrEmpty(B.text))
             {
                 Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? (B.cw > 0 ? B.cw : 140) + 10 : 12;
                 var L = Wrap(B.text, W - ox - 10); for (int i = 0; i < Math.Min(3, L.Count); i++) Tx(L[i], ox, H - 43 + i * 13, "#ffffff", 10);
@@ -395,8 +398,8 @@ namespace RPGAtelier
             // 仲間の HP・MP の かわりを 数字で 出す
             foreach (var m in Party)
             {
-                var mx = MemXY(m).x;
-                if (B.lastHp.TryGetValue(m, out var o)) { if (m["hp"].I != o.hp) { int d = m["hp"].I - o.hp; AddPop(mx, 52, d > 0 ? "+" + d : (-d).ToString(), "", d > 0 ? "heal" : "hurt"); } if (m["mp"].I > o.mp) AddPop(mx + 10, 62, "+" + (m["mp"].I - o.mp), "", "mp"); }
+                var mq = MemXY(m); var mx = mq.x;
+                if (B.lastHp.TryGetValue(m, out var o)) { if (m["hp"].I != o.hp) { int d = m["hp"].I - o.hp; AddPop(mx, SIDE ? mq.y : 52, d > 0 ? "+" + d : (-d).ToString(), "", d > 0 ? "heal" : "hurt"); } if (m["mp"].I > o.mp) AddPop(mx + 10, 62, "+" + (m["mp"].I - o.mp), "", "mp"); }
                 B.lastHp[m] = (m["hp"].I, m["mp"].I);
             }
             B.pop.RemoveAll(p => now - p.t0 >= 950);
