@@ -869,9 +869,11 @@ const editEvent = (P, m, ev, onDone) => {
 const Editor = {
   P: null, m: null, tool: 'pen', layer: 0, tile: { 0: 1, 1: 30 }, z: 2, ox: 0, oy: 0, undoS: [], redoS: [], clip: null, cell: null, inited: false, tab: 'Map', dset: 'actors',
   open(P) {
+    // 前に ひらいた マップが 一瞬 見えないように、絵を よみこみおわるまで マップを かかない
+    Editor.loading = true; if (Editor.cv) { const c0 = Editor.cv.getContext('2d'); c0.setTransform(1, 0, 0, 1, 0, 0); c0.fillStyle = '#2a2b3a'; c0.fillRect(0, 0, Editor.cv.width, Editor.cv.height); }
     Backup.snap(P, 'open'); Editor.P = fixProject(P); Editor.m = P.maps.find(m => m.id === P.start.map) || P.maps[0]; Editor.undoS = []; Editor.redoS = [];
     showScr('edit'); if (!Editor.inited) Editor.init();
-    $('#eName').value = P.name; loadImgs(P).then(() => { SC.clear(); EC.clear(); Editor.draw(); });
+    $('#eName').value = P.name; const lp = P; loadImgs(P).then(() => { if (Editor.P !== lp) return; Editor.loading = false; SC.clear(); EC.clear(); Editor.draw(); });
     Editor.setTab('Map'); Editor.maps(); Editor.palette(); Editor.tools(); requestAnimationFrame(() => { Editor.fit(true); });
     Guide.base[P.id] = Guide.sig(Editor.P); Guide.first();
   },
@@ -1005,6 +1007,7 @@ const Editor = {
   draw() {
     const cv = Editor.cv, m = Editor.m; if (!cv || !m || !cv.width) return; const c = cv.getContext('2d'), d = Editor.dpr, z = Editor.z, fr = Editor.fr || 0;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#2a2b3a'; c.fillRect(0, 0, cv.width, cv.height);
+    if (Editor.loading) { c.fillStyle = '#8890b0'; c.font = `${13 * d}px sans-serif`; c.textAlign = 'center'; c.fillText('よみこみちゅう…', cv.width / 2, cv.height / 2); return; }
     c.setTransform(d * z, 0, 0, d * z, d * Editor.ox, d * Editor.oy); c.imageSmoothingEnabled = false;
     const x0 = Math.max(0, Math.floor(-Editor.ox / z / 16)), y0 = Math.max(0, Math.floor(-Editor.oy / z / 16)), x1 = Math.min(m.w, Math.ceil((Editor.vw - Editor.ox) / z / 16)), y1 = Math.min(m.h, Math.ceil((Editor.vh - Editor.oy) / z / 16));
     const ev = Editor.tool === 'event', up = Editor.layer === 1 && !ev;

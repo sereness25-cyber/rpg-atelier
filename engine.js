@@ -1604,7 +1604,9 @@ const ENG = (() => {
     W, H,
     start: async (proj, el, o = {}) => {
       P = proj; normScope(); opts = o; alive = true; fast = false; waiters = []; held.clear(); UI = []; B = null; fadeA = 0; flashA = 0; mode = 'title';
-      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); FH = H = H0; buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
+      cv = el.querySelector('canvas'); cx = cv.getContext('2d'); FH = H = H0;
+      // 前に あそんだ ときの さいごの 画面が、絵を よみこむ あいだ 見えないように まっくろに する
+      cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
       SC.clear(); EC.clear(); await loadImgs(P); try { await Promise.race([document.fonts.load('10px "DotGothic16"', 'あア'), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
       tch.clear(); tpath = []; tgoal = null; const gb = cv.parentElement; gb.onpointerdown = onTDown; gb.onpointermove = onTMove; gb.onpointerup = gb.onpointercancel = onTUp;
