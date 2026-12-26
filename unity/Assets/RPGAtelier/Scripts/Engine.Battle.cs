@@ -345,7 +345,7 @@ namespace RPGAtelier
             float px = t.path[i * 2], py = t.path[i * 2 + 1], p0 = t.path[1], ph = t.path[h * 2 + 1];
             float w = i <= h ? Mathf.Sin(Mathf.PI / 2 * i / h) : Mathf.Sin(Mathf.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.Min(H - 8, BFY + 30), sx = W / 960f;
             float x = f.all ? f.cx + (px - f.pm) * f.sxa : W / 2f + (px - 480) * sx * 0.9f + (f.x - W / 2f) * w, y = by + (py - p0) * (by - f.y) / (p0 - ph);
-            float cw = f.im.width / 8f, sz = Math.Max(24, cw * sx * 1.3f);
+            float cw = f.im.width / 8f, sz = Math.Max(14, cw * sx * 0.8f);
             Gfx.Img(f.im, (i % 8) * cw, (i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz, 1, false);
         }
         // 敵全体を よこぎる なげる エフェクト: 敵の 列に あわせて 道すじを のばし、それぞれの 敵に あたる 時間 (ミリ秒) を かえす (engine.js の fxAll と おなじ)

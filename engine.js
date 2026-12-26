@@ -1040,7 +1040,7 @@ const ENG = (() => {
     const t = f.thr, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), [px, py] = t.path[i], h = t.hit;
     const w = i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
     const x = f.all ? f.all.cx + (px - f.all.pm) * f.all.sxa : W / 2 + (px - 480) * sx * 0.9 + (f.x - W / 2) * w, y = by + (py - t.path[0][1]) * (by - f.y) / (t.path[0][1] - t.path[h][1]);
-    const cw = im.naturalWidth / 8, sz = Math.max(24, cw * sx * 1.3); c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz); c.restore();
+    const cw = im.naturalWidth / 8, sz = Math.max(14, cw * sx * 0.8); c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz); c.restore();
   };
   const drawFxB = c => {
     const now = performance.now(); B.fx = B.fx.filter(f => now - f.t0 < (f.d || FXD[f.k]));
