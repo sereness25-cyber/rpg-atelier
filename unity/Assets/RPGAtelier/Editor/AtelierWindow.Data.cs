@@ -843,6 +843,11 @@ namespace RPGAtelier.Tools
                 // 背景を えらびなおしたら、タイトルの 絵 (写真) は はずす (絵が あると 背景が かくれるので)
                 if (t["bg"].S != bg0 && t["img"].S != "") Set(t, "img", "");
                 ImageField("タイトルの 絵 (あると 背景より こちらが 出る)", t, "img", "t");
+                // 戦闘の 曲: マップの 設定や イベントで きめた 曲が あれば そちらが さき (engine.js と おなじ)
+                EditorGUILayout.LabelField("🎵 戦闘の 曲", EditorStyles.boldLabel);
+                { var bo = new List<(JV, string)> { ("", "たたかい (はじめの 曲)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("ふつうの 戦闘", P, "bbgm", bo, "battle"); }
+                { var bo = new List<(JV, string)> { ("", "ボス (はじめの 曲)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("ボス戦", P, "bossBgm", bo, "boss"); }
+                EditorGUILayout.HelpBox("マップの 設定で 戦闘の BGM を きめた マップでは、そちらが ながれます。", MessageType.None);
                 TextF("ファイルの 名前 (一覧用)", P, "name");
                 EditorGUILayout.LabelField("はじまり", EditorStyles.boldLabel);
                 var s = P["start"];

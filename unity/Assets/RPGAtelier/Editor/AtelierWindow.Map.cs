@@ -139,7 +139,7 @@ namespace RPGAtelier.Tools
             {
                 BgmField("BGM", map, "bgm", Pairs(L("bgms")));
                 BbgField("戦闘の背景", map, "bbg", Pairs(L("bbgs")));
-                { var bo = new List<(JV, string)> { ("", "たたかい (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("戦闘の BGM", map, "bbgm", bo, "battle"); }
+                { var bo = new List<(JV, string)> { ("", "設定の 戦闘曲 (いつもの)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("戦闘の BGM", map, "bbgm", bo, "battle"); }
             }
             if (mtb == 2)
             {

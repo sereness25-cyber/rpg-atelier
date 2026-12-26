@@ -951,7 +951,7 @@ const ENG = (() => {
     const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; b.bk = b.e.brk | 0; });
     B.pre = o.pre || nextPre; nextPre = null;
     layoutEn();
-    mode = 'battle'; AU.bgm(o.bgm || (o.boss ? 'boss' : (map && map.bbgm) || 'battle'));
+    mode = 'battle'; AU.bgm(o.bgm || (o.boss ? P.bossBgm || 'boss' : (map && map.bbgm) || P.bbgm || 'battle'));
     const pw = partyWin(true); UI.push(pw);
     const say = async (s, ms = 700) => { B.text = s; await sleepOrKey(ms); };
     let res = null;

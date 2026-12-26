@@ -1235,7 +1235,7 @@ const Editor = {
     body.append(Form(o, TABS([
       { k: 'name', t: 'text', l: 'マップの名前' }, { k: 'w', t: 'num', l: 'よこ', min: 10, max: 100 }, { k: 'h', t: 'num', l: 'たて', min: 8, max: 100 },
       { k: 'bgm', t: 'bgmsel', l: 'BGM', opts: BGMS }, { k: 'bbg', t: 'bbgsel', l: '戦闘の背景', opts: BBGS },
-      { k: 'bbgm', t: 'bgmsel', def: 'battle', l: '戦闘の BGM', opts: [['', 'たたかい (いつもの)'], ...BGMS] },
+      { k: 'bbgm', t: 'bgmsel', def: 'battle', l: '戦闘の BGM', opts: [['', '設定の 戦闘曲 (いつもの)'], ...BGMS] },
       { k: 'noMini', t: 'bool', l: 'このマップでは ミニマップを 出さない' },
       { k: 'elUp', t: 'sel', l: 'この ばしょで つよく なる 属性 (1.3ばい)', opts: elOpts }, { k: 'elDn', t: 'sel', l: 'この ばしょで よわく なる 属性 (0.7ばい)', opts: elOpts },
       { k: 'rate', t: 'sel', l: '歩くと 敵が出る', numv: 1, opts: [[0, '出ない'], [1, 'すこし'], [2, 'ふつう'], [3, 'たくさん']] },
@@ -1392,6 +1392,10 @@ const Editor = {
     const ib = h(`<div class="row2"><button class="btn sm">🖼 写真を 背景にする</button>${P.title.img ? '<button class="btn sm">写真を はずす</button>' : ''}</div>`); box.append(ib);
     $$('button', ib)[0].onclick = async () => { const f = await pickFile('image/*'); if (!f) return; const im = await readImg(f), id = 't' + uid(); P.images[id] = pixelize(im, 176, false); await loadImgs(P); P.title.img = id; Editor.save(); Editor.settings(); };
     if (P.title.img) $$('button', ib)[1].onclick = () => { delete P.images[P.title.img]; P.title.img = ''; Editor.save(); Editor.settings(); };
+    // 戦闘の 曲: ふつうの 戦闘と ボス戦 (マップの 設定や イベントで きめた 曲が あれば そちらが さき)
+    box.append(h('<div class="sgrp">🎵 戦闘の 曲</div>'));
+    box.append(Form(P, [{ k: 'bbgm', t: 'bgmsel', def: 'battle', l: 'ふつうの 戦闘', opts: [['', 'たたかい (はじめの 曲)'], ...BGMS] }, { k: 'bossBgm', t: 'bgmsel', def: 'boss', l: 'ボス戦', opts: [['', 'ボス (はじめの 曲)'], ...BGMS] }], P, k => { if (!P[k]) delete P[k]; Editor.save(); }));
+    box.append(h('<p class="note">マップの 設定で 戦闘の BGM を きめた マップでは、そちらが ながれます。</p>'));
 
     box.append(h('<div class="sgrp">📲 アプリの アイコン <small>(ホーム画面に おいたときの 絵)</small></div>'));
     { const ai = { f: (P.appIcon || {}).f || '', bg: (P.appIcon || {}).bg || '#4a6cd4' }, pv = h('<div class="aicon"></div>');
@@ -1464,7 +1468,7 @@ const Editor = {
     const ex = h(`<div class="list"><button class="li" data-k="html">📱 遊べるファイルで 書き出す<small>家族のスマホに送ると、ブラウザだけで 遊べます(ネットにつながっていれば もじも きれい)</small></button><button class="li" data-k="json">💾 作りかけを 書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button></div>`); box.append(ex);
     $$('[data-k]', ex).forEach(b => (b.onclick = () => (b.dataset.k === 'html' ? Exporter.html(P) : Exporter.json(P))));
     // 設定を タブで わける (見出しの 名前で なかま わけ)
-    { const CATS = [['🎮 ゲーム', ['タイトル画面', 'はじまり', '📱 画面の']], ['⚔ しくみ', ['ゲームの しくみ']], ['🛡 装備・属性', ['装備', '種族']], ['🎨 見た目・名前', ['まどの', 'コマンドの', 'ステータスの']], ['🔢 スイッチ・変数', ['スイッチの', '変数の']], ['📤 書き出し', ['書き出し']]];
+    { const CATS = [['🎮 ゲーム', ['タイトル画面', '🎵 戦闘の 曲', 'はじまり', '📱 画面の']], ['⚔ しくみ', ['ゲームの しくみ']], ['🛡 装備・属性', ['装備', '種族']], ['🎨 見た目・名前', ['まどの', 'コマンドの', 'ステータスの']], ['🔢 スイッチ・変数', ['スイッチの', '変数の']], ['📤 書き出し', ['書き出し']]];
       let cur = 0; const kids = [...box.children].map(el => { if (el.classList.contains('sgrp')) { const t = el.textContent, i = CATS.findIndex(c => c[1].some(x => t.startsWith(x))); if (i >= 0) cur = i; } return [el, cur]; });
       const bar = h(`<div class="ftabs stabs">${CATS.map(([l], i) => `<button data-i="${i}">${l}</button>`).join('')}</div>`);
       const show = () => { const t = Editor.setSub | 0; kids.forEach(([el, c]) => el.classList.toggle('stHide', c !== t)); bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === t)); };

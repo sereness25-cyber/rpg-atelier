@@ -100,7 +100,7 @@ namespace RPGAtelier
             if (!st["seen"].IsObj) st["seen"] = JV.Obj(); foreach (var b in B.en) { st["seen"][b.e["id"].S] = 1; b.bk = b.e["brk"].I; }
             B.pre = o.pre ?? nextPre; nextPre = null;
             LayoutEn();
-            mode = "battle"; AU.BGM(!string.IsNullOrEmpty(o.bgm) ? o.bgm : o.boss ? "boss" : map != null && map["bbgm"].S != "" ? map["bbgm"].S : "battle");
+            mode = "battle"; AU.BGM(!string.IsNullOrEmpty(o.bgm) ? o.bgm : o.boss ? (P["bossBgm"].S != "" ? P["bossBgm"].S : "boss") : map != null && map["bbgm"].S != "" ? map["bbgm"].S : P["bbgm"].S != "" ? P["bbgm"].S : "battle");
             var pw = PartyWin(true); UI.Add(pw);
             async Task Say(string s, double ms = 700) { B.text = s; await SleepOrKey(ms); }
             string res = null;
