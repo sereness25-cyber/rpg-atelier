@@ -1025,7 +1025,9 @@ const ENG = (() => {
   const fxLead = k => { const t = k && k.startsWith('x:') && FXT[k.slice(2)]; return t ? t.hit * 1000 / t.fps : 0; };
   // 敵全体を よこぎる なげる エフェクト: 敵の 列に あわせて 道すじを のばし、それぞれの 敵に あたる 時間 (ミリ秒) を かえす
   const fxAll = (k, tgs) => {
-    const t = FXT[k.slice(2)], L = tgs[0].x, Rx = tgs[tgs.length - 1].x, [a, z] = t.sweep, xa = t.path[a][0], xz = t.path[z][0], pm = (xa + xz) / 2, sxa = Math.max(W * 0.9 / 960, (Rx - L + 40) / (xz - xa)), cx = (L + Rx) / 2, ty = tgs.reduce((q, b) => q + b.cy, 0) / tgs.length;
+    const t0 = FXT[k.slice(2)];
+    if (t0.multi) return tgs.map((b, j) => { const off = j * 90, ms = off + t0.hit * 1000 / t0.fps; setTimeout(() => { if (B) B.fx.push({ k, im: fxImg(k.slice(2)), thr: t0, x: b.x, y: b.cy, t0: performance.now(), d: t0.n * 1000 / t0.fps }); }, off); setTimeout(() => { if (B) fx('x:hit3', b.x, b.cy, 40); }, ms); return ms; });
+    const t = t0, L = tgs[0].x, Rx = tgs[tgs.length - 1].x, [a, z] = t.sweep, xa = t.path[a][0], xz = t.path[z][0], pm = (xa + xz) / 2, sxa = Math.max(W * 0.9 / 960, (Rx - L + 40) / (xz - xa)), cx = (L + Rx) / 2, ty = tgs.reduce((q, b) => q + b.cy, 0) / tgs.length;
     B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, all: { cx, pm, sxa }, x: cx, y: ty, t0: performance.now(), d: t.n * 1000 / t.fps });
     return tgs.map(b => { let bi = a; for (let i = a; i <= z; i++) if (Math.abs(cx + (t.path[i][0] - pm) * sxa - b.x) < Math.abs(cx + (t.path[bi][0] - pm) * sxa - b.x)) bi = i; const ms = bi * 1000 / t.fps; setTimeout(() => { if (B) fx('x:hit3', b.x, b.cy, 40); }, ms); return ms; });
   };
@@ -1038,7 +1040,7 @@ const ENG = (() => {
   // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵 (f.x, f.y) を とおる ように のばして えがく
   const drawThr = (c, f, now) => {
     const t = f.thr, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), [px, py] = t.path[i], h = t.hit;
-    const w = i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
+    const w = t.stay && i >= h ? 1 : i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
     const x = f.all ? f.all.cx + (px - f.all.pm) * f.all.sxa : W / 2 + (px - 480) * sx * 0.9 + (f.x - W / 2) * w, y = by + (py - t.path[0][1]) * (by - f.y) / (t.path[0][1] - t.path[h][1]);
     const cw = im.naturalWidth / 8, sz = Math.max(14, (t.sz || cw * 0.8) * sx); c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz); c.restore();
   };
