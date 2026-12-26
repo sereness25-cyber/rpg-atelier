@@ -1023,6 +1023,12 @@ const ENG = (() => {
   const fxKey = sk => { if (isBuff(sk) && !(sk.fx && sk.fx !== 'auto')) return 'x:' + (sk.kind.startsWith('de') ? 'down' : 'up') + (sk.sta ? 1 : BSI[sk.bst] || 1); const f = fxOf(sk); return sk.fx && sk.fx !== 'auto' ? f : FX_AUTO[f] ? 'x:' + FX_AUTO[f] : f; };
   // なげる エフェクト (ブーメランなど): あたるまでの 時間 (ミリ秒)
   const fxLead = k => { const t = k && k.startsWith('x:') && FXT[k.slice(2)]; return t ? t.hit * 1000 / t.fps : 0; };
+  // 敵全体を よこぎる なげる エフェクト: 敵の 列に あわせて 道すじを のばし、それぞれの 敵に あたる 時間 (ミリ秒) を かえす
+  const fxAll = (k, tgs) => {
+    const t = FXT[k.slice(2)], L = tgs[0].x, Rx = tgs[tgs.length - 1].x, [a, z] = t.sweep, xa = t.path[a][0], xz = t.path[z][0], pm = (xa + xz) / 2, sxa = Math.max(W * 0.9 / 960, (Rx - L + 40) / (xz - xa)), cx = (L + Rx) / 2, ty = tgs.reduce((q, b) => q + b.cy, 0) / tgs.length;
+    B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, all: { cx, pm, sxa }, x: cx, y: ty, t0: performance.now(), d: t.n * 1000 / t.fps });
+    return tgs.map(b => { let bi = a; for (let i = a; i <= z; i++) if (Math.abs(cx + (t.path[i][0] - pm) * sxa - b.x) < Math.abs(cx + (t.path[bi][0] - pm) * sxa - b.x)) bi = i; const ms = bi * 1000 / t.fps; setTimeout(() => { if (B) fx('x:hit3', b.x, b.cy, 40); }, ms); return ms; });
+  };
   const fx = (k, x, y, sz) => { if (k && k.startsWith('x:') && FXT[k.slice(2)] && B) { const t = FXT[k.slice(2)]; B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); setTimeout(() => { if (B) fx('x:hit3', x, y, 40); }, fxLead(k)); return; }
     if (k && k.startsWith('x:')) { const im = fxImg(k.slice(2)); B.fx.push({ k, im, x, y, sz: sz || (y < 40 ? 46 : 70), t0: performance.now(), d: 900 }); return; } if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
   const memXY = m => { const n = st.party.length, { w, x0 } = pwLay(n, true), i = st.party.indexOf(m); return [x0 + i * w + w / 2, 23]; };
@@ -1033,7 +1039,7 @@ const ENG = (() => {
   const drawThr = (c, f, now) => {
     const t = f.thr, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), [px, py] = t.path[i], h = t.hit;
     const w = i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
-    const x = W / 2 + (px - 480) * sx * 0.9 + (f.x - W / 2) * w, y = by + (py - t.path[0][1]) * (by - f.y) / (t.path[0][1] - t.path[h][1]);
+    const x = f.all ? f.all.cx + (px - f.all.pm) * f.all.sxa : W / 2 + (px - 480) * sx * 0.9 + (f.x - W / 2) * w, y = by + (py - t.path[0][1]) * (by - f.y) / (t.path[0][1] - t.path[h][1]);
     const cw = im.naturalWidth / 8, sz = Math.max(24, cw * sx * 1.3); c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz); c.restore();
   };
   const drawFxB = c => {
@@ -1164,6 +1170,21 @@ const ENG = (() => {
     if (a.t === 'atk') {
       await say(`${s.name}の こうげき！`, 380); const bare = isBare(m), ws = gearOf(m).filter(g => g.kind === 'weapon'), dw = dualOf(m) && ws.length >= 2, wsum = ws.reduce((q, g) => q + (g.val | 0), 0), n = dw || traitsOf(m).some(t => t.dbl || (t.bareDbl && bare)) ? 2 : 1, elw = (traitsOf(m).find(t => t.elw) || {}).elw, ailT = traitsOf(m).find(t => t.ailA), gA = traitsOf(m).flatMap(t => t.adds || []);
       for (let h = 0; h < n; h++) {
+        // 敵全体を よこぎる 武器 (ブーメラン 全体): 1かい なげて、とおった 敵 みんなに 0.7ばいの ダメージ
+        const K = atkFx(m, dw ? ws[h] : null), TA = K.startsWith('x:') && FXT[K.slice(2)];
+        if (TA && TA.all) {
+          const tgs = B.en.filter(x => x.hp > 0).sort((p, q) => p.x - q.x); if (!tgs.length) return; if (h) await say(dw ? `${s.name}の ひだり手の こうげき！` : `${s.name}の 2かいめの こうげき！`, 300);
+          const ld = fxAll(K, tgs); await sleep(Math.max(...ld) + 150);
+          for (const b of tgs) {
+            if (b.hp <= 0) continue; if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 500); continue; }
+            const crit = Math.random() < 1 / 14 + (tsum(m, 'crit') + (bare ? tsum(m, 'bareC') : 0)) / 100, em = elMul(b.e, elw); const sa = (dw && ws[h] ? s.atk - wsum + (ws[h].val | 0) : s.atk) * bm(m, 'atk');
+            let d = P.atkF ? fdmg(P.atkF, 10, fcM(m), fcE(b)) : NaN; if (isNaN(d)) d = (sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15);
+            if (em === 0) { await say(`${b.name}には きかない！`, 450); continue; } const sm = slayMul(m, b);
+            d = Math.max(1, Math.round(d * em * sm * envMul(elw) * 0.7)); if (crit) d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em * sm * 0.7));
+            await hitEnemy(b, d, say, crit); if (em > 1) await brkHit(b, say); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say); await addsHit(gA, b, say); await counterE(b, m, say); if (m.hp <= 0) return;
+          }
+          continue;
+        }
         const b = alive1(B.en, a.tg); if (!b) return; if (h) await say(dw ? `${s.name}の ひだり手の こうげき！` : `${s.name}の 2かいめの こうげき！`, 300);
         if (Math.random() < 0.05) { AU.se('miss'); await say(`ミス！ ${b.name}は ひらりと かわした！`, 600); continue; }
         const crit = Math.random() < 1 / 14 + (tsum(m, 'crit') + (bare ? tsum(m, 'bareC') : 0)) / 100, em = elMul(b.e, elw); const sa = (dw && ws[h] ? s.atk - wsum + (ws[h].val | 0) : s.atk) * bm(m, 'atk');

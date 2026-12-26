@@ -18,7 +18,7 @@ namespace RPGAtelier.Tools
         static readonly Dictionary<string, Texture2D> fxPrev = new Dictionary<string, Texture2D>();
         void FxPreview(string key)
         {
-            key = (key ?? "").Replace("x:", ""); if (key == "") return;
+            key = RpgEngine.FxFile((key ?? "").Replace("x:", "")); if (key == "") return;
             if (!fxPrev.TryGetValue(key, out var t))
             {
                 var f = System.IO.Path.Combine(GameData.CharsRoot, "fx_" + key + ".png"); t = null;

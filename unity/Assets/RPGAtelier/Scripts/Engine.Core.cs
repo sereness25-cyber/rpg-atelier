@@ -567,7 +567,7 @@ namespace RPGAtelier
                         string who = c["who"].S;
                         Mover tg = who == "player" ? pl : who.StartsWith("ev:") ? (Mover)evs.FirstOrDefault(x => x.ev["id"].S == who.Substring(3)) : e;
                         if (tg == null || c["fx"].S == "") return null;
-                        mapFx.Add(new MapFx { tg = tg, im = G.PC("fx_" + c["fx"].S), t0 = Now, sz = c["big"].B ? 64 : 40 });
+                        mapFx.Add(new MapFx { tg = tg, im = G.PC("fx_" + FxFile(c["fx"].S)), t0 = Now, sz = c["big"].B ? 64 : 40 });
                         if (c["snd"].NotFalse) AU.SE(FxSE(c["fx"].S));
                         if (c["wait"].NotFalse) await Sleep(900);
                         return null;
