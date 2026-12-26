@@ -429,7 +429,9 @@ const FXS = [['slash1', 'きりつけ (あお)'], ['slash3', 'きりつけ (む�
   ['gate1', 'まほうじん (みずいろ)'], ['gate2', 'まほうじん (ピンク)'], ['gate3', 'まほうじん (むらさき)'], ['gate4', 'まほうじん (きいろ)'], ['heal1', 'かいふく (みどり)'], ['heal2', 'かいふく (エメラルド)'], ['heal3', 'かいふく (あお)'], ['heal4', 'かいふく (きいろ)'],
   ['loot1', 'きらきら (きいろ)'], ['loot2', 'きらきら (みずいろ)'], ['loot3', 'きらきら (みどり)'], ['loot4', 'きらきらの はしら'], ['guard1', 'まもり (あお)'], ['guard2', 'まもり (むらさき)'], ['guard3', 'まもり (みずいろ)'], ['guard4', 'まもり (きいろ)'],
   ['up1', 'アップ (あか)'], ['up2', 'アップ (あお)'], ['up3', 'アップ (みどり)'], ['up4', 'アップ (きいろ)'], ['down1', 'ダウン (あか)'], ['down2', 'ダウン (あお)'], ['down3', 'ダウン (みどり)'], ['down4', 'ダウン (むらさき)'],
-  ['poison', 'どく'], ['para', 'まひ'], ['sleep', 'ねむり'], ['dizzy', 'こんらん']];
+  ['poison', 'どく'], ['para', 'まひ'], ['sleep', 'ねむり'], ['dizzy', 'こんらん'], ['boomer', '🪃 ブーメラン (なげて もどる)']];
+// なげる エフェクト: 絵は 8れつの コマ。path は 960×540 の 画面での 位置 (hit コマめで 敵に あたる)。戦闘では 下から なげて 敵を とおって もどる
+const FXT = { boomer: { n: 48, fps: 30, hit: 17, path: [[460,487],[411,459],[356,443],[288,411],[230,398],[143,378],[98,326],[84,314],[81,284],[145,263],[196,253],[219,220],[270,218],[294,224],[329,216],[355,221],[383,198],[445,197],[472,213],[499,206],[532,213],[558,207],[615,209],[647,237],[668,235],[706,238],[727,236],[775,224],[833,222],[855,185],[885,167],[886,182],[894,191],[898,235],[865,262],[863,273],[856,310],[841,332],[831,370],[781,394],[753,385],[731,411],[682,429],[647,449],[584,473],[541,455],[526,473],[491,488]] } };
 // わざの じどう エフェクト → 絵の エフェクト
 const FX_AUTO = { slash: 'slash1', fire: 'fire1', ice: 'ice1', thunder: 'bolt1', burst: 'blast3', heal: 'heal1' };
 const FXI = new Map();
@@ -437,7 +439,7 @@ const fxImg = k => { let im = FXI.get(k); if (!im) { im = new Image(); im.src = 
 // 絵の エフェクトの 属性 (わざの 属性が じどうの とき)
 const fxEl = k => /^(fire|sigil1$|blast1$|blast4$)/.test(k) ? 'fire' : /^(ice|sigil2$|blast2$)/.test(k) ? 'ice' : /^(bolt|sigil3$)/.test(k) ? 'thunder' : '';
 // エフェクトに あう 効果音
-const fxSE = k => { k = (k || '').replace(/^x:/, ''); return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
+const fxSE = k => { k = (k || '').replace(/^x:/, ''); if (FXT[k]) return 'slash'; return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
 const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], ['thunder', 'いなずま', '#ffe040']];
 // 自分で つくる 属性・状態異常 (P.els / P.ails)。状態異常の 4ばんめは せってい (type: dot / stop / half / seal / weak)
 const allEls = P => [...ELS, ...((P && P.els) || []).map(e => [e.id, e.name || '?', e.col || '#ffffff'])];
@@ -487,6 +489,7 @@ const defaultDB = () => ({
     { id: 'i10', name: 'ほしの おまもり', kind: 'acc', st: 'spd', val: 4, price: 120, desc: 'すばやさ+4' },
     { id: 'i11', name: 'どくよけの ゆびわ', kind: 'acc', guard: 'poison', val: 0, price: 150, desc: 'どくに ならない' },
     { id: 'i12', name: 'ほのおの マント', kind: 'acc', st: 'def', val: 2, elr: 'fire', price: 220, desc: 'ぼうぎょ+2 ほのおに つよい' },
+    { id: 'i13', name: 'ブーメラン', kind: 'weapon', val: 9, price: 120, fx: 'x:boomer', desc: 'こうげき+9 なげると もどってくる' },
   ],
   skills: [
     { id: 's1', name: 'ファイア', mp: 3, kind: 'atk', power: 16, desc: 'てき1体に ほのおのこうげき' },

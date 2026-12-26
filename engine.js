@@ -1021,13 +1021,25 @@ const ENG = (() => {
   const isBuff = sk => /^(de)?buff/.test(sk.kind || '');
   // わざの エフェクト: えらんだ もの / じどうなら 絵の エフェクト
   const fxKey = sk => { if (isBuff(sk) && !(sk.fx && sk.fx !== 'auto')) return 'x:' + (sk.kind.startsWith('de') ? 'down' : 'up') + (sk.sta ? 1 : BSI[sk.bst] || 1); const f = fxOf(sk); return sk.fx && sk.fx !== 'auto' ? f : FX_AUTO[f] ? 'x:' + FX_AUTO[f] : f; };
-  const fx = (k, x, y, sz) => { if (k && k.startsWith('x:')) { const im = fxImg(k.slice(2)); B.fx.push({ k, im, x, y, sz: sz || (y < 40 ? 46 : 70), t0: performance.now(), d: 900 }); return; } if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
+  // なげる エフェクト (ブーメランなど): あたるまでの 時間 (ミリ秒)
+  const fxLead = k => { const t = k && k.startsWith('x:') && FXT[k.slice(2)]; return t ? t.hit * 1000 / t.fps : 0; };
+  const fx = (k, x, y, sz) => { if (k && k.startsWith('x:') && FXT[k.slice(2)] && B) { const t = FXT[k.slice(2)]; B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); setTimeout(() => { if (B) fx('x:hit3', x, y, 40); }, fxLead(k)); return; }
+    if (k && k.startsWith('x:')) { const im = fxImg(k.slice(2)); B.fx.push({ k, im, x, y, sz: sz || (y < 40 ? 46 : 70), t0: performance.now(), d: 900 }); return; } if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
   const memXY = m => { const n = st.party.length, { w, x0 } = pwLay(n, true), i = st.party.indexOf(m); return [x0 + i * w + w / 2, 23]; };
   const dotLine = (c, x0, y0, x1, y1, k, col, sz = 2) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.5)); c.fillStyle = col; for (let i = 0; i <= n * k; i++) { const q = i / n; c.fillRect(x0 + (x1 - x0) * q - sz / 2, y0 + (y1 - y0) * q - sz / 2, sz, sz); } };
-  const drawFxImg = (c, im, p, x, y, sz) => { if (!im.complete || !im.naturalWidth) return; const fr = Math.min(15, Math.floor(p * 16)), w = im.naturalWidth / 4; c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (fr % 4) * w, Math.floor(fr / 4) * w, w, w, x - sz / 2, y - sz / 2, sz, sz); c.restore(); };
+  // 絵の エフェクト: ふつうは 4×4 の 16コマ。たて よこが ちがう 絵は 8れつ×6だんの 48コマ (なげる エフェクト)
+  const drawFxImg = (c, im, p, x, y, sz) => { if (!im.complete || !im.naturalWidth) return; const wide = im.naturalWidth !== im.naturalHeight, cols = wide ? 8 : 4, nf = wide ? 48 : 16, fr = Math.min(nf - 1, Math.floor(p * nf)), w = im.naturalWidth / cols; c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (fr % cols) * w, Math.floor(fr / cols) * w, w, w, x - sz / 2, y - sz / 2, sz, sz); c.restore(); };
+  // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵 (f.x, f.y) を とおる ように のばして えがく
+  const drawThr = (c, f, now) => {
+    const t = f.thr, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), [px, py] = t.path[i], h = t.hit;
+    const w = i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
+    const x = W / 2 + (px - 480) * sx * 0.9 + (f.x - W / 2) * w, y = by + (py - t.path[0][1]) * (by - f.y) / (t.path[0][1] - t.path[h][1]);
+    const cw = im.naturalWidth / 8, sz = Math.max(24, cw * sx * 1.3); c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz); c.restore();
+  };
   const drawFxB = c => {
     const now = performance.now(); B.fx = B.fx.filter(f => now - f.t0 < (f.d || FXD[f.k]));
     for (const f of B.fx) {
+      if (f.thr) { drawThr(c, f, now); continue; }
       if (f.im) { drawFxImg(c, f.im, (now - f.t0) / f.d, f.x, f.y, f.sz); continue; }
       const p = (now - f.t0) / FXD[f.k], x = f.x, y = f.y; c.save(); c.globalAlpha = p < 0.5 ? 1 : (1 - p) * 2;
       if (f.k === 'slash' || f.k === 'claw') { const cl = f.k === 'claw', k = Math.min(1, p * 2.5); for (let i = 0; i < 3; i++) { const o = (i - 1) * 7; if (cl) dotLine(c, x + 10 + o, y - 12, x - 8 + o, y + 12, k, '#ff5a5a', 2); else dotLine(c, x - 14 + o, y - 14, x + 12 + o, y + 14, k, i === 1 ? '#ffffff' : '#bfe8ff', i === 1 ? 3 : 2); } }
@@ -1113,7 +1125,7 @@ const ENG = (() => {
   const coverOf = async (m, say) => { const c = st.party.find(x => x !== m && x.hp > 0 && tsum(x, 'cover') > 0 && Math.random() * 100 < tsum(x, 'cover')); if (!c) return m; AU.se('shield'); await say(`${stat(c).name}は ${stat(m).name}を かばった！`, 450); return c; };
   // ふつうの こうげきの エフェクト: その手の ぶき → ほかの ぶき → ほかの 装備 → きりつけ
   const atkFx = (m, w) => (w && w.fx) || (gearOf(m).filter(g => g.kind === 'weapon').find(g => g.fx) || gearOf(m).find(g => g.fx) || {}).fx || 'slash';
-  const counterM = async (m, b, say) => { const p = tsum(m, 'cnt'); if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; const s = stat(m); await say(`${s.name}の はんげき！`, 400); fx(atkFx(m), b.x, b.cy); await sleep(150);
+  const counterM = async (m, b, say) => { const p = tsum(m, 'cnt'); if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; const s = stat(m); await say(`${s.name}の はんげき！`, 400); fx(atkFx(m), b.x, b.cy); await sleep(150 + fxLead(atkFx(m)));
     await hitEnemy(b, Math.max(1, Math.round((s.atk * bm(m, 'atk') - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15))), say, false); };
   const counterE = async (b, m, say) => { const p = b.e.cnt | 0; if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; await say(`${b.name}の はんげき！`, 400); fx('claw', ...memXY(m)); await sleep(150);
     await hitMember(m, Math.max(1, Math.round((b.e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15))), say); };
@@ -1158,7 +1170,7 @@ const ENG = (() => {
         let d = P.atkF ? fdmg(P.atkF, 10, fcM(m), fcE(b)) : NaN; if (isNaN(d)) d = (sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15);
         if (em === 0) { fx(atkFx(m, dw ? ws[h] : null), b.x, b.cy); await say(`${b.name}には きかない！`, 450); continue; } const sm = slayMul(m, b);
         d = Math.max(1, Math.round(d * em * sm * envMul(elw))); if (crit) { d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em * sm)); await say('かいしんの いちげき！', 400); }
-        fx(atkFx(m, dw ? ws[h] : null), b.x, b.cy); await sleep(200);
+        fx(atkFx(m, dw ? ws[h] : null), b.x, b.cy); await sleep(200 + fxLead(atkFx(m, dw ? ws[h] : null)));
         if (em > 1) await say('こうかは ばつぐんだ！', 400); else if (em < 1) await say(`${b.name}には あまり きかない…`, 400);
         await hitEnemy(b, d, say, crit); if (em > 1) await brkHit(b, say); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say); await addsHit(gA, b, say); await counterE(b, m, say); if (m.hp <= 0) return;
       }

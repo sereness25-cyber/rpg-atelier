@@ -13,7 +13,13 @@ namespace RPGAtelier
     {
         class BEn { public JV e; public int hp, mp, bk, brkT, px, pg; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise, morph; public Ail ail; public List<string> forms; }
         class Ail { public string k; public int t; }
-        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; }
+        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; public bool thr; }
+        // なげる エフェクト (data.js の FXT と おなじ): 48コマ・30コマ/びょう・17コマめで あたる。PATH は 960×540 の 画面での 位置
+        static readonly Dictionary<string, (int n, int fps, int hit, int[] path)> FXT = new Dictionary<string, (int, int, int, int[])>
+        {
+            ["boomer"] = (48, 30, 17, new[] { 460, 487, 411, 459, 356, 443, 288, 411, 230, 398, 143, 378, 98, 326, 84, 314, 81, 284, 145, 263, 196, 253, 219, 220, 270, 218, 294, 224, 329, 216, 355, 221, 383, 198, 445, 197, 472, 213, 499, 206, 532, 213, 558, 207, 615, 209, 647, 237, 668, 235, 706, 238, 727, 236, 775, 224, 833, 222, 855, 185, 885, 167, 886, 182, 894, 191, 898, 235, 865, 262, 863, 273, 856, 310, 841, 332, 831, 370, 781, 394, 753, 385, 731, 411, 682, 429, 647, 449, 584, 473, 541, 455, 526, 473, 491, 488 }),
+        };
+        static double FxLead(string k) => k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var t) ? t.hit * 1000.0 / t.fps : 0;
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
         class Summon { public JV m, saved; public int t, tn; public string name; }
@@ -217,7 +223,7 @@ namespace RPGAtelier
         async Task CounterM(JV m, BEn b, Func<string, double, Task> say)
         {
             double p = TSum(m, "cnt"); if (p <= 0 || m["hp"].I <= 0 || b.hp <= 0 || Rand() * 100 >= p) return; var s = StatOf(m);
-            await say($"{s.name}の はんげき！", 400); AddFx(AtkFx(m), b.x, b.cy); await Sleep(150);
+            await say($"{s.name}の はんげき！", 400); AddFx(AtkFx(m), b.x, b.cy); await Sleep(150 + FxLead(AtkFx(m)));
             await HitEnemy(b, Math.Max(1, (int)Round((s.atk * Bm(m, "atk") - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15))), say, false);
         }
         async Task CounterE(BEn b, JV m, Func<string, double, Task> say)
@@ -282,15 +288,16 @@ namespace RPGAtelier
         public static string FxEl(string k) => Rx(k, "^(fire|sigil1$|blast1$|blast4$)") ? "fire" : Rx(k, "^(ice|sigil2$|blast2$)") ? "ice" : Rx(k, "^(bolt|sigil3$)") ? "thunder" : "";
         public static string FxSE(string k)
         {
-            k = (k ?? "").Replace("x:", "");
+            k = (k ?? "").Replace("x:", ""); if (FXT.ContainsKey(k)) return "slash";
             return Rx(k, "^(fire|sigil1|blast1|blast4)") ? "fire" : Rx(k, "^(ice|sigil2|blast2)") ? "ice" : Rx(k, "^(bolt|sigil3|thunder)") ? "bolt" : Rx(k, "^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)") ? "void"
                 : Rx(k, "^(slash|hit|arrow|claw)") ? "slash" : Rx(k, "^(heal|loot|light)") ? "heal" : Rx(k, "^(guard|up)") ? "shield" : "magic";
         }
         static string FxKey(JV sk) { if (IsBuff(sk) && (sk["fx"].S == "" || sk["fx"].S == "auto")) return "x:" + (sk["kind"].S.StartsWith("de") ? "down" : "up") + (sk["sta"].S != "" ? 1 : BSI.TryGetValue(sk["bst"].S, out var bi) ? bi : 1); string f = FxOf(sk); if (sk["fx"].S != "" && sk["fx"].S != "auto") return f; return FX_AUTO.TryGetValue(f, out var a) ? "x:" + a : f; }
         public static void DrawFxImg(Texture2D im, float p, float x, float y, float sz)
         {
-            if (im == null) return; int fr = Mathf.Min(15, Mathf.FloorToInt(p * 16)); float w = im.width / 4f;
-            Gfx.Img(im, (fr % 4) * w, (fr / 4) * w, w, w, x - sz / 2, y - sz / 2, sz, sz, 1, false);
+            // ふつうは 4×4 の 16コマ。たて よこが ちがう 絵は 8れつ×6だんの 48コマ (なげる エフェクト)
+            if (im == null) return; bool wide = im.width != im.height; int cols = wide ? 8 : 4, nf = wide ? 48 : 16; int fr = Mathf.Min(nf - 1, Mathf.FloorToInt(p * nf)); float w = im.width / (float)cols;
+            Gfx.Img(im, (fr % cols) * w, (fr / cols) * w, w, w, x - sz / 2, y - sz / 2, sz, sz, 1, false);
         }
         // 天気と 地形: 雨・あらしは いなずま↑ ほのお↓、雪は こおり↑ ほのお↓、マップの elUp は 1.3ばい / elDn は 0.7ばい
         double EnvMul(string el)
@@ -314,8 +321,24 @@ namespace RPGAtelier
         static double ElMul(JV e, string el) => el == "" ? 1 : e["nul"].S == el ? 0 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y, float sz = 0)
         {
+            if (k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var tt))
+            {
+                B.fx.Add(new Fx { k = k, im = G.PC("fx_" + k.Substring(2)), x = x, y = y, t0 = Now, d = tt.n * 1000.0 / tt.fps, thr = true });
+                var bb = B; _ = HitLater(bb, x, y, FxLead(k)); return;
+            }
             if (k != null && k.StartsWith("x:")) { B.fx.Add(new Fx { k = k, im = G.PC("fx_" + k.Substring(2)), x = x, y = y, sz = sz > 0 ? sz : y < 40 ? 46 : 70, t0 = Now, d = 900 }); return; }
             if (string.IsNullOrEmpty(k) || !FXD.ContainsKey(k)) return; B.fx.Add(new Fx { k = k, x = x, y = y, t0 = Now }); if (k == "thunder") flashA = 0.5f;
+        }
+        async Task HitLater(object bb, float x, float y, double ms) { await Sleep(ms); if (B != null && ReferenceEquals(B, bb)) AddFx("x:hit3", x, y, 40); }
+        // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵を とおる ように のばして えがく (engine.js の drawThr と おなじ)
+        void DrawThr(Fx f, double now)
+        {
+            if (f.im == null || !FXT.TryGetValue(f.k.Substring(2), out var t)) return; int i = Math.Min(t.n - 1, (int)Math.Floor((now - f.t0) / 1000 * t.fps)), h = t.hit;
+            float px = t.path[i * 2], py = t.path[i * 2 + 1], p0 = t.path[1], ph = t.path[h * 2 + 1];
+            float w = i <= h ? Mathf.Sin(Mathf.PI / 2 * i / h) : Mathf.Sin(Mathf.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.Min(H - 8, BFY + 30), sx = W / 960f;
+            float x = W / 2f + (px - 480) * sx * 0.9f + (f.x - W / 2f) * w, y = by + (py - p0) * (by - f.y) / (p0 - ph);
+            float cw = f.im.width / 8f, sz = Math.Max(24, cw * sx * 1.3f);
+            Gfx.Img(f.im, (i % 8) * cw, (i / 8) * cw, cw, cw, x - sz / 2, y - sz / 2, sz, sz, 1, false);
         }
         Vector2 MemXY(JV m) { int n = Party.Count; var (w, x0) = PwLay(n, true); int i = Party.IndexOf(m); return new Vector2(x0 + i * w + w / 2, 23); }
         static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
@@ -328,6 +351,7 @@ namespace RPGAtelier
             double now = Now; B.fx.RemoveAll(f => now - f.t0 >= (f.d > 0 ? f.d : FXD[f.k]));
             foreach (var f in B.fx)
             {
+                if (f.thr) { Gfx.Alpha = 1; DrawThr(f, now); continue; }
                 if (f.d > 0) { Gfx.Alpha = 1; DrawFxImg(f.im, (float)((now - f.t0) / f.d), f.x, f.y, f.sz); continue; }
                 float p = (float)((now - f.t0) / FXD[f.k]), x = f.x, y = f.y; Gfx.Alpha = p < 0.5f ? 1 : (1 - p) * 2;
                 if (f.k == "slash" || f.k == "claw")
@@ -528,7 +552,7 @@ namespace RPGAtelier
                     double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
                     if (em == 0) { AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
                     int d = Math.Max(1, (int)Round(dd * em * sm * EnvMul(elw))); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }
-                    AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await Sleep(200);
+                    AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await Sleep(200 + FxLead(AtkFx(m, dw && h < ws.Count ? ws[h] : null)));
                     if (em > 1) await say("こうかは ばつぐんだ！", 400); else if (em < 1) await say($"{b.name}には あまり きかない…", 400);
                     await HitEnemy(b, d, say, crit); if (em > 1) await BrkHit(b, say); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say); await AddsHit(gA, b, say); await CounterE(b, m, say); if (m["hp"].I <= 0) return;
                 }

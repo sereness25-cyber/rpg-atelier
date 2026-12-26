@@ -28,7 +28,8 @@ namespace RPGAtelier.Tools
             if (t == null) return;
             var r = GUILayoutUtility.GetRect(72, 72, GUILayout.Width(72)); r.x += EditorGUIUtility.labelWidth;
             EditorGUI.DrawRect(r, new Color(0.11f, 0.14f, 0.25f));
-            GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 4f, 1 - 2 / 4f, 1 / 4f, 1 / 4f));
+            if (t.width != t.height) GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 8f, 1 - 3 / 6f, 1 / 8f, 1 / 6f)); // なげる エフェクト (8×6)
+            else GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 4f, 1 - 2 / 4f, 1 / 4f, 1 / 4f));
         }
         void PopupJV(string label, JV o, string k, IList<(JV v, string n)> opts)
         {
