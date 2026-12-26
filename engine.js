@@ -1082,9 +1082,37 @@ const ENG = (() => {
   };
   const fx = (k, x, y, sz) => {
     // 銃: うつ コマで 音を ならす
+    if (k && k.startsWith('x:') && FXT[k.slice(2)] && FXT[k.slice(2)].scene && B && SIDE() && st.party.includes(B.doer)) { sideGun(k.slice(2), x, y); return; }
     if (k && k.startsWith('x:') && FXT[k.slice(2)] && FXT[k.slice(2)].scene && B) { const t = FXT[k.slice(2)]; B.fx.push({ k, im: fxImg(k.slice(2)), scene: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); (t.shots || [0]).forEach(fr => setTimeout(() => { if (B) AU.se(t.se); }, fr * 1000 / t.fps)); return; }
     if (k && k.startsWith('x:') && FXT[k.slice(2)] && B) { const t = FXT[k.slice(2)]; AU.se('throw'); B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); setTimeout(() => { if (B) fx('x:hit3', x, y, 40); }, fxLead(k)); return; }
     if (k && k.startsWith('x:')) { const im = fxImg(k.slice(2)); B.fx.push({ k, im, x, y, sz: sz || (y < 40 ? 46 : 70), t0: performance.now(), d: 900 }); return; } if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
+  // サイドビューの 銃: うつ 仲間の 手もとで 光って、弾が よこに とび、敵の ところで 火花が はじける
+  // (1発めが 敵に とどく 時間を もとの 絵の あたる コマに あわせる。マシンガンは 上下に ばらけ、ショットガンは 5つぶ ひろがる)
+  const GUN_T = 90, GUN_DY = [0, -4, 3, -2, 4, -3], GUN_SP = [-10, -5, 0, 5, 10];
+  const sideGun = (g, x, y) => {
+    const t = FXT[g], n = st.party.length, L = sideLay(st.party.indexOf(B.doer), n), k = L.hh / 28, hitMs = t.hit * 1000 / t.fps, T = Math.min(GUN_T, hitMs), off = hitMs - T;
+    const ts = (t.shots || [0]).map(fr => off + fr * 1000 / t.fps); ts.forEach(ms => setTimeout(() => { if (B) AU.se(t.se); }, ms));
+    B.fx.push({ k: 'x:' + g, sgun: { g, ts, T, k, mx: L.x - 16 - L.hh * 0.5, my: L.y - L.hh * 0.6 }, x, y, t0: performance.now(), d: ts[ts.length - 1] + T + 300 });
+  };
+  const sq = (c, x, y, s, col, a) => { c.globalAlpha = a; c.fillStyle = col; c.fillRect(x - s / 2, y - s / 2, s, s); };
+  const drawSideGun = (c, f, now) => {
+    const G = f.sgun, k = G.k, T = G.T; c.save();
+    G.ts.forEach((t0, j) => {
+      const el = now - f.t0 - t0; if (el < 0) return;
+      const pel = G.g === 'gunshot' ? GUN_SP : [G.g === 'gunmach' ? GUN_DY[j % 6] : 0];
+      // 銃口の 光
+      if (el < 80) { const a = 1 - el / 80, big = G.g === 'gunshot' ? 1.5 : 1; for (let i = 0; i < 9 * big; i++) { sq(c, G.mx - i * k, G.my, (4 - i * 0.35 / big) * k, i < 2 ? '#ffffff' : '#ffd040', a); } for (let i = 1; i < 4; i++) { sq(c, G.mx, G.my - i * k, (2.4 - i * 0.5) * k, '#ffe070', a); sq(c, G.mx, G.my + i * k, (2.4 - i * 0.5) * k, '#ffe070', a); sq(c, G.mx + i * k, G.my, (2 - i * 0.4) * k, '#ffe070', a); } sq(c, G.mx, G.my, 6 * k * big, '#fff0a0', a * 0.35); }
+      pel.forEach((dy, pi) => {
+        const ex = f.x + (G.g === 'gunshot' ? (pi % 2 ? 4 : -2) * k : 0), ey = f.y + dy * k;
+        // 弾の すじ
+        if (el < T) { const q = el / T, q0 = Math.max(0, q - 0.4), N = 10; for (let i = 0; i <= N; i++) { const u = q0 + (q - q0) * i / N, px = G.mx + (ex - G.mx) * u, py = G.my + (ey - G.my) * u; sq(c, px, py, 3.2 * k, '#ff9a30', 0.25 * i / N); sq(c, px, py, (i === N ? 2.2 : 1.4) * k, i === N ? '#ffffff' : '#ffe680', 0.4 + 0.6 * i / N); } }
+        // 火花
+        else if (el < T + 280) { const q = (el - T) / 280, a = 1 - q; if (q < 0.25) sq(c, ex, ey, (7 - q * 12) * k, '#ffffff', (1 - q * 4) * 0.9); sq(c, ex, ey, (5 + q * 6) * k, '#ff8a20', a * 0.3);
+          for (let r = 0; r < 8; r++) { const an = r * Math.PI / 4 + j, len = (3 + q * 11) * k; for (let i = 0; i < 4; i++) { const u = len * (0.4 + i * 0.2); sq(c, ex + Math.cos(an) * u, ey + Math.sin(an) * u, (1.8 - i * 0.3) * k, i < 2 ? '#fff3a0' : '#ff9a30', a); } } }
+      });
+    });
+    c.restore();
+  };
   // サイドビュー: 仲間を 右に ななめに ならべる (i = パーティの 何番め)。y = 足もと、hh = 絵の 高さ
   const SIDE = () => P.bview === 'side';
   const sideLay = (i, n) => { const pt = BPORT(), hh = pt ? 42 : 28, sp = pt ? 19 : 14, fy = BFY(); return { x: Math.round(W * 0.8 + i * 5 - (n - 1) * 2), y: Math.round(fy + 2 - (n - 1 - i) * sp), hh }; };
@@ -1137,6 +1165,7 @@ const ENG = (() => {
   const drawFxB = c => {
     const now = performance.now(); B.fx = B.fx.filter(f => now - f.t0 < (f.d || FXD[f.k]));
     for (const f of B.fx) {
+      if (f.sgun) { drawSideGun(c, f, now); continue; }
       if (f.scene) { drawScene(c, f, now); continue; }
       if (f.thr) { drawThr(c, f, now); continue; }
       if (f.im) { drawFxImg(c, f.im, (now - f.t0) / f.d, f.x, f.y, f.sz); continue; }

@@ -13,7 +13,7 @@ namespace RPGAtelier
     {
         class BEn { public JV e; public int hp, mp, bk, brkT, px, pg; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise, morph; public Ail ail; public List<string> forms; }
         class Ail { public string k; public int t; }
-        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; public bool thr, all, scene; public float cx, pm, sxa; }
+        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; public bool thr, all, scene; public float cx, pm, sxa; public string sg; public double[] ts; public double T; public float gk, mx, my; }
         // なげる エフェクト (data.js の FXT と おなじ): 48コマ・48コマ/びょう (1びょうで もどる)・17コマめで あたる。PATH は 960×540 の 画面での 位置
         public class FxT { public int n, fps, hit, a, z, sz = 90; public bool all, stay, multi, scene; public int iy; public int[] box, shots; public string se; public string img; public int[] path; }
         static readonly int[] BOOMER_PATH = new[] { 460, 487, 411, 459, 356, 443, 288, 411, 230, 398, 143, 378, 98, 326, 84, 314, 81, 284, 145, 263, 196, 253, 219, 220, 270, 218, 294, 224, 329, 216, 355, 221, 383, 198, 445, 197, 472, 213, 499, 206, 532, 213, 558, 207, 615, 209, 647, 237, 668, 235, 706, 238, 727, 236, 775, 224, 833, 222, 855, 185, 885, 167, 886, 182, 894, 191, 898, 235, 865, 262, 863, 273, 856, 310, 841, 332, 831, 370, 781, 394, 753, 385, 731, 411, 682, 429, 647, 449, 584, 473, 541, 455, 526, 473, 491, 488 };
@@ -346,6 +346,7 @@ namespace RPGAtelier
         static double ElMul(JV e, string el) => el == "" ? 1 : e["nul"].S == el ? 0 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y, float sz = 0)
         {
+            if (k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var tg) && tg.scene && SIDE && B.doer is JV dm && Party.Contains(dm)) { SideGun(k.Substring(2), tg, dm, x, y); return; }
             if (k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var ts) && ts.scene)
             {   // 銃: うつ コマで 音を ならす
                 B.fx.Add(new Fx { k = k, im = G.PC("fx_" + FxFile(k.Substring(2))), x = x, y = y, t0 = Now, d = ts.n * 1000.0 / ts.fps, scene = true });
@@ -368,6 +369,35 @@ namespace RPGAtelier
             if (f.im == null || !FXT.TryGetValue(f.k.Substring(2), out var t)) return; int i = Math.Min(t.n - 1, (int)Math.Floor((now - f.t0) / 1000 * t.fps)); float cw = f.im.width / 8f;
             float by = Math.Min(H - 8, BFY + 30), s = Mathf.Clamp((by - f.y) / (540f - t.iy), 0.15f, 0.5f), x0 = t.box[0], y0 = t.box[1], L = t.box[2];
             Gfx.Img(f.im, (i % 8) * cw, (i / 8) * cw, cw, cw, f.x + (x0 - 480) * s, f.y + (y0 - t.iy) * s, L * s, L * s, 1, false);
+        }
+        // サイドビューの 銃: うつ 仲間の 手もとで 光って、弾が よこに とび、敵の ところで 火花が はじける (engine.js の sideGun / drawSideGun と おなじ)
+        static readonly float[] GUN_DY = { 0, -4, 3, -2, 4, -3 }, GUN_SP = { -10, -5, 0, 5, 10 };
+        void SideGun(string g, FxT t, JV m, float x, float y)
+        {
+            var L = SideLay(Party.IndexOf(m), Party.Count); double hitMs = t.hit * 1000.0 / t.fps, T = Math.Min(90, hitMs), off = hitMs - T;
+            var ts = (t.shots ?? new[] { 0 }).Select(fr => off + fr * 1000.0 / t.fps).ToArray(); var b1 = B; foreach (var ms in ts) _ = SeLater(b1, t.se, ms);
+            B.fx.Add(new Fx { k = "x:" + g, sg = g, ts = ts, T = T, gk = L.hh / 28f, mx = L.x - 16 - L.hh * 0.5f, my = L.y - L.hh * 0.6f, x = x, y = y, t0 = Now, d = ts[ts.Length - 1] + T + 300 });
+        }
+        static void Sq(float x, float y, float s, string hex, float a) { if (a > 0) Gfx.Rect(x - s / 2, y - s / 2, s, s, Gfx.Hex(hex, Mathf.Clamp01(a))); }
+        void DrawSideGun(Fx f, double now)
+        {
+            float k = f.gk; double T = f.T;
+            for (int j = 0; j < f.ts.Length; j++)
+            {
+                double el = now - f.t0 - f.ts[j]; if (el < 0) continue;
+                if (el < 80) { float a = 1 - (float)el / 80, big = f.sg == "gunshot" ? 1.5f : 1; for (int i = 0; i < 9 * big; i++) Sq(f.mx - i * k, f.my, (4 - i * 0.35f / big) * k, i < 2 ? "#ffffff" : "#ffd040", a); for (int i = 1; i < 4; i++) { Sq(f.mx, f.my - i * k, (2.4f - i * 0.5f) * k, "#ffe070", a); Sq(f.mx, f.my + i * k, (2.4f - i * 0.5f) * k, "#ffe070", a); Sq(f.mx + i * k, f.my, (2 - i * 0.4f) * k, "#ffe070", a); } Sq(f.mx, f.my, 6 * k * big, "#fff0a0", a * 0.35f); }
+                var pel = f.sg == "gunshot" ? GUN_SP : new[] { f.sg == "gunmach" ? GUN_DY[j % 6] : 0f };
+                for (int pi = 0; pi < pel.Length; pi++)
+                {
+                    float ex = f.x + (f.sg == "gunshot" ? (pi % 2 == 1 ? 4 : -2) * k : 0), ey = f.y + pel[pi] * k;
+                    if (el < T) { float q = (float)(el / T), q0 = Math.Max(0, q - 0.4f); const int N = 10; for (int i = 0; i <= N; i++) { float u = q0 + (q - q0) * i / N, px = f.mx + (ex - f.mx) * u, py = f.my + (ey - f.my) * u; Sq(px, py, 3.2f * k, "#ff9a30", 0.25f * i / N); Sq(px, py, (i == N ? 2.2f : 1.4f) * k, i == N ? "#ffffff" : "#ffe680", 0.4f + 0.6f * i / N); } }
+                    else if (el < T + 280)
+                    {
+                        float q = (float)((el - T) / 280), a = 1 - q; if (q < 0.25f) Sq(ex, ey, (7 - q * 12) * k, "#ffffff", (1 - q * 4) * 0.9f); Sq(ex, ey, (5 + q * 6) * k, "#ff8a20", a * 0.3f);
+                        for (int r = 0; r < 8; r++) { float an = r * Mathf.PI / 4 + j, len = (3 + q * 11) * k; for (int i = 0; i < 4; i++) { float u = len * (0.4f + i * 0.2f); Sq(ex + Mathf.Cos(an) * u, ey + Mathf.Sin(an) * u, (1.8f - i * 0.3f) * k, i < 2 ? "#fff3a0" : "#ff9a30", a); } }
+                    }
+                }
+            }
         }
         async Task HitLater(object bb, float x, float y, double ms) { await Sleep(ms); if (B != null && ReferenceEquals(B, bb)) AddFx("x:hit3", x, y, 40); }
         // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵を とおる ように のばして えがく (engine.js の drawThr と おなじ)
@@ -504,6 +534,7 @@ namespace RPGAtelier
             double now = Now; B.fx.RemoveAll(f => now - f.t0 >= (f.d > 0 ? f.d : FXD[f.k]));
             foreach (var f in B.fx)
             {
+                if (f.sg != null) { Gfx.Alpha = 1; DrawSideGun(f, now); continue; }
                 if (f.scene) { Gfx.Alpha = 1; DrawScene(f, now); continue; }
                 if (f.thr) { Gfx.Alpha = 1; DrawThr(f, now); continue; }
                 if (f.d > 0) { Gfx.Alpha = 1; DrawFxImg(f.im, (float)((now - f.t0) / f.d), f.x, f.y, f.sz); continue; }
