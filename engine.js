@@ -17,6 +17,8 @@ const ENG = (() => {
   // タッチ操作: さわった ところへ あるく / まどの 行を えらぶ / スワイプで 1マス / 2本指・ながおしで B
   let tpath = [], tgoal = null;
   const press = k => { down(k); setTimeout(() => up(k), 60); };
+  const releaseAll = () => { held.clear(); clearTimeout(rep); if (typeof stk !== 'undefined' && stk) { stk = null; const el = document.getElementById('stick'); if (el) el.classList.remove('on'); } if (typeof tch !== 'undefined') tch.clear(); };
+  window.addEventListener('blur', () => releaseAll()); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   const walkTo = (tx, ty) => {
     if (tx === pl.x && ty === pl.y) { mapKey('a'); return; }
     const near = Math.abs(tx - pl.x) + Math.abs(ty - pl.y) === 1, target = evAt(tx, ty).length > 0 || !pass(tx, ty, null);
@@ -42,7 +44,7 @@ const ENG = (() => {
   const stickEl = () => document.getElementById('stick');
   const stickDir = d => { const ks = ['down', 'left', 'right', 'up']; if (stk.dir === d) return; if (stk.dir != null) up(ks[stk.dir]); stk.dir = d; if (d != null) { tpath = []; tgoal = null; down(ks[d]); } };
   const tPos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * FH]; };
-  const onTDown = e => { if (e.target.closest && e.target.closest('button,#pad')) return; e.preventDefault(); if (stickOn() && !tch.size) { stk = { id: e.pointerId, x: e.clientX, y: e.clientY, dir: null }; const el = stickEl(); if (el) { const r = el.parentElement.getBoundingClientRect(); el.style.left = (e.clientX - r.left) + 'px'; el.style.top = (e.clientY - r.top) + 'px'; el.firstChild.style.transform = ''; el.classList.add('on'); } } tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (tch.size === 2) { tch2 = true; press('b'); } clearTimeout(lpT); if (tch.size === 1) lpT = setTimeout(() => { const s0 = tch.get(e.pointerId); if (s0 && !s0.mv) { s0.lp = true; press('b'); } }, 550); };
+  const onTDown = e => { if (e.target.closest && e.target.closest('button,#pad')) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} if (stickOn() && !tch.size) { stk = { id: e.pointerId, x: e.clientX, y: e.clientY, dir: null }; const el = stickEl(); if (el) { const r = el.parentElement.getBoundingClientRect(); el.style.left = (e.clientX - r.left) + 'px'; el.style.top = (e.clientY - r.top) + 'px'; el.firstChild.style.transform = ''; el.classList.add('on'); } } tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (tch.size === 2) { tch2 = true; press('b'); } clearTimeout(lpT); if (tch.size === 1) lpT = setTimeout(() => { const s0 = tch.get(e.pointerId); if (s0 && !s0.mv) { s0.lp = true; press('b'); } }, 550); };
   const onTMove = e => { if (stk && stk.id === e.pointerId) { const dx = e.clientX - stk.x, dy = e.clientY - stk.y, dd = Math.hypot(dx, dy), el = stickEl(), R = 34 * (({ s: 0.8, l: 1.25 })[P.padS] || 1); if (el) { const k = Math.min(1, R / Math.max(1, dd)); el.firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`; } if (dd > 16) stickDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0)); else if (dd < 8) stickDir(null); } const s0 = tch.get(e.pointerId); if (s0 && Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 14) { s0.mv = true; clearTimeout(lpT); } };
   const onTUp = e => {
     if (stk && stk.id === e.pointerId) { const was = stk.dir != null; stickDir(null); stk = null; const el = stickEl(); if (el) el.classList.remove('on'); if (was) { tch.delete(e.pointerId); clearTimeout(lpT); return; } }
@@ -1739,7 +1741,7 @@ const ENG = (() => {
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); buf = mkc(W * K, FH * K); bx = buf.getContext('2d'); bx.imageSmoothingEnabled = false;
       SC.clear(); EC.clear(); await loadImgs(P); try { await Promise.race([document.fonts.load('10px "DotGothic16"', 'あア'), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
       fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); addEventListener('keyup', onKey);
-      tch.clear(); tpath = []; tgoal = null; const gb = cv.parentElement; gb.onpointerdown = onTDown; gb.onpointermove = onTMove; gb.onpointerup = gb.onpointercancel = onTUp;
+      tch.clear(); tpath = []; tgoal = null; held.clear(); const gb = cv.parentElement; gb.onpointerdown = onTDown; gb.onpointermove = onTMove; gb.onpointerup = gb.onpointercancel = gb.onlostpointercapture = onTUp;
       last = performance.now(); raf = requestAnimationFrame(loop);
       if (o.resume) { try { st = JSON.parse(o.resume); } catch (e) { st = newGame(); } if (!P.maps.find(m => m.id === st.map)) { st.map = P.start.map; st.x = P.start.x; st.y = P.start.y; } guard((async () => { fadeA = 1; start(st.map, st.x, st.y); await fadeTo(0, 300); })()); }
       else if (o.sim) guard(simTest(o.sim));
@@ -1750,7 +1752,7 @@ const ENG = (() => {
     stop: () => { if (opts.test && !opts.battle && st && map && ['map', 'battle'].includes(mode)) { try { const q = { ...st, map: map.id, x: pl.x, y: pl.y, dir: pl.dir }; sessionStorage.setItem('rpgResume:' + P.id, JSON.stringify(q)); } catch (e) { } } alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
     fast: () => toggleFast(), isFast: () => fast,
-    _bbg: BBG,
+    _bbg: BBG, release: () => releaseAll(),
     _cam: () => [cam[0], cam[1], FH, H], _pl: () => pl, _mode: () => mode, _ui: () => UI.length,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
   };

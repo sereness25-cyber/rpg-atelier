@@ -216,7 +216,8 @@ const PLAYER_JS = `(${(() => {
     const at = e => { const r = dp.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) < r.width * 0.12) return null; return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'; };
     dp.addEventListener('pointerdown', e => { e.preventDefault(); dp.setPointerCapture(e.pointerId); set(at(e)); });
     dp.addEventListener('pointermove', e => { if (dp.hasPointerCapture(e.pointerId)) set(at(e)); });
-    const end = () => set(null); dp.addEventListener('pointerup', end); dp.addEventListener('pointercancel', end);
+    const end = () => set(null); dp.addEventListener('pointerup', end); dp.addEventListener('pointercancel', end); dp.addEventListener('lostpointercapture', end);
+    const offAll = () => { set(null); el.querySelectorAll('#bA, #bB').forEach(b => b.classList.remove('on')); if (ENG.release) ENG.release(); }; window.addEventListener('blur', offAll); document.addEventListener('visibilitychange', () => { if (document.hidden) offAll(); });
     [['#bA', 'a'], ['#bB', 'b']].forEach(([s, k]) => { const b = el.querySelector(s); b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); ENG.down(k); if (navigator.vibrate) navigator.vibrate(8); }); const u = () => { b.classList.remove('on'); ENG.up(k); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('pointerleave', u); });
     { const mb = el.querySelector('#playMenu'); if (mb) { mb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ENG.down('b'); }); const u2 = () => ENG.up('b'); mb.addEventListener('pointerup', u2); mb.addEventListener('pointercancel', u2); } }
     el.addEventListener('contextmenu', e => e.preventDefault());
