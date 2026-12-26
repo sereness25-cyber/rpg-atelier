@@ -493,7 +493,7 @@ namespace RPGAtelier.Tools
             if (tb == 3)
             {
                 var fo = L("skillFx").Items.Select(x => ((JV)x[0].S, x[0].S == "" ? "いつもの (きりつけ)" : x[1].S)).ToList();
-                PopupJV("こうげきの エフェクト", o, "fx", fo); FxPreview(o["fx"].S == "" ? "slash" : o["fx"].S);
+                PopupJV("こうげきの エフェクト", o, "fx", fo); FxPreview(o["fx"].S, true, o);
                 EditorGUILayout.HelpBox("ふつうの こうげきで 出る エフェクト。ぶきに ないときは ほかの 装備の エフェクトを つかいます。", MessageType.None);
             }
             if (tb == 4) { EditorGUILayout.LabelField("💎 そうびしている あいだの 効果 (2かいこうげき・属性・かいしん など)", EditorStyles.boldLabel); TraitFields(o); }
@@ -599,7 +599,7 @@ namespace RPGAtelier.Tools
             }
             if (tb == 0)
             {
-                PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList()); FxPreview(o["fx"].S);
+                PopupJV("エフェクト", o, "fx", L("skillFx").Items.Select(x => ((JV)x[0].S, x[1].S)).ToList()); FxPreview(o["fx"].S, false, o);
                 if (atk) PopupJV("属性", o, "el", PL("skillEl"));
                 TextF("せつめい", o, "desc");
             }

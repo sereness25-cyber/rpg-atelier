@@ -14,22 +14,67 @@ namespace RPGAtelier.Tools
         static string NameOf(JV list, string id) { foreach (var x in list.Items) if (x["id"].S == id) return x["name"].S; return "(なし)"; }
 
         /// <summary>[値, 名前] の リストから えらぶ</summary>
-        // エフェクトの 見本 (chars/fx_<key>.png の 7コマめ)
+        // エフェクトの 見本: うごく 絵 (Web の fxPrevDraw と おなじ)。えらびなおすと 音つきで もう いちど、▶ でも ならせる。atk = ぶきの こうげき
         static readonly Dictionary<string, Texture2D> fxPrev = new Dictionary<string, Texture2D>();
-        void FxPreview(string key)
+        object fxOwner; string fxLast; double fxT0;
+        Texture2D FxTex(string key)
         {
-            key = RpgEngine.FxFile((key ?? "").Replace("x:", "")); if (key == "") return;
             if (!fxPrev.TryGetValue(key, out var t))
             {
                 var f = System.IO.Path.Combine(GameData.CharsRoot, "fx_" + key + ".png"); t = null;
                 if (System.IO.File.Exists(f)) { t = new Texture2D(2, 2); t.LoadImage(System.IO.File.ReadAllBytes(f)); }
                 fxPrev[key] = t;
             }
-            if (t == null) return;
-            var r = GUILayoutUtility.GetRect(72, 72, GUILayout.Width(72)); r.x += EditorGUIUtility.labelWidth;
+            return t;
+        }
+        static List<(string n, double at)> FxSEList(string k, bool atk)
+        {
+            var L = new List<(string n, double at)>(); if (k == "none") return L; var x = (k ?? "").Replace("x:", "");
+            if (RpgEngine.FXT.TryGetValue(x, out var t))
+            {
+                if (t.scene) foreach (var fr in t.shots ?? new[] { 0 }) L.Add((t.se, fr / (double)t.fps)); else L.Add(("throw", 0));
+                L.Add(("hit", t.hit / (double)t.fps)); return L;
+            }
+            if (atk) { L.Add((RpgEngine.AtkSE(k == "" ? "slash" : k) ?? "swing", 0)); L.Add(("hit", 0.2)); return L; }
+            L.Add((k == "" ? "magic" : RpgEngine.FxSE(k), 0)); return L;
+        }
+        void FxPreview(string key, bool atk = false, object owner = null)
+        {
+            key = key ?? ""; double now = EditorApplication.timeSinceStartup;
+            if (!ReferenceEquals(owner, fxOwner)) { fxOwner = owner; fxLast = key; fxT0 = now; }
+            else if (key != fxLast) { fxLast = key; fxT0 = now; BgmPreview.PlaySE(FxSEList(key, atk)); }
+            var row = EditorGUILayout.GetControlRect(false, 76); var r = new Rect(row.x + EditorGUIUtility.labelWidth, row.y + 2, 72, 72);
             EditorGUI.DrawRect(r, new Color(0.11f, 0.14f, 0.25f));
-            if (t.width != t.height) GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 8f, 1 - 3 / 6f, 1 / 8f, 1 / 6f)); // なげる エフェクト (8×6)
-            else GUI.DrawTextureWithTexCoords(r, t, new Rect(2 / 4f, 1 - 2 / 4f, 1 / 4f, 1 / 4f));
+            if (GUI.Button(new Rect(r.xMax + 8, r.y + 24, 60, 24), "▶ 音")) { fxT0 = now; BgmPreview.PlaySE(FxSEList(key, atk)); }
+            string k = key == "" && atk ? "slash" : key, x = k.Replace("x:", ""); float z = 72 / 120f, TY = 50, BY = 118;
+            RpgEngine.FXT.TryGetValue(x, out var ft); var tex = FxTex(RpgEngine.FxFile(x));
+            if (tex == null) { GUI.Label(r, k == "" ? "じどう" : k == "none" ? "なし" : "ドット", new GUIStyle(EditorStyles.centeredGreyMiniLabel) { alignment = TextAnchor.MiddleCenter }); return; }
+            double len = ft != null ? ft.n / (double)ft.fps + (ft.scene ? 0 : 0.4) : tex.width != tex.height ? 1.0 : 0.9, ms = (now - fxT0) % (len + 0.3) * 1000;
+            void Cell(Texture2D tx, int fr, int cols, float dx, float dy, float d)
+            {
+                float cw = 1f / cols, chh = (float)tx.width / cols / tx.height; int rows = Mathf.RoundToInt(1 / chh); if (fr / cols >= rows) return;
+                var dr = new Rect(r.x + dx * z, r.y + dy * z, d * z, d * z); var cl = Rect.MinMaxRect(Mathf.Max(dr.xMin, r.xMin), Mathf.Max(dr.yMin, r.yMin), Mathf.Min(dr.xMax, r.xMax), Mathf.Min(dr.yMax, r.yMax)); if (cl.width <= 0 || cl.height <= 0) return;
+                var uv = new Rect((fr % cols) * cw, 1 - (fr / cols + 1) * chh, cw, chh);
+                var uv2 = new Rect(uv.x + (cl.xMin - dr.xMin) / dr.width * uv.width, uv.y + (dr.yMax - cl.yMax) / dr.height * uv.height, cl.width / dr.width * uv.width, cl.height / dr.height * uv.height);
+                GUI.DrawTextureWithTexCoords(cl, tx, uv2);
+            }
+            if (ft != null)
+            {
+                int i = (int)(ms / 1000 * ft.fps);
+                if (ft.scene) { if (i < ft.n) { float s = Mathf.Clamp((BY - TY) / (540f - ft.iy), 0.15f, 0.5f); Cell(tex, i, 8, 60 + (ft.box[0] - 480) * s, TY + (ft.box[1] - ft.iy) * s, ft.box[2] * s); } }
+                else
+                {
+                    double hm = ft.hit * 1000.0 / ft.fps; var hi = FxTex("hit3");
+                    if (hi != null && ms >= hm && ms < hm + 600) Cell(hi, (int)((ms - hm) / 600 * 16), 4, 40, TY - 20, 40);
+                    if (i < ft.n && ft.path != null)
+                    {
+                        int np = ft.path.Length / 2, pi = Math.Min(i, np - 1), hj = Math.Min(ft.hit, np - 1); float d = ft.sz * 0.22f, px = ft.path[pi * 2], py = ft.path[pi * 2 + 1], phy = ft.path[hj * 2 + 1];
+                        Cell(tex, i, 8, 60 + (px - 480) * 0.11f - d / 2, BY - (540 - py) / Math.Max(1, 540 - phy) * (BY - TY) - d / 2, d);
+                    }
+                }
+            }
+            else { bool wd = tex.width != tex.height; int nf = wd ? 48 : 16, fr = (int)(ms / (wd ? 1000 : 900) * nf); if (fr < nf) Cell(tex, fr, wd ? 8 : 4, 18, TY - 38, 84); }
+            Repaint();
         }
         void PopupJV(string label, JV o, string k, IList<(JV v, string n)> opts)
         {
@@ -515,7 +560,7 @@ namespace RPGAtelier.Tools
                         }
                         else PopupJV(l, c, k, Pairs(f["opts"]));
                         break;
-                    case "fxsel": PopupJV(l, c, k, Pairs(f["opts"])); FxPreview(c[k].S); break;
+                    case "fxsel": PopupJV(l, c, k, Pairs(f["opts"])); FxPreview(c[k].S, false, c); break;
                     case "bbgsel": BbgField(l, c, k, Pairs(f["opts"])); break;
                     case "bgmsel": BgmField(l, c, k, Pairs(f["opts"]), f["def"].S); break;
                     case "opts":

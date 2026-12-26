@@ -1060,7 +1060,11 @@ const ENG = (() => {
       if (f.scene) { drawScene(c, f, now); continue; }
       if (f.thr) { drawThr(c, f, now); continue; }
       if (f.im) { drawFxImg(c, f.im, (now - f.t0) / f.d, f.x, f.y, f.sz); continue; }
-      const p = (now - f.t0) / FXD[f.k], x = f.x, y = f.y; c.save(); c.globalAlpha = p < 0.5 ? 1 : (1 - p) * 2;
+      dotFx(c, f.k, f.x, f.y, (now - f.t0) / FXD[f.k]);
+    }
+  };
+  // ドットの エフェクト (p = 0〜1)。エディタの 見本でも つかう
+  const dotFx = (c, fk, x, y, p) => { const f = { k: fk }; c.save(); c.globalAlpha = p < 0.5 ? 1 : (1 - p) * 2;
       if (f.k === 'slash' || f.k === 'claw') { const cl = f.k === 'claw', k = Math.min(1, p * 2.5); for (let i = 0; i < 3; i++) { const o = (i - 1) * 7; if (cl) dotLine(c, x + 10 + o, y - 12, x - 8 + o, y + 12, k, '#ff5a5a', 2); else dotLine(c, x - 14 + o, y - 14, x + 12 + o, y + 14, k, i === 1 ? '#ffffff' : '#bfe8ff', i === 1 ? 3 : 2); } }
       if (f.k === 'fire') for (let i = 0; i < 14; i++) { const a = i * 2.4, r = p * 18, z = 4 * (1 - p) + 1; c.fillStyle = ['#ffe040', '#ff8a2a', '#e03a1a'][i % 3]; c.fillRect(x + Math.cos(a) * r * 0.8 - z / 2, y + 8 - p * 26 - Math.sin(a) * r * 0.4 - (i % 4) * 2 - z / 2, z, z); }
       if (f.k === 'ice') for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + 0.3; c.fillStyle = i % 2 ? '#6ac8ff' : '#e8fbff'; c.fillRect(x + Math.cos(a) * p * 24 - 1, y + Math.sin(a) * p * 18 - 2, 2, 4); c.fillRect(x + Math.cos(a) * p * 12 - 1, y + Math.sin(a) * p * 9 - 1, 2, 2); }
@@ -1068,7 +1072,6 @@ const ENG = (() => {
       if (f.k === 'burst') for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = 4 + p * 24; c.fillStyle = i % 2 ? '#e0a0ff' : '#ffffff'; c.fillRect(x + Math.cos(a) * r - 1.5, y + Math.sin(a) * r * 0.8 - 1.5, 3, 3); }
       if (f.k === 'heal') for (let i = 0; i < 12; i++) { const px = x + ((i * 13) % 24) - 12, py = y + 10 - p * 22 - (i % 4) * 3; c.fillStyle = i % 3 ? '#a0ffa0' : '#ffffff'; c.fillRect(px - 1, py - 3, 2, 6); c.fillRect(px - 3, py - 1, 6, 2); }
       c.restore();
-    }
   };
   // ブレイク: 弱点で 敵の 回数を へらし、0に なると つぎの ターンまで うごけず ダメージ 1.5ばい
   const brkHit = async (b, say) => { if (!(b.e.brk > 0) || b.brkT || b.hp <= 0) return; b.bk = Math.max(0, (b.bk | 0) - 1); if (b.bk > 0) return; b.brkT = (B.turn || 1) + 1; flashA = 0.5; shakeT = 0.3; AU.se('crit'); pop(b.x, b.cy - 18, 'BREAK!', '#ffa040', 'crit'); await say(`${b.name}は くずれた！ ブレイク！`, 750); };
@@ -1614,7 +1617,7 @@ const ENG = (() => {
   };
 
   return {
-    W, H,
+    W, H, FXD, dotFx,
     start: async (proj, el, o = {}) => {
       P = proj; normScope(); opts = o; alive = true; fast = false; waiters = []; held.clear(); UI = []; B = null; fadeA = 0; flashA = 0; mode = 'title';
       cv = el.querySelector('canvas'); cx = cv.getContext('2d'); FH = H = H0;

@@ -117,6 +117,21 @@ namespace RPGAtelier.Tools
             catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 曲を ながせません: " + ex.Message); }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
+        /// <summary>エフェクトの 見本の 効果音を 1かい ならす</summary>
+        public static void PlaySE(IList<(string n, double at)> list)
+        {
+            Stop(); if (list.Count == 0) return;
+            var go = new GameObject("RPGAtelierSePreview") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var syn = go.AddComponent<Synth>(); int sr = 44100; var d = syn.RenderSE(list, (float)list.Max(x => x.at) + 1f, sr);
+                clip = AudioClip.Create("se_preview", d.Length, 1, sr, false); clip.hideFlags = HideFlags.HideAndDontSave; clip.SetData(d, 0);
+                var p = M("PlayPreviewClip", typeof(AudioClip), typeof(int), typeof(bool)) ?? M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool));
+                p?.Invoke(null, new object[] { clip, 0, false });
+            }
+            catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 効果音を ならせません: " + ex.Message); }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
         public static void Stop()
         {
             var s = M("StopAllPreviewClips") ?? M("StopAllClips"); try { s?.Invoke(null, null); } catch { }

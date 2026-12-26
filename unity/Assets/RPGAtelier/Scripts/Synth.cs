@@ -307,6 +307,19 @@ namespace RPGAtelier
             return outp;
         }
 
+        /// <summary>エディタの 見本: 効果音を (名前, びょう) の じゅんに ならした 音を つくる</summary>
+        public float[] RenderSE(IList<(string n, double at)> list, float sec, int sr)
+        {
+            rate = sr; lock (lk) { clock = 0; voices.Clear(); pending.Clear(); } cur = "none"; parts = new List<Part>(); bool m = mute; mute = false;
+            var S = list.OrderBy(x => x.at).ToList(); int k = 0, n = (int)(sec * sr); var outp = new float[n]; var buf = new float[512];
+            for (int i = 0; i < n; i += buf.Length)
+            {
+                while (k < S.Count && S[k].at <= (double)i / sr) { SE0(S[k].n); k++; }
+                Array.Clear(buf, 0, buf.Length); OnAudioFilterRead(buf, 1); Array.Copy(buf, 0, outp, i, Math.Min(buf.Length, n - i));
+            }
+            mute = m; return outp;
+        }
+
         void Update()
         {
             if (parts.Count == 0) return;
