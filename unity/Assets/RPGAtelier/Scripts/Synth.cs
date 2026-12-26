@@ -118,7 +118,8 @@ namespace RPGAtelier
 
         const int SQ = 0, TRI = 1, SAW = 2;
         // 録音した 効果音 (StreamingAssets/Games/rpg_sample/se/*.wav)。なければ ピコピコ音 (audio.js と おなじ)
-        static readonly Dictionary<string, string> WAVK = new Dictionary<string, string> { { "ok", "ok" }, { "cancel", "back" }, { "heal", "heal" }, { "lvup", "level" }, { "chest", "chest" }, { "hit", "strike" }, { "crit", "slash" }, { "slash", "slash" }, { "fire", "fire" }, { "ice", "ice" }, { "bolt", "bolt" }, { "void", "void" }, { "shield", "shield" } };
+        static readonly Dictionary<string, string> WAVK = new Dictionary<string, string> { { "ok", "ok" }, { "cancel", "back" }, { "heal", "heal" }, { "lvup", "level" }, { "chest", "chest" }, { "hit", "strike" }, { "crit", "slash" }, { "slash", "slash" }, { "fire", "fire" }, { "ice", "ice" }, { "bolt", "bolt" }, { "void", "void" }, { "shield", "shield" },
+            { "cursor", "cursor" }, { "buzz", "buzz" }, { "damage", "damage" }, { "miss", "miss" }, { "magic", "magic" }, { "item", "item" }, { "door", "door" }, { "enc", "enc" }, { "run", "run" }, { "win", "win" }, { "lose", "lose" }, { "inn", "inn" }, { "save", "save" }, { "step", "step" }, { "swing", "swing" }, { "thud", "thud" }, { "throw", "throw" }, { "gun", "gun" }, { "mgun", "mgun" }, { "sgun", "sgun" } };
         static readonly Dictionary<string, string> WAVF = new Dictionary<string, string> { { "fire", "magic" }, { "ice", "magic" }, { "bolt", "magic" }, { "void", "magic" }, { "shield", "item" }, { "slash", "crit" } };
         Dictionary<string, AudioClip> wav; AudioSource oneShot;
         AudioClip Wav(string f)
@@ -312,10 +313,20 @@ namespace RPGAtelier
         {
             rate = sr; lock (lk) { clock = 0; voices.Clear(); pending.Clear(); } cur = "none"; parts = new List<Part>(); bool m = mute; mute = false;
             var S = list.OrderBy(x => x.at).ToList(); int k = 0, n = (int)(sec * sr); var outp = new float[n]; var buf = new float[512];
+            // wav の ある 音は wav を そのまま まぜる (44.1kHz モノラル)
+            var syn = new List<(string n, double at)>();
+            foreach (var e in S)
+            {
+                AudioClip c = null; if (WAVK.TryGetValue(e.n, out var wf)) c = Wav(wf);
+                if (c == null || c.channels != 1) { syn.Add(e); continue; }
+                var d = new float[c.samples]; c.GetData(d, 0); int o = (int)(e.at * sr);
+                for (int j = 0; j < d.Length && o + j < n; j++) outp[o + j] += d[j] * volume * 0.55f;
+            }
+            S = syn;
             for (int i = 0; i < n; i += buf.Length)
             {
                 while (k < S.Count && S[k].at <= (double)i / sr) { SE0(S[k].n); k++; }
-                Array.Clear(buf, 0, buf.Length); OnAudioFilterRead(buf, 1); Array.Copy(buf, 0, outp, i, Math.Min(buf.Length, n - i));
+                Array.Clear(buf, 0, buf.Length); OnAudioFilterRead(buf, 1); for (int j = 0; j < Math.Min(buf.Length, n - i); j++) outp[i + j] += buf[j];
             }
             mute = m; return outp;
         }
