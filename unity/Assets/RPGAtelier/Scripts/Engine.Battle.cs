@@ -18,10 +18,13 @@ namespace RPGAtelier
         public class FxT { public int n, fps, hit, a, z; public bool all; public string img; public int[] path; }
         static readonly int[] BOOMER_PATH = new[] { 460, 487, 411, 459, 356, 443, 288, 411, 230, 398, 143, 378, 98, 326, 84, 314, 81, 284, 145, 263, 196, 253, 219, 220, 270, 218, 294, 224, 329, 216, 355, 221, 383, 198, 445, 197, 472, 213, 499, 206, 532, 213, 558, 207, 615, 209, 647, 237, 668, 235, 706, 238, 727, 236, 775, 224, 833, 222, 855, 185, 885, 167, 886, 182, 894, 191, 898, 235, 865, 262, 863, 273, 856, 310, 841, 332, 831, 370, 781, 394, 753, 385, 731, 411, 682, 429, 647, 449, 584, 473, 541, 455, 526, 473, 491, 488 };
         // all: 敵全体 (a〜z コマの あいだで 敵の 列を 左から 右へ よこぎる。ダメージは 0.7ばい)。img: べつの 名前の 絵を つかう
+        static readonly int[] CHAKRAM_PATH = new[] { 463, 485, 416, 467, 354, 444, 285, 418, 217, 390, 155, 364, 107, 340, 77, 318, 83, 284, 137, 259, 205, 239, 230, 232, 260, 226, 292, 220, 326, 215, 361, 211, 396, 208, 432, 206, 466, 205, 500, 205, 534, 208, 570, 214, 605, 220, 640, 226, 674, 232, 705, 237, 734, 239, 767, 237, 823, 211, 864, 179, 887, 171, 889, 183, 889, 201, 885, 225, 878, 252, 868, 281, 855, 310, 838, 338, 818, 362, 794, 381, 762, 398, 724, 415, 682, 430, 638, 444, 594, 457, 554, 469, 518, 479, 490, 487 };
         public static readonly Dictionary<string, FxT> FXT = new Dictionary<string, FxT>
         {
             ["boomer"] = new FxT { n = 48, fps = 30, hit = 17, path = BOOMER_PATH },
             ["boomerAll"] = new FxT { img = "boomer", all = true, a = 9, z = 29, n = 48, fps = 30, hit = 17, path = BOOMER_PATH },
+            ["chakram"] = new FxT { n = 48, fps = 30, hit = 18, path = CHAKRAM_PATH },
+            ["chakramAll"] = new FxT { img = "chakram", all = true, a = 8, z = 28, n = 48, fps = 30, hit = 18, path = CHAKRAM_PATH },
         };
         public static string FxFile(string k) => FXT.TryGetValue(k ?? "", out var t) && t.img != null ? t.img : k;
         static double FxLead(string k) => k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var t) ? t.hit * 1000.0 / t.fps : 0;
