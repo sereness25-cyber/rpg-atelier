@@ -157,9 +157,9 @@ namespace RPGAtelier
         Dictionary<string, double> FcM(JV m)
         {
             var s = StatOf(m);
-            return new Dictionary<string, double> { { "atk", s.atk * Bm(m, "atk") }, { "def", s.def * Bm(m, "def") }, { "spd", s.spd * Bm(m, "spd") }, { "hp", m["hp"].I }, { "mhp", s.hp }, { "mp", m["mp"].I }, { "mmp", s.mp }, { "lv", m["lv"].I } };
+            return new Dictionary<string, double> { { "atk", s.atk * Bm(m, "atk") }, { "def", s.def * Bm(m, "def") }, { "spd", s.spd * Bm(m, "spd") }, { "mat", s.mat * Bm(m, "mat") }, { "mdf", s.mdf * Bm(m, "mdf") }, { "hp", m["hp"].I }, { "mhp", s.hp }, { "mp", m["mp"].I }, { "mmp", s.mp }, { "lv", m["lv"].I } };
         }
-        Dictionary<string, double> FcE(BEn b, bool pierce = false) => new Dictionary<string, double> { { "atk", b.e["atk"].D * Bm(b, "atk") }, { "def", pierce ? 0 : b.e["def"].D * Bm(b, "def") }, { "spd", b.e["spd"].D * Bm(b, "spd") }, { "hp", b.hp }, { "mhp", b.e["hp"].D }, { "mp", b.mp }, { "mmp", b.e["mp"].D }, { "lv", Math.Max(1, b.e["lv"].I) } };
+        Dictionary<string, double> FcE(BEn b, bool pierce = false) => new Dictionary<string, double> { { "atk", b.e["atk"].D * Bm(b, "atk") }, { "def", pierce ? 0 : b.e["def"].D * Bm(b, "def") }, { "spd", b.e["spd"].D * Bm(b, "spd") }, { "mat", GameData.EMat(b.e) * Bm(b, "mat") }, { "mdf", pierce ? 0 : GameData.EMdf(b.e) * Bm(b, "mdf") }, { "hp", b.hp }, { "mhp", b.e["hp"].D }, { "mp", b.mp }, { "mmp", b.e["mp"].D }, { "lv", Math.Max(1, b.e["lv"].I) } };
         double Fdmg(string f, JV fv, Dictionary<string, double> a, Dictionary<string, double> b)
         {
             double r = GameData.CalcF(f, a, b, V()); if (double.IsNaN(r)) return double.NaN;
@@ -169,7 +169,7 @@ namespace RPGAtelier
         int SkVal(JV sk, JV m, JV tm)
         {
             double v = sk["f"].S != "" ? Fdmg(sk["f"].S, sk["fv"], FcM(m), FcM(tm)) : double.NaN;
-            if (double.IsNaN(v)) v = sk["kind"].S == "mpheal" ? sk["power"].D : sk["power"].D * (1 + 0.05 * (m["lv"].I - 1));
+            if (double.IsNaN(v)) v = sk["kind"].S == "mpheal" ? sk["power"].D : sk["power"].D * (1 + 0.05 * (m["lv"].I - 1)) + (sk["mp"].I > 0 && m["a"].S != "" ? StatOf(m).mat * Bm(m, "mat") * 0.1 : 0);
             return Math.Max(0, (int)Round(v));
         }
         // ターンの おわり: 毎ターン かいふく

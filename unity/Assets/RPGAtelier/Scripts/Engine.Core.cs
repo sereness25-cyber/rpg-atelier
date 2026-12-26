@@ -14,7 +14,7 @@ namespace RPGAtelier
     public class Pl : Mover { public bool noArr; }
     public class Ev : Mover { public JV ev; public int pi = -2; public JV pg; public float wt; public bool gone, paraRun; public int ri, rt; }
     public class UIEl { public Action draw; public int hi = -1; public Func<float, float, int> hit; public Action<int> pick; public float fl; }
-    public class Stat { public string name = "?", spr = "", face = ""; public JV mon; public int hp, mp, atk, def, spd; }
+    public class Stat { public string name = "?", spr = "", face = ""; public JV mon; public int hp, mp, atk, def, spd, mat, mdf; }
 
     public partial class RpgEngine : MonoBehaviour
     {
@@ -137,7 +137,7 @@ namespace RPGAtelier
             var e = EN(id.Substring(1)); if (e == null) return null; string art = e["art"].S;
             var a = JV.Obj(); a["id"] = id; a["name"] = e["jn"].S != "" ? e["jn"].S : e["name"].S; a["mon"] = e;
             a["spr"] = e["jspr"].S != "" && e["jspr"].S != "none" ? e["jspr"].S : art.StartsWith("pc:") && G != null && G.PC(art.Substring(3)) != null ? art : ""; a["face"] = ""; a["lv"] = Math.Max(1, e["jlv"].I);
-            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; a["g"] = e["g"].IsObj ? e["g"] : JV.Obj(); a["tac"] = e["jtac"].S;
+            foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) a[k] = e[k].I; foreach (var k in new[] { "mat", "mdf" }) if (!GameData.NoV(e[k])) a[k] = e[k].I; a["g"] = e["g"].IsObj ? e["g"] : JV.Obj(); a["tac"] = e["jtac"].S;
             if (e["jsk"].IsArr && e["jsk"].Count > 0) { a["skills"] = e["jsk"]; return a; }
             var sk = JV.Arr(); foreach (var s in e["skills"].Items) { var o = JV.Obj(); o["s"] = s.S; o["lv"] = 1; sk.Add(o); } a["skills"] = sk; return a;
         }
@@ -174,19 +174,20 @@ namespace RPGAtelier
                 name = a["name"].S, spr = a["spr"].S, face = a["face"].S, mon = a["mon"].IsObj ? a["mon"] : null,
                 hp = GameData.GrowVal(a, "hp", lv) + m["bn"]["hp"].I, mp = GameData.GrowVal(a, "mp", lv) + m["bn"]["mp"].I,
                 atk = GameData.GrowVal(a, "atk", lv) + m["bn"]["atk"].I, def = GameData.GrowVal(a, "def", lv) + m["bn"]["def"].I, spd = GameData.GrowVal(a, "spd", lv) + m["bn"]["spd"].I,
+                mat = GameData.GrowVal(a, "mat", lv) + m["bn"]["mat"].I, mdf = GameData.GrowVal(a, "mdf", lv) + m["bn"]["mdf"].I,
             };
-            var cl = ClsOf(m); if (cl != null) { double r(string k) => cl["cm_" + k].D > 0 ? cl["cm_" + k].D / 100 : 1; st0.hp = (int)Round(st0.hp * r("hp")); st0.mp = (int)Round(st0.mp * r("mp")); st0.atk = (int)Round(st0.atk * r("atk")); st0.def = (int)Round(st0.def * r("def")); st0.spd = (int)Round(st0.spd * r("spd")); }
+            var cl = ClsOf(m); if (cl != null) { double r(string k) => cl["cm_" + k].D > 0 ? cl["cm_" + k].D / 100 : 1; st0.hp = (int)Round(st0.hp * r("hp")); st0.mp = (int)Round(st0.mp * r("mp")); st0.atk = (int)Round(st0.atk * r("atk")); st0.def = (int)Round(st0.def * r("def")); st0.spd = (int)Round(st0.spd * r("spd")); st0.mat = (int)Round(st0.mat * r("mat")); st0.mdf = (int)Round(st0.mdf * r("mdf")); }
             // 装備・パッシブ・特殊効果: ぶき = こうげき、よろい = ぼうぎょ、ほか = st の つよさ。p_xxx は どれでも のびる
             foreach (var g in TraitsOf(m))
             {
                 string kd = g["kind"].S; int v = g["val"].I;
                 if (kd == "weapon") st0.atk += v; else if (System.Array.IndexOf(GameData.DEF_TYPES, kd) >= 0 && g["st"].S == "") st0.def += v;
-                else if (kd != "passive") switch (g["st"].S) { case "atk": st0.atk += v; break; case "def": st0.def += v; break; case "spd": st0.spd += v; break; case "hp": st0.hp += v; break; case "mp": st0.mp += v; break; }
-                st0.hp += g["p_hp"].I; st0.mp += g["p_mp"].I; st0.atk += g["p_atk"].I; st0.def += g["p_def"].I; st0.spd += g["p_spd"].I;
+                else if (kd != "passive") switch (g["st"].S) { case "atk": st0.atk += v; break; case "def": st0.def += v; break; case "spd": st0.spd += v; break; case "mat": st0.mat += v; break; case "mdf": st0.mdf += v; break; case "hp": st0.hp += v; break; case "mp": st0.mp += v; break; }
+                st0.hp += g["p_hp"].I; st0.mp += g["p_mp"].I; st0.atk += g["p_atk"].I; st0.def += g["p_def"].I; st0.spd += g["p_spd"].I; st0.mat += g["p_mat"].I; st0.mdf += g["p_mdf"].I;
             }
             { var sc = StcOf(m); if (sc != null) { int R(int v, string k) => sc["s_" + k].I > 0 && sc["s_" + k].I != 100 ? (int)Round(v * sc["s_" + k].I / 100.0) : v; st0.atk = R(st0.atk, "atk"); st0.def = R(st0.def, "def"); st0.spd = R(st0.spd, "spd"); } }
             if (IsBare(m)) { double bp = TraitsOf(m).Sum(t => t["bareA"].D); if (bp != 0) st0.atk = (int)Round(st0.atk * (1 + bp / 100)); }
-            st0.hp = Math.Max(1, st0.hp); st0.mp = Math.Max(0, st0.mp); st0.atk = Math.Max(0, st0.atk); st0.def = Math.Max(0, st0.def); st0.spd = Math.Max(0, st0.spd);
+            st0.hp = Math.Max(1, st0.hp); st0.mp = Math.Max(0, st0.mp); st0.atk = Math.Max(0, st0.atk); st0.def = Math.Max(0, st0.def); st0.spd = Math.Max(0, st0.spd); st0.mat = Math.Max(0, st0.mat); st0.mdf = Math.Max(0, st0.mdf);
             var aw = m["aw"]; if (aw.IsObj) { if (aw["name"].S != "") st0.name = aw["name"].S; if (aw["face"].S != "") st0.face = aw["face"].S; if (aw["spr"].S != "") st0.spr = aw["spr"].S; }   // 覚醒した すがた
             var fm = FormOf(m); if (fm != null) { if (fm.sk["tname"].S != "") st0.name = fm.sk["tname"].S; if (fm.sk["tface"].S != "") st0.face = fm.sk["tface"].S; if (fm.sk["tspr"].S != "" && fm.sk["tspr"].S != "none") st0.spr = fm.sk["tspr"].S; }   // 戦闘中の 変身
             return st0;
@@ -551,7 +552,7 @@ namespace RPGAtelier
                 case "stat":
                     {
                         var L = c["a"].B ? Party.Where(m => m["a"].S == c["a"].S).ToList() : Party.ToList(); string k = c["k"].Or("atk"); int n = c["n"].I;
-                        var NM = new Dictionary<string, string> { ["hp"] = "さいだい" + TM("hp"), ["mp"] = "さいだい" + TM("mp"), ["atk"] = TM("atk"), ["def"] = TM("def"), ["spd"] = TM("spd") };
+                        var NM = new Dictionary<string, string> { ["hp"] = "さいだい" + TM("hp"), ["mp"] = "さいだい" + TM("mp"), ["atk"] = TM("atk"), ["def"] = TM("def"), ["spd"] = TM("spd"), ["mat"] = TM("mat"), ["mdf"] = TM("mdf") };
                         foreach (var m in L)
                         {
                             if (!m["bn"].IsObj) m["bn"] = JV.Obj();
@@ -747,7 +748,7 @@ namespace RPGAtelier
                                     m["cls"] = c["tocls"].S;
                                     var E = EqOf(m); for (int i = 0; i < E.Count; i++) { var it = IT(E[i].S); if (it != null && !it["curse"].B && !GameData.CanEquip(CatsOf(m), m["a"].S, it)) { st["items"][E[i].S] = st["items"][E[i].S].I + 1; E[i] = ""; } }
                                 }
-                                if (!m["bn"].IsObj) m["bn"] = JV.Obj(); foreach (var k in new[] { "hp", "mp", "atk", "def", "spd" }) if (c[k].I != 0) m["bn"][k] = m["bn"][k].I + c[k].I;
+                                if (!m["bn"].IsObj) m["bn"] = JV.Obj(); foreach (var k in new[] { "hp", "mp", "atk", "def", "spd", "mat", "mdf" }) if (c[k].I != 0) m["bn"][k] = m["bn"][k].I + c[k].I;
                                 if (!m["xsk"].IsArr) m["xsk"] = JV.Arr(); foreach (var x in c["sks"].Items) if (!m["xsk"].Items.Any(y => y.S == x.S)) m["xsk"].Add(x.S);
                             }
                             var s = StatOf(m);

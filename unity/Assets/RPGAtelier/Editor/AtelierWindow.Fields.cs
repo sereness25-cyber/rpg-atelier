@@ -130,6 +130,12 @@ namespace RPGAtelier.Tools
             int cur = o[k].I, nv = Mathf.Clamp(EditorGUILayout.IntField(label, cur), min, max);
             if (nv != cur || o[k].IsNull) { if (nv != cur) Set(o, k, nv); }
         }
+        // からっぽ に できる 数の 欄 (魔力・魔力防御: からで こうげき・ぼうぎょと おなじ)
+        void OptIntF(string label, JV o, string k)
+        {
+            string cur = o[k].IsNull ? "" : o[k].S, nv = EditorGUILayout.TextField(label, cur).Trim();
+            if (nv == cur) return; if (nv == "") Do(() => { o.Remove(k); dirty = true; }); else if (int.TryParse(nv, out var n)) Set(o, k, Mathf.Clamp(n, 0, 9999));
+        }
         void TextF(string label, JV o, string k, bool area = false)
         {
             string cur = o[k].S, nv;

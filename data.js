@@ -219,7 +219,7 @@ const canEquip = (P, a, aid, it) => { const oa = (it && it.onlyA) || [], oc = (i
 const isEquip = (P, it) => !!(it && etypes(P).some(t => t.id === it.kind));
 // 効果 (装備・パッシブスキル・キャラの 特殊効果で おなじ): p_atk… のびる数, crit かいしん%, dbl 2かいこうげき, elw こうげき属性, ailA/ailAP こうげきで 状態異常,
 // guard ふせぐ 状態異常, elr つよい属性, regen 毎ターン HP%, mpr 毎ターン MP, expUp / goldUp %, mpc しょうひMP へる%
-const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd'];
+const TR_ST = ['hp', 'mp', 'atk', 'def', 'spd', 'mat', 'mdf'];
 const TRK = ['cnt', 'cover', 'adds', 'slay', 'slayM', 'p_hp', 'p_mp', 'p_atk', 'p_def', 'p_spd', 'crit', 'dbl', 'bareA', 'bareC', 'bareDbl', 'elw', 'ailA', 'ailAP', 'guard', 'elr', 'regen', 'mpr', 'mpc', 'expUp', 'goldUp'];
 // ダメージの 計算式: a = つかう人, b = あいて, v[1] = 変数。+ - * / % ( ) と min max rand abs floor round ceil。まちがいは NaN
 const calcF = (src, a, b, v) => {
@@ -243,7 +243,7 @@ const RMAX = P => P && P.rmax != null ? Math.max(0, Math.min(99, P.rmax | 0)) : 
 const PCS = new Set(PCHARS.map(a => a[0]));
 // 表情: 0 ふつう(= _face) / 1〜7 は <key>_e1〜7
 // ステータスの 名前 (「設定」で かえられる)
-const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ'], ['lv', 'レベル'], ['exp', 'けいけんち'], ['gold', 'G']];
+const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼうぎょ'], ['spd', 'すばやさ'], ['mat', '魔力'], ['mdf', '魔力防御'], ['lv', 'レベル'], ['exp', 'けいけんち'], ['gold', 'G']];
 // コマンドの 名前 (「設定」で かえられる)
 // キャラごとの 戦闘コマンド (actor.bcmd)
 const BCMD_DEF = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run', 'b_stance'];
@@ -382,14 +382,18 @@ const GTYPES = [['early', '早熟', 'はやく つよくなる'], ['normal', '�
 const GLV = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99];
 const EXPK = { fast: 0.7, normal: 1, slow: 1.4 };
 const ETYPES = [['fast', 'はやい'], ['normal', 'ふつう'], ['slow', 'おそい'], ['custom', 'じぶんで きめる']];
-const GKEYS = [['hp', 'HP', '#5ad06a'], ['mp', 'MP', '#4aa8ff'], ['atk', 'こうげき', '#ff6a5a'], ['def', 'ぼうぎょ', '#ffc23a'], ['spd', 'すばやさ', '#c07aff']];
-const growAuto = (a, k) => { const v = +a[k] || 0, L = 98; return { hp: Math.round(v * (1 + 0.14 * L) + 2 * L), mp: v ? Math.round(v * (1 + 0.12 * L) + L) : 0, atk: Math.round(v * (1 + 0.09 * L) + L), def: Math.round(v * (1 + 0.09 * L) + L * 0.6), spd: Math.round(v * (1 + 0.07 * L) + L * 0.5) }[k]; };
+const GKEYS = [['hp', 'HP', '#5ad06a'], ['mp', 'MP', '#4aa8ff'], ['atk', 'こうげき', '#ff6a5a'], ['def', 'ぼうぎょ', '#ffc23a'], ['spd', 'すばやさ', '#c07aff'], ['mat', '魔力', '#ff7ad0'], ['mdf', '魔力防御', '#4ad8c8']];
+const growAuto = (a, k) => { const v = +a[k] || 0, L = 98; return { hp: Math.round(v * (1 + 0.14 * L) + 2 * L), mp: v ? Math.round(v * (1 + 0.12 * L) + L) : 0, atk: Math.round(v * (1 + 0.09 * L) + L), def: Math.round(v * (1 + 0.09 * L) + L * 0.6), spd: Math.round(v * (1 + 0.07 * L) + L * 0.5), mat: Math.round(v * (1 + 0.09 * L) + L), mdf: Math.round(v * (1 + 0.09 * L) + L * 0.6) }[k]; };
 const growMax = (a, k) => { const g = a.g || {}; return g[k] != null && g[k] !== '' ? +g[k] : growAuto(a, k); };
 const gShape = (t, x) => t === 'mid' ? x * x * (3 - 2 * x) : x ** (GSHAPE[t] || 1);
 const gType = (a, k) => { const g = a.g || {}; return g['t_' + k] || g.type || 'normal'; };
 const gPts = (a, k) => { const g = a.g || {}, c = g['c_' + k]; if (Array.isArray(c) && c.length === 9) return c; const t0 = g.type && g.type !== 'custom' ? g.type : 'normal'; return GLV.slice(1, 10).map(l => Math.round(gShape(t0, (l - 1) / 98) * 100)); };
 const growFrac = (a, k, lv) => { lv = Math.max(1, Math.min(99, lv)); const t = gType(a, k); if (t !== 'custom') return gShape(t, (lv - 1) / 98); const Q = [0, ...gPts(a, k).map(v => +v || 0), 100]; let i = 0; while (i < 9 && lv > GLV[i + 1]) i++; return (Q[i] + (Q[i + 1] - Q[i]) * (lv - GLV[i]) / (GLV[i + 1] - GLV[i])) / 100; };
-const growVal = (a, k, lv) => { const v1 = +a[k] || 0; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * growFrac(a, k, lv))); };
+// 魔力・魔力防御: 入れていない (からっぽ) ときは こうげき・ぼうぎょと おなじ (まえの ゲームの バランスが かわらない)
+const noV = v => v == null || v === '';
+const stK = (a, k) => k === 'mat' && noV(a.mat) ? 'atk' : k === 'mdf' && noV(a.mdf) ? 'def' : k;
+const eMat = e => noV(e.mat) ? +e.atk || 0 : +e.mat, eMdf = e => noV(e.mdf) ? +e.def || 0 : +e.mdf;
+const growVal = (a, k, lv) => { k = stK(a, k); const v1 = +a[k] || 0; return Math.max(0, Math.round(v1 + (growMax(a, k) - v1) * growFrac(a, k, lv))); };
 const expNeed = (a, lv) => { if (lv <= 1) return 0; const g = (a && a.g) || {}; if (g.exp === 'custom') return Math.round((g.e1 > 0 ? +g.e1 : 14) * (lv - 1) ** ((g.ep > 0 ? +g.ep : 188) / 100)); return Math.round((8 * (lv - 1) ** 2 + 6 * (lv - 1)) * (EXPK[g.exp] || 1)); };
 // 敵の レベル: 入力した つよさ = 敵の レベル(e.lv) の ときの つよさ。ほかの レベルでは 伸び方(e.gr)で 増減
 const ERATE = { low: 0.05, normal: 0.1, high: 0.18 };
@@ -397,7 +401,7 @@ const EGR = [['low', 'ゆっくり'], ['normal', 'ふつう'], ['high', 'ぐん�
 const DIFFS = { easy: { n: 'かんたん', hp: 0.75, atk: 0.8, exp: 1.25, gold: 1.25 }, normal: { n: 'ふつう', hp: 1, atk: 1, exp: 1, gold: 1 }, hard: { n: 'むずかしい', hp: 1.4, atk: 1.25, exp: 1, gold: 1 } };
 const enemyAt = (e, lv, diff) => {
   const base = Math.max(1, e.lv || 1), L = Math.max(1, Math.min(99, lv || base)), r = ERATE[e.gr] || 0.1, k = (1 + r * (L - 1)) / (1 + r * (base - 1)), ks = (1 + r * 0.5 * (L - 1)) / (1 + r * 0.5 * (base - 1)), d = DIFFS[diff] || DIFFS.normal;
-  return { ...e, lv: L, hp: Math.max(1, Math.round((e.hp || 1) * k * d.hp)), mp: Math.round((e.mp || 0) * k), atk: Math.round((e.atk || 0) * k * d.atk), def: Math.round((e.def || 0) * k), spd: Math.round((e.spd || 0) * ks), exp: Math.round((e.exp || 0) * k * d.exp), gold: Math.round((e.gold || 0) * k * d.gold) };
+  return { ...e, lv: L, hp: Math.max(1, Math.round((e.hp || 1) * k * d.hp)), mp: Math.round((e.mp || 0) * k), atk: Math.round((e.atk || 0) * k * d.atk), def: Math.round((e.def || 0) * k), mat: Math.round(eMat(e) * k * d.atk), mdf: Math.round(eMdf(e) * k), spd: Math.round((e.spd || 0) * ks), exp: Math.round((e.exp || 0) * k * d.exp), gold: Math.round((e.gold || 0) * k * d.gold) };
 };
 // バランスの 目安: このマップの 敵と 2体ずつ 戦うとして、パーティ (はじめの 仲間・そうびなし) が HPの 35%いかの へりで かてる いちばん ひくい レベル
 const mapBal = (P, enc) => {

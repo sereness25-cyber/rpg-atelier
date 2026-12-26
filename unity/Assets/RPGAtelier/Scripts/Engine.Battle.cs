@@ -46,8 +46,8 @@ namespace RPGAtelier
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
         readonly Dictionary<object, Dictionary<string, Bf>> bfs = new Dictionary<object, Dictionary<string, Bf>>();
-        Dictionary<string, string> BSN => new Dictionary<string, string> { { "atk", TM("atk") }, { "def", TM("def") }, { "spd", TM("spd") } };
-        static readonly Dictionary<string, int> BSI = new Dictionary<string, int> { { "atk", 1 }, { "def", 2 }, { "spd", 3 } };
+        Dictionary<string, string> BSN => new Dictionary<string, string> { { "atk", TM("atk") }, { "def", TM("def") }, { "spd", TM("spd") }, { "mat", TM("mat") }, { "mdf", TM("mdf") } };
+        static readonly Dictionary<string, int> BSI = new Dictionary<string, int> { { "atk", 1 }, { "def", 2 }, { "spd", 3 }, { "mat", 1 }, { "mdf", 2 } };
         double Bm(object x, string k)
         {
             double r = B != null && bfs.TryGetValue(x, out var o) && o.TryGetValue(k, out var f) ? 1 + 0.25 * f.n : 1;
@@ -837,7 +837,7 @@ namespace RPGAtelier
                     for (int h = 0; h < hits; h++) foreach (var b0 in L)
                     {
                         var b = h > 0 && kind == "atk" ? Alive1(B.en, a.tg, x => x.hp > 0) : b0; if (b == null || b.hp <= 0) continue; if (h > 0) { AddFx(fk, b.x, b.cy); await Sleep(160); }
-                        double em = ElMul(b.e, el), sa = s.atk * Bm(m, "atk"), bd = pierce ? 0 : b.e["def"].D * Bm(b, "def");
+                        double em = ElMul(b.e, el), sa = phys ? s.atk * Bm(m, "atk") : s.mat * Bm(m, "mat"), bd = pierce ? 0 : phys ? b.e["def"].D * Bm(b, "def") : GameData.EMdf(b.e) * Bm(b, "mdf");
                         double dd = f != "" ? Fdmg(f, sk["fv"], FcM(m), FcE(b, pierce)) : double.NaN;
                         if (double.IsNaN(dd)) dd = phys ? (sa + pw - bd * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + sa * 0.15 - bd * 0.25) * Rnd(0.9, 1.1);
                         if (em == 0) { await say($"{b.name}には きかない！", 450); continue; } int d = Math.Max(1, (int)Round(dd * em * SlayMul(m, b, sk) * EnvMul(el)));
@@ -937,7 +937,7 @@ namespace RPGAtelier
                     if (sk["power"].D > 0 || f != "")
                     {
                         var fm = FcM(m); if (pierce) fm["def"] = 0;
-                        double dd = f != "" ? Fdmg(f, sk["fv"], FcE(b), fm) : double.NaN; if (double.IsNaN(dd)) dd = (sk["power"].D + e["atk"].D * Bm(b, "atk") * 0.3 - (pierce ? 0 : StatOf(m).def * Bm(m, "def")) * 0.25) * Rnd(0.9, 1.1);
+                        double dd = f != "" ? Fdmg(f, sk["fv"], FcE(b), fm) : double.NaN; if (double.IsNaN(dd)) dd = (sk["power"].D + (sk["phys"].B ? e["atk"].D * Bm(b, "atk") : GameData.EMat(e) * Bm(b, "mat")) * 0.3 - (pierce ? 0 : sk["phys"].B ? StatOf(m).def * Bm(m, "def") : StatOf(m).mdf * Bm(m, "mdf")) * 0.25) * Rnd(0.9, 1.1);
                         int d = Math.Max(1, (int)Round(dd * em * EnvMul(el))); if (em < 1) await say($"{StatOf(m).name}には あまり きかない…", 450); await HitMember(m, d, say); got += d;
                     }
                     await AddAil(m, sk["ail"].S, sk["ailP"].D, say, sk["dur"].I); await AddsHit(sk["adds"], m, say, sk["dur"].I);

@@ -30,8 +30,8 @@ namespace RPGAtelier.Tools
         List<(JV, string)> RaceOpts() { var r = new List<(JV, string)> { ("", "なし") }; foreach (var e in P["races"].Items) r.Add((e["id"].S, e["name"].S)); return r; }
         List<(JV, string)> ClsOpts() { var r = new List<(JV, string)> { ("", "なし") }; foreach (var e in P["classes"].Items) r.Add((e["id"].S, e["name"].S)); return r; }
         List<(string, string)> CatOpts() => P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList();
-        static readonly string[] GK = { "hp", "mp", "atk", "def", "spd" };
-        static readonly string[] GN = { "HP", "MP", "こうげき", "ぼうぎょ", "すばやさ" };
+        static readonly string[] GK = { "hp", "mp", "atk", "def", "spd", "mat", "mdf" };
+        static readonly string[] GN = { "HP", "MP", "こうげき", "ぼうぎょ", "すばやさ", "魔力", "魔力防御" };
 
         JV NewData(string key)
         {
@@ -116,7 +116,7 @@ namespace RPGAtelier.Tools
             if (tb == 1)
             {
                 EditorGUILayout.LabelField("レベル1 の つよさ", EditorStyles.boldLabel);
-                for (int i = 0; i < GK.Length; i++) IntF(GN[i] + " (レベル1)", a, GK[i], 0, 99999);
+                for (int i = 0; i < 5; i++) IntF(GN[i] + " (レベル1)", a, GK[i], 0, 99999); OptIntF("魔力 (レベル1) からで こうげきと おなじ", a, "mat"); OptIntF("魔力防御 (レベル1) からで ぼうぎょと おなじ", a, "mdf");
                 EditorGUILayout.Space(6);
                 EditorGUILayout.LabelField("成長曲線", EditorStyles.boldLabel);
                 GrowPart(a);
@@ -164,7 +164,7 @@ namespace RPGAtelier.Tools
         {
             EditorGUI.indentLevel++;
             IntF("さいだいHP + (マイナスも)", o, "p_hp", -9999, 9999); IntF("さいだいMP +", o, "p_mp", -999, 999);
-            IntF("こうげき +", o, "p_atk", -999, 999); IntF("ぼうぎょ +", o, "p_def", -999, 999); IntF("すばやさ +", o, "p_spd", -999, 999);
+            IntF("こうげき +", o, "p_atk", -999, 999); IntF("ぼうぎょ +", o, "p_def", -999, 999); IntF("すばやさ +", o, "p_spd", -999, 999); IntF("魔力 +", o, "p_mat", -999, 999); IntF("魔力防御 +", o, "p_mdf", -999, 999);
             IntF("かいしんの 確率 + (%)", o, "crit", 0, 100); IntF("こうげきされたら はんげき (%)", o, "cnt", 0, 100); IntF("なかまを かばう (%)", o, "cover", 0, 100); BoolF("ふつうの こうげきが 2かいに なる", o, "dbl");
             IntF("🥊 素手 (ぶきなし) の とき こうげき + (%)", o, "bareA", -90, 1000); IntF("🥊 素手の とき かいしんの 確率 + (%)", o, "bareC", 0, 100); BoolF("🥊 素手の とき ふつうの こうげきが 2かいに なる", o, "bareDbl");
             PopupJV("ふつうの こうげきの 属性", o, "elw", PL("els"));
@@ -198,8 +198,8 @@ namespace RPGAtelier.Tools
         {
             TextF(label, o, k); string f = o[k].S.Trim();
             if (f == "") { EditorGUILayout.HelpBox("からっぽ = いつもの 計算。れい: a.atk * 4 - b.def * 2", MessageType.None); return; }
-            var A0 = new Dictionary<string, double> { { "atk", 30 }, { "def", 15 }, { "spd", 10 }, { "hp", 80 }, { "mhp", 100 }, { "mp", 20 }, { "mmp", 30 }, { "lv", 10 } };
-            var B0 = new Dictionary<string, double> { { "atk", 20 }, { "def", 12 }, { "spd", 8 }, { "hp", 60 }, { "mhp", 60 }, { "mp", 0 }, { "mmp", 0 }, { "lv", 8 } };
+            var A0 = new Dictionary<string, double> { { "atk", 30 }, { "def", 15 }, { "spd", 10 }, { "mat", 25 }, { "mdf", 12 }, { "hp", 80 }, { "mhp", 100 }, { "mp", 20 }, { "mmp", 30 }, { "lv", 10 } };
+            var B0 = new Dictionary<string, double> { { "atk", 20 }, { "def", 12 }, { "spd", 8 }, { "mat", 15 }, { "mdf", 10 }, { "hp", 60 }, { "mhp", 60 }, { "mp", 0 }, { "mmp", 0 }, { "lv", 8 } };
             double r = GameData.CalcF(f, A0, B0, null);
             EditorGUILayout.HelpBox(double.IsNaN(r) ? "⚠️ しきが まちがっています (いつもの 計算に なります)" : $"ためし: こうげき30 の 人 → ぼうぎょ12 の あいて = {System.Math.Floor(r + 0.5)}\na = つかう人、b = あいて  .atk .def .spd .hp .mhp .mp .mmp .lv  v[1] = 変数1\n+ - * / % ( )  min max rand(x,y) abs floor round", double.IsNaN(r) ? MessageType.Warning : MessageType.None);
         }
@@ -247,7 +247,7 @@ namespace RPGAtelier.Tools
         void GrowGraph(JV a)
         {
             var r = GUILayoutUtility.GetRect(200, 110, GUILayout.ExpandWidth(true)); if (Event.current.type != EventType.Repaint) return;
-            EditorGUI.DrawRect(r, new Color(0.12f, 0.13f, 0.18f)); var cols = new[] { "#5ad06a", "#4aa8ff", "#ff6a5a", "#ffc23a", "#c07aff" };
+            EditorGUI.DrawRect(r, new Color(0.12f, 0.13f, 0.18f)); var cols = new[] { "#5ad06a", "#4aa8ff", "#ff6a5a", "#ffc23a", "#c07aff", "#ff7ad0", "#4ad8c8" };
             for (int i = 0; i < GK.Length; i++)
             {
                 var pts = new Vector3[50]; for (int j = 0; j < 50; j++) { int lv = 1 + j * 2; pts[j] = new Vector3(r.x + 4 + (r.width - 8) * (lv - 1) / 98f, r.yMax - 4 - (r.height - 8) * (float)GameData.GrowFrac(a, GK[i], lv)); }
@@ -392,6 +392,7 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.EndVertical();
                 EditorGUILayout.EndHorizontal();
                 foreach (var (k, n, max) in new[] { ("hp", "HP", 99999), ("mp", "MP", 999), ("atk", "こうげき", 9999), ("def", "ぼうぎょ", 9999), ("spd", "すばやさ", 999), ("exp", "けいけんち", 99999), ("gold", "お金", 99999) }) IntF(n, e, k, 0, max);
+                OptIntF("魔力 (からで こうげきと おなじ)", e, "mat"); OptIntF("魔力防御 (からで ぼうぎょと おなじ)", e, "mdf");
                 EditorGUILayout.Space(6);
                 EditorGUILayout.LabelField("レベルと バランス", EditorStyles.boldLabel);
                 IntF("この敵の レベル", e, "lv", 1, 99);
@@ -582,7 +583,7 @@ namespace RPGAtelier.Tools
                     PopupJV("つける 状態 (「データ」→「状態」で つくった もの)", o, "sta", so);
                     if (o["sta"].S != "") { if (kd.StartsWith("debuff")) IntF("かかる 確率(%)", o, "ailP", 1, 100); }
                     else {
-                    PopupJV("かわる つよさ", o, "bst", new List<(JV, string)> { ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ") });
+                    PopupJV("かわる つよさ", o, "bst", new List<(JV, string)> { ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ"), ("mat", "魔力"), ("mdf", "魔力防御") });
                     PopupJV("かわる 大きさ", o, "bn", new List<(JV, string)> { (1, "1だんかい (25%)"), (2, "2だんかい (50%)") });
                     IntF("アップ・ダウンが つづく ターン (からで 4)", o, "bt", 1, 99);
                     }
@@ -902,7 +903,7 @@ namespace RPGAtelier.Tools
                 IntF("まどの こさ (%)  0で いつもの", P, "winA", 0, 100); BoolF("まどの かどを 四角に する", P, "winSq"); BoolF("💾 マップを いどうしたら オートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を つかわない", P, "noFast"); BoolF("🏆 勝ったときの リザルト画面を つかわない (メッセージで 出す)", P, "noResult");
                 EditorGUILayout.LabelField("ステータスの 名前 (からで いつもの 名前)", EditorStyles.miniBoldLabel);
                 if (!P["terms"].IsObj) P["terms"] = JV.Obj();
-                foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ"), ("lv", "レベル"), ("exp", "けいけんち"), ("gold", "お金の 単位 (G)") }) TextF(tn, P["terms"], tk);
+                foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "こうげき"), ("def", "ぼうぎょ"), ("spd", "すばやさ"), ("mat", "魔力"), ("mdf", "魔力防御"), ("lv", "レベル"), ("exp", "けいけんち"), ("gold", "お金の 単位 (G)") }) TextF(tn, P["terms"], tk);
                 EditorGUILayout.LabelField("コマンドの 名前 (からで いつもの 名前)", EditorStyles.miniBoldLabel);
                 if (!P["cmdN"].IsObj) P["cmdN"] = JV.Obj();
                 foreach (var (ck, cn) in new[] { ("b_fight", "戦闘: たたかう"), ("b_skill", "戦闘: わざ"), ("b_item", "戦闘: どうぐ"), ("b_guard", "戦闘: ぼうぎょ"), ("b_run", "戦闘: にげる"), ("m_item", "メニュー: どうぐ"), ("m_skill", "メニュー: わざ"), ("m_equip", "メニュー: そうび"), ("m_status", "メニュー: つよさ"), ("m_order", "メニュー: ならびかえ"), ("m_tac", "メニュー: さくせん"), ("m_quest", "メニュー: クエスト"), ("m_rec", "メニュー: きろく"), ("m_save", "メニュー: セーブ"), ("m_title", "メニュー: タイトルへ"), ("t_new", "タイトル: はじめから"), ("t_cont", "タイトル: つづきから") }) TextF(cn, P["cmdN"], ck);

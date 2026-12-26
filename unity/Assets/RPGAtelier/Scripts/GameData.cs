@@ -301,14 +301,20 @@ namespace RPGAtelier
                 case "hp": return (int)Rnd(v * (1 + 0.14 * L) + 2 * L);
                 case "mp": return v != 0 ? (int)Rnd(v * (1 + 0.12 * L) + L) : 0;
                 case "atk": return (int)Rnd(v * (1 + 0.09 * L) + L);
-                case "def": return (int)Rnd(v * (1 + 0.09 * L) + L * 0.6);
+                case "def": case "mdf": return (int)Rnd(v * (1 + 0.09 * L) + L * 0.6);
+                case "mat": return (int)Rnd(v * (1 + 0.09 * L) + L);
                 default: return (int)Rnd(v * (1 + 0.07 * L) + L * 0.5);
             }
         }
         public static double GrowMax(JV a, string k) { var g = a["g"][k]; return !g.IsNull && g.S != "" ? g.D : GrowAuto(a, k); }
+        // 魔力・魔力防御: 入れていない (からっぽ) ときは こうげき・ぼうぎょと おなじ (engine.js の stK / eMat / eMdf と おなじ)
+        public static bool NoV(JV v) => v.IsNull || v.S == "";
+        public static string StK(JV a, string k) => k == "mat" && NoV(a["mat"]) ? "atk" : k == "mdf" && NoV(a["mdf"]) ? "def" : k;
+        public static double EMat(JV e) => NoV(e["mat"]) ? e["atk"].D : e["mat"].D;
+        public static double EMdf(JV e) => NoV(e["mdf"]) ? e["def"].D : e["mdf"].D;
         public static int GrowVal(JV a, string k, int lv)
         {
-            double v1 = a[k].D;
+            k = StK(a, k); double v1 = a[k].D;
             return (int)Math.Max(0, Rnd(v1 + (GrowMax(a, k) - v1) * GrowFrac(a, k, lv)));
         }
         public static int ExpNeed(JV a, int lv)
@@ -443,6 +449,8 @@ namespace RPGAtelier
             o["mp"] = Rnd(e["mp"].D * k);
             o["atk"] = Rnd(e["atk"].D * k * datk);
             o["def"] = Rnd(e["def"].D * k);
+            o["mat"] = Rnd(EMat(e) * k * datk);
+            o["mdf"] = Rnd(EMdf(e) * k);
             o["spd"] = Rnd(e["spd"].D * ks);
             o["exp"] = Rnd(e["exp"].D * k * dexp);
             o["gold"] = Rnd(e["gold"].D * k * dgold);

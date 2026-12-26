@@ -191,9 +191,9 @@ namespace RPGAtelier
             RmUI(w); return i == 0;
         }
         // ステータスの 名前 (「設定」で かえた 名前)
-        static readonly Dictionary<string, string> TDEF = new Dictionary<string, string> { ["hp"] = "HP", ["mp"] = "MP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ", ["lv"] = "レベル", ["exp"] = "けいけんち", ["gold"] = "G" };
+        static readonly Dictionary<string, string> TDEF = new Dictionary<string, string> { ["hp"] = "HP", ["mp"] = "MP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ", ["mat"] = "魔力", ["mdf"] = "魔力防御", ["lv"] = "レベル", ["exp"] = "けいけんち", ["gold"] = "G" };
         string TM(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c : TDEF[k]; }
-        string TS1(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c.Substring(0, 1) : k == "atk" ? "攻" : k == "def" ? "守" : k == "spd" ? "速" : "L"; }
+        string TS1(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c.Substring(0, 1) : k == "atk" ? "攻" : k == "def" ? "守" : k == "spd" ? "速" : k == "mat" ? "魔" : k == "mdf" ? "魔守" : "L"; }
         static readonly Dictionary<string, string> CDEF = new Dictionary<string, string> { ["b_fight"] = "たたかう", ["b_skill"] = "わざ", ["b_item"] = "どうぐ", ["b_guard"] = "ぼうぎょ", ["b_run"] = "にげる", ["m_item"] = "どうぐ", ["m_skill"] = "わざ", ["m_equip"] = "そうび", ["m_status"] = "つよさ", ["m_order"] = "ならびかえ", ["m_tac"] = "さくせん", ["m_quest"] = "クエスト", ["m_rec"] = "きろく", ["m_save"] = "セーブ", ["m_title"] = "タイトルへ", ["b_stance"] = "かまえ", ["t_new"] = "はじめから", ["t_cont"] = "つづきから" };
         string CN(string k) { var c = P["cmdN"][k].S.Trim(); return c != "" ? c : CDEF[k]; }
         float CW(IEnumerable<string> L, float pad) => L.Max(s => Gfx.Measure(s, 10)) + pad;
@@ -222,7 +222,7 @@ namespace RPGAtelier
                     Tx($"{TM("mp")}{m["mp"].I}", x + 5, y0 + 4 + lh * 2, "#ffffff", 9);
                     if (!nar && wf >= 48) Tx($"{TS1("lv")}{m["lv"].I}", x + wf - 7, y0 + 4, "#a8b0d8", 8, 2);
                     if (B != null && !dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, x + wf - 6, y0 + 3 + lh * 2, 2); }
-                    if (B != null && !dead && bfs.TryGetValue(m, out var bo)) { float bx2 = x + wf - 7; foreach (var bk in new[] { "spd", "def", "atk" }) if (bo.TryGetValue(bk, out var bv)) { bool up = bv.n > 0; Tx(TS1(bk) + (up ? "↑" : "↓"), bx2, y0 + 4 + lh, up ? "#ff9a7a" : "#7ab0ff", 8, 2); bx2 -= 17; } }
+                    if (B != null && !dead && bfs.TryGetValue(m, out var bo)) { float bx2 = x + wf - 7; foreach (var bk in new[] { "spd", "mdf", "mat", "def", "atk" }) if (bo.TryGetValue(bk, out var bv)) { bool up = bv.n > 0; Tx(TS1(bk) + (up ? "↑" : "↓"), bx2, y0 + 4 + lh, up ? "#ff9a7a" : "#7ab0ff", 8, 2); bx2 -= 17; } }
                 }
             };
             return o;
@@ -628,7 +628,7 @@ namespace RPGAtelier
                 int i = await Choose(L.Select((e, j) => new CI { t = (j + 1).ToString("00") + " " + (Seen(e) ? e["name"].S : "？？？"), r = Seen(e) ? $"{st["book"][e["id"].S].I}たい" : "", dis = !Seen(e) }).ToList(), new CO { x = 12, y = 30, w = 216, title = $"モンスターずかん  {n} / {L.Count}", rows = 6, sel = sel });
                 if (i < 0) return; sel = i; var e0 = L[i]; if (!Seen(e0)) { AU.SE("buzz"); continue; }
                 var dr = IT(e0["drop"].S); string ail = AILN.TryGetValue(e0["ail"].S, out var an) ? an.n : "";
-                var rows = new[] { (TM("hp"), e0["hp"].I.ToString()), (TM("atk"), e0["atk"].I.ToString()), (TM("def"), e0["def"].I.ToString()), (TM("spd"), e0["spd"].I.ToString()), (TM("exp"), e0["exp"].I.ToString()), ("お金", e0["gold"].I + TM("gold")), ("弱点", ElN(e0["weak"].S)), ("つよい 属性", ElN(e0["res"].S)), ("おとす もの", e0["drop"].S != "" && dr != null ? dr["name"].S : "なし"), ("たおした 数", $"{st["book"][e0["id"].S].I}たい") };
+                var rows = new[] { (TM("hp"), e0["hp"].I.ToString()), (TM("atk"), e0["atk"].I.ToString()), (TM("def"), e0["def"].I.ToString()), (TM("mat"), ((int)GameData.EMat(e0)).ToString()), (TM("mdf"), ((int)GameData.EMdf(e0)).ToString()), (TM("spd"), e0["spd"].I.ToString()), (TM("exp"), e0["exp"].I.ToString()), ("お金", e0["gold"].I + TM("gold")), ("弱点", ElN(e0["weak"].S)), ("つよい 属性", ElN(e0["res"].S)), ("おとす もの", e0["drop"].S != "" && dr != null ? dr["name"].S : "なし"), ("たおした 数", $"{st["book"][e0["id"].S].I}たい") };
                 var u = new UIEl();
                 u.draw = () =>
                 {
@@ -988,7 +988,7 @@ namespace RPGAtelier
                             if (fi != null) { Gfx.Img(fi, 28, 18, 26, 26, 1, false); Gfx.Frame(28, 18, 26, 26, WHITE, 1); }
                             else G.DrawSprite(s.spr, 33, 23, 0, Mathf.FloorToInt(t * 2));
                             Tx(s.name, 60, 26, "#ffe680", 11); Tx($"{TM("lv")} {m["lv"].I}", 140, 26);
-                            var rl = new List<(string, string)> { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("spd"), s.spd.ToString()) };
+                            var rl = new List<(string, string)> { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("mat"), s.mat.ToString()), (TM("mdf"), s.mdf.ToString()), (TM("spd"), s.spd.ToString()) };
                             var S2 = SlotsM(m); var E2 = EqOf(m); for (int q = 0; q < S2.Count; q++) { var gi = IT(E2[q].S); rl.Add((S2[q].n != "" ? S2[q].n : "?", gi != null ? gi["name"].S : "なし")); }
                             var cl0 = ClsOf(m); if (cl0 != null) rl.Add(("職業", cl0["name"].S)); if (SpAny()) rl.Add(("SP", SpOf(m).ToString()));
                             foreach (var ps in PassOf(m)) rl.Add(("パッシブ", ps["name"].S)); rl.Add(($"つぎの{TM("lv")}まで", nx.ToString())); var rows = rl.ToArray();
