@@ -140,7 +140,7 @@ const ENG = (() => {
   const canJoin = aid => { const d = joinData(aid); return !(d.jsw && !st.sw[d.jsw]); };
   const joinedSw = aid => { const d = joinData(aid); if (d.onsw) { st.sw[d.onsw] = true; refresh(); } };
   const addMember = async (aid, lv, name) => { if (!canJoin(aid)) return; if ((st.party.length < PMAX(P) || RES().length < RMAX(P))) joinedSw(aid); if (st.party.length >= PMAX(P)) { if (RES().length >= RMAX(P)) return message('なかまが いっぱいで くわわれなかった…'); RES().push(newMember(aid, lv)); AU.se('lvup'); return message(`${name}が なかまに くわわった！\n(パーティが いっぱいなので 酒場に あずけた)`); } st.party.push(newMember(aid, lv)); AU.se('lvup'); await message(`${name}が なかまに くわわった！`); };
-  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, cls: a.cls || '', lv: lv || a.lv || 1, lv0: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, eq: [], tac: a.tac || 'manual' }; m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
+  const newMember = (aid, lv) => { const a = A(aid); if (!a) return null; const m = { a: aid, cls: a.cls || '', lv: lv || a.lv || 1, lv0: lv || a.lv || 1, exp: 0, hp: 1, mp: 0, eq: [], tac: a.tac || 'manual' }; if (a.wpn && IT(a.wpn)) { delete m.eq; m.wpn = a.wpn; } m.exp = expFor(m.lv, m); const s = stat(m); m.hp = s.hp; m.mp = s.mp; return m; };
   // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間の顔
   // → 話しかけた相手が イラストのキャラなら その顔
   const faceOf = (c, e) => {

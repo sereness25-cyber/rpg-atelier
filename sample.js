@@ -88,3 +88,43 @@ const sampleProject = () => {
   P.start = { map: 'mv', x: 12, y: 10 };
   return P;
 };
+
+/* ---- 10人の 仲間で はじめる: サンプルゲームの 仲間を 10人に いれかえる (4人で 出発、のこりの 6人は 村で なかまに なる) ---- */
+const tenProject = () => {
+  const P = sampleProject(); P.name = '10人の 仲間 (サンプル)'; P.title.sub = '〜 10人の なかま 〜';
+  const W = (id, name, val, price, fx, desc) => ({ id, name, kind: 'weapon', val, price, fx, desc });
+  P.items.push(W('iw1', '日本刀', 8, 0, 'x:slash2', 'こうげき+8 蓮の 刀'), W('iw2', 'ひかりの ロッド', 3, 0, 'x:light2', 'こうげき+3 美月の つえ'), W('iw3', '二丁拳銃', 10, 0, 'x:gunmach', 'こうげき+10 隼人の 銃 (れんしゃ)'),
+    W('iw4', '巨大ハンマー', 12, 0, 'x:hit3', 'こうげき+12 ひまりの ハンマー'), W('iw5', '双剣', 9, 0, 'x:slash1', 'こうげき+9 零の 2本の 剣'), W('iw6', '魔導書', 4, 0, 'x:gate1', 'こうげき+4 琴音の 本'),
+    W('iw7', '鞭', 8, 0, 'x:hit4', 'こうげき+8 椿の むち'), W('iw8', '爆弾', 10, 0, 'x:blast1', 'こうげき+10 そらの ばくだん'), W('iw9', 'ナックル', 9, 0, 'x:hit1', 'こうげき+9 大和の こぶし'), W('iw10', '大鎌', 12, 0, 'x:slash3', 'こうげき+12 ルナの かま'));
+  P.skills.push({ id: 'sl1', name: 'ホーリー', mp: 3, kind: 'atk', power: 18, fx: 'x:light2', desc: 'てき1体に ひかりの こうげき' },
+    { id: 'sl2', name: 'ホーリーレイン', mp: 8, kind: 'all', power: 18, fx: 'x:light4', desc: 'てき全体に ひかりの あめ' },
+    { id: 'sl3', name: 'だいばくはつ', mp: 6, kind: 'all', power: 16, fx: 'x:blast4', desc: 'てき全体を ばくはつで ふきとばす' },
+    { id: 'sl4', name: 'デスサイズ', mp: 5, kind: 'atk', power: 22, fx: 'x:void1', desc: 'てき1体を やみの かまで きりさく' });
+  const sk = (...a) => a.map(([s, lv]) => ({ s, lv }));
+  const A = (id, k, name, spr, wpn, hp, mp, atk, def, spd, skills, g) => ({ id, name, face: 'pc:' + k, spr: 'pc:' + spr, wpn, lv: 1, hp, mp, atk, def, spd, skills, ...(g ? { g } : {}) });
+  P.actors = [
+    A('a1', 'ren', '神崎 蓮', 'samurai', 'iw1', 34, 6, 13, 8, 10, sk(['s3', 1], ['s10', 4])),
+    A('a2', 'mizuki', '白石 美月', 'longribbon', 'iw2', 22, 20, 6, 5, 8, sk(['sl1', 1], ['s2', 1], ['s8', 3], ['sl2', 6], ['s11', 8])),
+    A('a3', 'hayato', '桐生 隼人', 'knitboy', 'iw3', 30, 4, 12, 7, 11, sk(['s13', 4])),
+    A('a4', 'himari', '一ノ瀬 ひまり', 'apgirl', 'iw4', 40, 0, 15, 10, 5, sk(['s13', 2])),
+    A('a5', 'rei', '黒瀬 零', 'silverboy', 'iw5', 30, 6, 12, 7, 13, sk(['s3', 1], ['s12', 4])),
+    A('a6', 'kotone', '結城 琴音', 'glassbraid', 'iw6', 24, 18, 7, 6, 7, sk(['s1', 1], ['s9', 3], ['s12', 4], ['s4', 7])),
+    A('a7', 'tsubaki', '如月 椿', 'rosedame', 'iw7', 28, 10, 11, 6, 12, sk(['s7', 1], ['s6', 3])),
+    A('a8', 'sora', '天宮 そら', 'curlyjacket', 'iw8', 26, 8, 12, 5, 9, sk(['sl3', 3])),
+    A('a9', 'yamato', '風間 大和', 'carpenter', 'iw9', 44, 0, 15, 11, 6, sk(['s10', 1], ['s3', 3])),
+    A('a10', 'luna', '月城 ルナ', 'silverbob', 'iw10', 30, 12, 14, 7, 9, sk(['s6', 1], ['sl4', 4])),
+  ];
+  P.party = ['a1', 'a2', 'a3', 'a4'];
+  // もとの 仲間に なる イベント (ミナ・ガルド) は けして、のこりの 6人を 村に おく
+  for (const m of P.maps) m.events = m.events.filter(e => !e.pages.some(p => (p.cmds || []).some(c => c.c === 'join' || (c.br || []).some(b => (b || []).some(x => x.c === 'join')))));
+  const V = P.maps.find(m => m.id === 'mv');
+  const L = [['a5', 19, 10, 'ひとりで いるほうが 楽だ。…だが、おまえたちとなら 悪くない。'], ['a6', 16, 10, 'ドラゴンの 弱点、本で しらべておいたわ。つれていって！'], ['a7', 6, 10, 'あら、かわいい ぼうけんしゃさんたち。わたしも まぜて くれる？'],
+    ['a8', 13, 10, 'ばくだんなら まかせて！ ドカーンと いっちゃうよ！'], ['a9', 9, 13, 'ははは！ 力しごとなら おれに まかせろ！'], ['a10', 17, 16, '……あなたたちの 運命、すこし 見てみたい。']];
+  for (const [aid, x, y, line] of L) {
+    const a = P.actors.find(z => z.id === aid);
+    V.events.push({ id: uid(), x, y, name: a.name, pages: [
+      pg({ spr: a.spr, cmds: [{ c: 'msg', name: a.name, face: a.face, text: line }, { c: 'choice', q: 'なかまに する？', opts: ['する', 'しない'], br: [[{ c: 'join', a: aid, lv: 0 }, { c: 'self', on: true }], [{ c: 'msg', name: a.name, face: a.face, text: 'そう…。きが かわったら また きて。' }]] }] }),
+      pg({ cond: { sw: 0, self: true, item: '' }, spr: 'none', cmds: [] })] });
+  }
+  return P;
+};

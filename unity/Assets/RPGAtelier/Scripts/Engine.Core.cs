@@ -194,7 +194,7 @@ namespace RPGAtelier
         JV NewMember(string aid, int lv)
         {
             var a = A(aid); if (a == null) return null;
-            var m = JV.Obj(); m["a"] = aid; m["cls"] = a["cls"].S; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["lv0"] = m["lv"].I; m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual";
+            var m = JV.Obj(); m["a"] = aid; m["cls"] = a["cls"].S; m["lv"] = lv > 0 ? lv : (int)a["lv"].Or(1); m["lv0"] = m["lv"].I; m["exp"] = 0; m["hp"] = 1; m["mp"] = 0; m["eq"] = JV.Arr(); m["tac"] = a["tac"].S != "" ? a["tac"].S : "manual"; if (a["wpn"].S != "" && IT(a["wpn"].S) != null) { m.Remove("eq"); m["wpn"] = a["wpn"].S; } // さいしょに もっている 武器
             m["exp"] = ExpFor(m["lv"].I, m); var s = StatOf(m); m["hp"] = s.hp; m["mp"] = s.mp; return m;
         }
         // 会話の顔: えらんだ顔 → 名前が おなじ 仲間の顔 → {主人公} なら 先頭の仲間 → 相手が イラストのキャラなら その顔
