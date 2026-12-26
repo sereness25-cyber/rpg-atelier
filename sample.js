@@ -91,7 +91,7 @@ const sampleProject = () => {
 
 /* ---- 10人の 仲間で はじめる: サンプルゲームの 仲間を 10人に いれかえる (4人で 出発、のこりの 6人は 村で なかまに なる) ---- */
 const tenProject = () => {
-  const P = sampleProject(); P.name = '20人の 仲間 (サンプル)'; P.title.sub = '〜 20人の なかま 〜';
+  const P = sampleProject(); P.name = 'ほのおの洞くつ (サンプル)'; P.title.sub = '〜 20人の なかま 〜'; P.bview = 'side';
   const W = (id, name, val, price, fx, desc) => ({ id, name, kind: 'weapon', val, price, fx, desc });
   P.items.push(W('iw1', '日本刀', 8, 0, 'x:slash2', 'こうげき+8 蓮の 刀'), W('iw2', 'ひかりの ロッド', 3, 0, 'x:light2', 'こうげき+3 美月の つえ'), W('iw3', '二丁拳銃', 10, 0, 'x:gunmach', 'こうげき+10 隼人の 銃 (れんしゃ)'),
     W('iw4', '巨大ハンマー', 12, 0, 'x:hit3', 'こうげき+12 ひまりの ハンマー'), W('iw5', '双剣', 9, 0, 'x:slash1', 'こうげき+9 零の 2本の 剣'), W('iw6', '魔導書', 4, 0, 'x:gate1', 'こうげき+4 琴音の 本'),

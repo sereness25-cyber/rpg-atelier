@@ -126,12 +126,12 @@ const Home = {
     c.imageSmoothingEnabled = false; c.drawImage(b, 0, 0, 120, 88);
   },
   newSheet() {
-    const s = sheet({ title: 'あたらしく作る', body: `<div class="bigChoice"><button class="choice" data-k="sample"><span>🏰</span><b>サンプルゲームから</b><small>村・草原・洞くつ・ボスまで 入った 遊べるゲーム。いじって おぼえよう</small></button><button class="choice" data-k="ten"><span>🎭</span><b>20人の 仲間で</b><small>サンプルゲームを 20人の 仲間で。4人で 出発、のこりの 16人は 村で なかまに なる</small></button><button class="choice" data-k="blank"><span>📄</span><b>まっさらから</b><small>草原だけの マップから 自由に作る</small></button><button class="choice" data-k="file"><span>📥</span><b>ファイルを読みこむ</b><small>書き出した .rpg.json を ひらく</small></button></div>` });
+    const s = sheet({ title: 'あたらしく作る', body: `<div class="bigChoice"><button class="choice" data-k="sample"><span>🏰</span><b>サンプルゲームから</b><small>村・草原・洞くつ・ボスまで 入った 遊べるゲーム。20人の 仲間 (4人で 出発、16人は 村で なかまに なる)、サイドビュー戦闘。いじって おぼえよう</small></button><button class="choice" data-k="old"><span>📜</span><b>まえの サンプル</b><small>3人旅・正面から 見る 戦闘の、もとの サンプルゲーム</small></button><button class="choice" data-k="blank"><span>📄</span><b>まっさらから</b><small>草原だけの マップから 自由に作る</small></button><button class="choice" data-k="file"><span>📥</span><b>ファイルを読みこむ</b><small>書き出した .rpg.json を ひらく</small></button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); let p;
-      if (b.dataset.k === 'sample') p = sampleProject();
+      if (b.dataset.k === 'sample') p = tenProject();
+      if (b.dataset.k === 'old') p = sampleProject();
       if (b.dataset.k === 'blank') p = blankProject();
-      if (b.dataset.k === 'ten') p = tenProject();
       if (b.dataset.k === 'file') { p = await Home.importFile(); if (!p) return; }
       await DB.put(p); Editor.open(p);
     }));

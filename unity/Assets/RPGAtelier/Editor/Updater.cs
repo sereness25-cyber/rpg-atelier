@@ -65,6 +65,10 @@ namespace RPGAtelier.Tools
                 if (err != null) { EditorUtility.ClearProgressBar(); EditorUtility.DisplayDialog("RPGアトリエ", "ダウンロードできませんでした\n" + err, "OK"); return; }
                 EditorUtility.DisplayProgressBar("RPGアトリエ", "入れかえちゅう…", 0.7f);
                 string root = Path.Combine(Application.dataPath, "RPGAtelier"); var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                // おためしゲームが もう あるときは 上書きせず、新しい サンプルを べつの フォルダ (rpg_sample20) に 入れる
+                const string SP = "StreamingAssets/Games/rpg_sample/";
+                string gdir = Path.Combine(Application.dataPath, "StreamingAssets", "Games"), newDir = Path.Combine(gdir, "rpg_sample20");
+                bool putNew = File.Exists(Path.Combine(gdir, "rpg_sample", "game.json")) && !File.Exists(Path.Combine(newDir, "game.json"));
                 using (var z = new ZipArchive(new MemoryStream(zb), ZipArchiveMode.Read))
                 {
                     foreach (var e in z.Entries)
@@ -74,7 +78,25 @@ namespace RPGAtelier.Tools
                         string dst;
                         if (rel.StartsWith("RPGAtelier/")) dst = Path.Combine(Application.dataPath, rel);
                         // ゲームは 上書きしない (おためしゲームが ないときだけ 入れる)
-                        else if (rel.StartsWith("StreamingAssets/Games/rpg_sample/")) { dst = Path.Combine(Application.dataPath, rel); if (File.Exists(dst)) continue; }
+                        else if (rel.StartsWith(SP))
+                        {
+                            var sub = rel.Substring(SP.Length);
+                            if (putNew && !sub.StartsWith("se/"))
+                            {
+                                var nd = Path.GetFullPath(Path.Combine(newDir, sub));
+                                if (nd.StartsWith(Path.GetFullPath(newDir)))
+                                {
+                                    Directory.CreateDirectory(Path.GetDirectoryName(nd));
+                                    using (var s0 = e.Open()) using (var ms = new MemoryStream())
+                                    {
+                                        s0.CopyTo(ms); var bytes = ms.ToArray();
+                                        if (sub == "game.json") { var j = JV.Parse(System.Text.Encoding.UTF8.GetString(bytes)); j["id"] = "sample20"; j["name"] = j["name"].S + " 20人"; bytes = System.Text.Encoding.UTF8.GetBytes(j.ToJson()); }
+                                        File.WriteAllBytes(nd, bytes);
+                                    }
+                                }
+                            }
+                            dst = Path.Combine(Application.dataPath, rel); if (File.Exists(dst)) continue;
+                        }
                         else continue;
                         dst = Path.GetFullPath(dst);
                         if (!dst.StartsWith(Path.GetFullPath(Application.dataPath))) continue;   // 外に 書かない
