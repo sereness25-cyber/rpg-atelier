@@ -13,9 +13,9 @@ namespace RPGAtelier
     {
         class BEn { public JV e; public int hp, mp, bk, brkT, px, pg; public string name; public bool stolen; public float x, w, cy; public double fl, dead, sh, rise, morph; public Ail ail; public List<string> forms; }
         class Ail { public string k; public int t; }
-        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; public bool thr, all; public float cx, pm, sxa; }
+        class Fx { public string k; public float x, y; public double t0, d; public Texture2D im; public float sz; public bool thr, all, scene; public float cx, pm, sxa; }
         // なげる エフェクト (data.js の FXT と おなじ): 48コマ・48コマ/びょう (1びょうで もどる)・17コマめで あたる。PATH は 960×540 の 画面での 位置
-        public class FxT { public int n, fps, hit, a, z, sz = 90; public bool all, stay, multi; public string img; public int[] path; }
+        public class FxT { public int n, fps, hit, a, z, sz = 90; public bool all, stay, multi, scene; public int iy; public int[] box, shots; public string se; public string img; public int[] path; }
         static readonly int[] BOOMER_PATH = new[] { 460, 487, 411, 459, 356, 443, 288, 411, 230, 398, 143, 378, 98, 326, 84, 314, 81, 284, 145, 263, 196, 253, 219, 220, 270, 218, 294, 224, 329, 216, 355, 221, 383, 198, 445, 197, 472, 213, 499, 206, 532, 213, 558, 207, 615, 209, 647, 237, 668, 235, 706, 238, 727, 236, 775, 224, 833, 222, 855, 185, 885, 167, 886, 182, 894, 191, 898, 235, 865, 262, 863, 273, 856, 310, 841, 332, 831, 370, 781, 394, 753, 385, 731, 411, 682, 429, 647, 449, 584, 473, 541, 455, 526, 473, 491, 488 };
         // all: 敵全体 (a〜z コマの あいだで 敵の 列を 左から 右へ よこぎる。ダメージは 0.7ばい)。img: べつの 名前の 絵を つかう
         static readonly int[] CHAKRAM_PATH = new[] { 463, 485, 416, 467, 354, 444, 285, 418, 217, 390, 155, 364, 107, 340, 77, 318, 83, 284, 137, 259, 205, 239, 230, 232, 260, 226, 292, 220, 326, 215, 361, 211, 396, 208, 432, 206, 466, 205, 500, 205, 534, 208, 570, 214, 605, 220, 640, 226, 674, 232, 705, 237, 734, 239, 767, 237, 823, 211, 864, 179, 887, 171, 889, 183, 889, 201, 885, 225, 878, 252, 868, 281, 855, 310, 838, 338, 818, 362, 794, 381, 762, 398, 724, 415, 682, 430, 638, 444, 594, 457, 554, 469, 518, 479, 490, 487 };
@@ -30,6 +30,10 @@ namespace RPGAtelier
             ["chakramAll"] = new FxT { img = "chakram", all = true, a = 8, z = 28, n = 48, fps = 48, hit = 18, path = CHAKRAM_PATH },
             ["shuriken"] = new FxT { n = 48, fps = 48, sz = 110, hit = 18, path = SHURIKEN_PATH },
             ["shurikenAll"] = new FxT { img = "shuriken", all = true, a = 8, z = 28, n = 48, fps = 48, sz = 110, hit = 18, path = SHURIKEN_PATH },
+            // scene: 銃 (下で うって、敵の ところで はじける 絵。iy = もとの 絵で はじける 高さ、box = 1コマの はんい [左, 上, 1辺]、shots = うつ コマ)
+            ["gunhand"] = new FxT { scene = true, n = 36, fps = 36, hit = 10, iy = 228, box = new[] { 255, 90, 450 }, shots = new[] { 0 }, se = "gun" },
+            ["gunmach"] = new FxT { scene = true, n = 43, fps = 40, hit = 6, iy = 228, box = new[] { 275, 130, 410 }, shots = new[] { 0, 5, 9, 14, 18, 23 }, se = "mgun" },
+            ["gunshot"] = new FxT { scene = true, n = 34, fps = 34, hit = 9, iy = 228, box = new[] { 260, 100, 440 }, shots = new[] { 0 }, se = "sgun" },
             ["shuriken2"] = new FxT { n = 33, fps = 48, sz = 134, hit = 25, stay = true, path = SHURIKEN2_PATH },
         };
         public static string FxFile(string k) => FXT.TryGetValue(k ?? "", out var t) && t.img != null ? t.img : k;
@@ -302,7 +306,7 @@ namespace RPGAtelier
         public static string FxEl(string k) => Rx(k, "^(fire|sigil1$|blast1$|blast4$)") ? "fire" : Rx(k, "^(ice|sigil2$|blast2$)") ? "ice" : Rx(k, "^(bolt|sigil3$)") ? "thunder" : "";
         public static string FxSE(string k)
         {
-            k = (k ?? "").Replace("x:", ""); if (FXT.ContainsKey(k)) return "slash";
+            k = (k ?? "").Replace("x:", ""); if (FXT.TryGetValue(k, out var ft)) return ft.scene ? "hit" : "slash";
             return Rx(k, "^(fire|sigil1|blast1|blast4)") ? "fire" : Rx(k, "^(ice|sigil2|blast2)") ? "ice" : Rx(k, "^(bolt|sigil3|thunder)") ? "bolt" : Rx(k, "^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)") ? "void"
                 : Rx(k, "^(slash|hit|arrow|claw)") ? "slash" : Rx(k, "^(heal|loot|light)") ? "heal" : Rx(k, "^(guard|up)") ? "shield" : "magic";
         }
@@ -335,8 +339,14 @@ namespace RPGAtelier
         static double ElMul(JV e, string el) => el == "" ? 1 : e["nul"].S == el ? 0 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y, float sz = 0)
         {
+            if (k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var ts) && ts.scene)
+            {   // 銃: うつ コマで 音を ならす
+                B.fx.Add(new Fx { k = k, im = G.PC("fx_" + FxFile(k.Substring(2))), x = x, y = y, t0 = Now, d = ts.n * 1000.0 / ts.fps, scene = true });
+                var b1 = B; foreach (var fr in ts.shots ?? new[] { 0 }) _ = SeLater(b1, ts.se, fr * 1000.0 / ts.fps); return;
+            }
             if (k != null && k.StartsWith("x:") && FXT.TryGetValue(k.Substring(2), out var tt))
             {
+                AU.SE("throw");
                 B.fx.Add(new Fx { k = k, im = G.PC("fx_" + FxFile(k.Substring(2))), x = x, y = y, t0 = Now, d = tt.n * 1000.0 / tt.fps, thr = true });
                 var bb = B; _ = HitLater(bb, x, y, FxLead(k)); return;
             }
@@ -344,6 +354,14 @@ namespace RPGAtelier
             if (string.IsNullOrEmpty(k) || !FXD.ContainsKey(k)) return; B.fx.Add(new Fx { k = k, x = x, y = y, t0 = Now }); if (k == "thunder") flashA = 0.5f;
         }
         async Task ThrLater(object bb, string k, float x, float y, double ms) { await Sleep(ms); if (B != null && ReferenceEquals(B, bb)) { var t = FXT[k.Substring(2)]; B.fx.Add(new Fx { k = k, im = G.PC("fx_" + FxFile(k.Substring(2))), x = x, y = y, t0 = Now, d = t.n * 1000.0 / t.fps, thr = true }); } }
+        async Task SeLater(object bb, string se, double ms) { await Sleep(ms); if (B != null && ReferenceEquals(B, bb)) AU.SE(se); }
+        // 銃: 下 (うつ ところ) から 敵まで とどく ように 大きさを きめて、もとの 絵の はじける 高さを 敵に あわせる (engine.js の drawScene と おなじ)
+        void DrawScene(Fx f, double now)
+        {
+            if (f.im == null || !FXT.TryGetValue(f.k.Substring(2), out var t)) return; int i = Math.Min(t.n - 1, (int)Math.Floor((now - f.t0) / 1000 * t.fps)); float cw = f.im.width / 8f;
+            float by = Math.Min(H - 8, BFY + 30), s = Mathf.Clamp((by - f.y) / (540f - t.iy), 0.15f, 0.5f), x0 = t.box[0], y0 = t.box[1], L = t.box[2];
+            Gfx.Img(f.im, (i % 8) * cw, (i / 8) * cw, cw, cw, f.x + (x0 - 480) * s, f.y + (y0 - t.iy) * s, L * s, L * s, 1, false);
+        }
         async Task HitLater(object bb, float x, float y, double ms) { await Sleep(ms); if (B != null && ReferenceEquals(B, bb)) AddFx("x:hit3", x, y, 40); }
         // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵を とおる ように のばして えがく (engine.js の drawThr と おなじ)
         void DrawThr(Fx f, double now)
@@ -359,6 +377,7 @@ namespace RPGAtelier
         List<double> FxAll(string k, List<BEn> tgs)
         {
             var t = FXT[k.Substring(2)];
+            if (!t.multi) AU.SE("throw");
             if (t.multi) { var rr = new List<double>(); var b0 = B; int j = 0; foreach (var b in tgs) { double off = j++ * 90, ms = off + t.hit * 1000.0 / t.fps; _ = ThrLater(b0, k, b.x, b.cy, off); _ = HitLater(b0, b.x, b.cy, ms); rr.Add(ms); } return rr; }
             float L = tgs[0].x, Rx = tgs[tgs.Count - 1].x, xa = t.path[t.a * 2], xz = t.path[t.z * 2], pm = (xa + xz) / 2, sxa = Math.Max(W * 0.9f / 960, (Rx - L + 40) / (xz - xa)), cx = (L + Rx) / 2, ty = tgs.Average(b => b.cy);
             B.fx.Add(new Fx { k = k, im = G.PC("fx_" + FxFile(k.Substring(2))), thr = true, all = true, cx = cx, pm = pm, sxa = sxa, x = cx, y = ty, t0 = Now, d = t.n * 1000.0 / t.fps });
@@ -377,6 +396,7 @@ namespace RPGAtelier
             double now = Now; B.fx.RemoveAll(f => now - f.t0 >= (f.d > 0 ? f.d : FXD[f.k]));
             foreach (var f in B.fx)
             {
+                if (f.scene) { Gfx.Alpha = 1; DrawScene(f, now); continue; }
                 if (f.thr) { Gfx.Alpha = 1; DrawThr(f, now); continue; }
                 if (f.d > 0) { Gfx.Alpha = 1; DrawFxImg(f.im, (float)((now - f.t0) / f.d), f.x, f.y, f.sz); continue; }
                 float p = (float)((now - f.t0) / FXD[f.k]), x = f.x, y = f.y; Gfx.Alpha = p < 0.5f ? 1 : (1 - p) * 2;

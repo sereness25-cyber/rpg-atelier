@@ -1026,18 +1026,28 @@ const ENG = (() => {
   // 敵全体を よこぎる なげる エフェクト: 敵の 列に あわせて 道すじを のばし、それぞれの 敵に あたる 時間 (ミリ秒) を かえす
   const fxAll = (k, tgs) => {
     const t0 = FXT[k.slice(2)];
+    if (!t0.multi) AU.se('throw');
     if (t0.multi) return tgs.map((b, j) => { const off = j * 90, ms = off + t0.hit * 1000 / t0.fps; setTimeout(() => { if (B) B.fx.push({ k, im: fxImg(k.slice(2)), thr: t0, x: b.x, y: b.cy, t0: performance.now(), d: t0.n * 1000 / t0.fps }); }, off); setTimeout(() => { if (B) fx('x:hit3', b.x, b.cy, 40); }, ms); return ms; });
     const t = t0, L = tgs[0].x, Rx = tgs[tgs.length - 1].x, [a, z] = t.sweep, xa = t.path[a][0], xz = t.path[z][0], pm = (xa + xz) / 2, sxa = Math.max(W * 0.9 / 960, (Rx - L + 40) / (xz - xa)), cx = (L + Rx) / 2, ty = tgs.reduce((q, b) => q + b.cy, 0) / tgs.length;
     B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, all: { cx, pm, sxa }, x: cx, y: ty, t0: performance.now(), d: t.n * 1000 / t.fps });
     return tgs.map(b => { let bi = a; for (let i = a; i <= z; i++) if (Math.abs(cx + (t.path[i][0] - pm) * sxa - b.x) < Math.abs(cx + (t.path[bi][0] - pm) * sxa - b.x)) bi = i; const ms = bi * 1000 / t.fps; setTimeout(() => { if (B) fx('x:hit3', b.x, b.cy, 40); }, ms); return ms; });
   };
-  const fx = (k, x, y, sz) => { if (k && k.startsWith('x:') && FXT[k.slice(2)] && B) { const t = FXT[k.slice(2)]; B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); setTimeout(() => { if (B) fx('x:hit3', x, y, 40); }, fxLead(k)); return; }
+  const fx = (k, x, y, sz) => {
+    // 銃: うつ コマで 音を ならす
+    if (k && k.startsWith('x:') && FXT[k.slice(2)] && FXT[k.slice(2)].scene && B) { const t = FXT[k.slice(2)]; B.fx.push({ k, im: fxImg(k.slice(2)), scene: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); (t.shots || [0]).forEach(fr => setTimeout(() => { if (B) AU.se(t.se); }, fr * 1000 / t.fps)); return; }
+    if (k && k.startsWith('x:') && FXT[k.slice(2)] && B) { const t = FXT[k.slice(2)]; AU.se('throw'); B.fx.push({ k, im: fxImg(k.slice(2)), thr: t, x, y, t0: performance.now(), d: t.n * 1000 / t.fps }); setTimeout(() => { if (B) fx('x:hit3', x, y, 40); }, fxLead(k)); return; }
     if (k && k.startsWith('x:')) { const im = fxImg(k.slice(2)); B.fx.push({ k, im, x, y, sz: sz || (y < 40 ? 46 : 70), t0: performance.now(), d: 900 }); return; } if (!k || k === 'none' || !FXD[k]) return; B.fx.push({ k, x, y, t0: performance.now() }); if (k === 'thunder') flashA = 0.5; };
   const memXY = m => { const n = st.party.length, { w, x0 } = pwLay(n, true), i = st.party.indexOf(m); return [x0 + i * w + w / 2, 23]; };
   const dotLine = (c, x0, y0, x1, y1, k, col, sz = 2) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.5)); c.fillStyle = col; for (let i = 0; i <= n * k; i++) { const q = i / n; c.fillRect(x0 + (x1 - x0) * q - sz / 2, y0 + (y1 - y0) * q - sz / 2, sz, sz); } };
   // 絵の エフェクト: ふつうは 4×4 の 16コマ。たて よこが ちがう 絵は 8れつ×6だんの 48コマ (なげる エフェクト)
   const drawFxImg = (c, im, p, x, y, sz) => { if (!im.complete || !im.naturalWidth) return; const wide = im.naturalWidth !== im.naturalHeight, cols = wide ? 8 : 4, nf = wide ? 48 : 16, fr = Math.min(nf - 1, Math.floor(p * nf)), w = im.naturalWidth / cols; c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (fr % cols) * w, Math.floor(fr / cols) * w, w, w, x - sz / 2, y - sz / 2, sz, sz); c.restore(); };
   // なげる エフェクト: もとの 画面の 道すじを、下 (なげる 人) から 敵 (f.x, f.y) を とおる ように のばして えがく
+  // 銃: 下 (うつ ところ) から 敵 (f.x, f.y) まで とどく ように 大きさを きめて、もとの 絵の はじける 高さを 敵に あわせる
+  const drawScene = (c, f, now) => {
+    const t = f.scene, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), cw = im.naturalWidth / 8;
+    const by = Math.min(H - 8, BFY() + 30), s = Math.max(0.15, Math.min(0.5, (by - f.y) / (540 - t.iy))), [x0, y0, L] = t.box;
+    c.save(); c.imageSmoothingEnabled = true; c.drawImage(im, (i % 8) * cw, Math.floor(i / 8) * cw, cw, cw, f.x + (x0 - 480) * s, f.y + (y0 - t.iy) * s, L * s, L * s); c.restore();
+  };
   const drawThr = (c, f, now) => {
     const t = f.thr, im = f.im; if (!im.complete || !im.naturalWidth) return; const i = Math.min(t.n - 1, Math.floor((now - f.t0) / 1000 * t.fps)), [px, py] = t.path[i], h = t.hit;
     const w = t.stay && i >= h ? 1 : i <= h ? Math.sin(Math.PI / 2 * i / h) : Math.sin(Math.PI / 2 * (t.n - 1 - i) / (t.n - 1 - h)), by = Math.min(H - 8, BFY() + 30), sx = W / 960;
@@ -1047,6 +1057,7 @@ const ENG = (() => {
   const drawFxB = c => {
     const now = performance.now(); B.fx = B.fx.filter(f => now - f.t0 < (f.d || FXD[f.k]));
     for (const f of B.fx) {
+      if (f.scene) { drawScene(c, f, now); continue; }
       if (f.thr) { drawThr(c, f, now); continue; }
       if (f.im) { drawFxImg(c, f.im, (now - f.t0) / f.d, f.x, f.y, f.sz); continue; }
       const p = (now - f.t0) / FXD[f.k], x = f.x, y = f.y; c.save(); c.globalAlpha = p < 0.5 ? 1 : (1 - p) * 2;

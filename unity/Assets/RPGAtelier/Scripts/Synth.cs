@@ -191,6 +191,11 @@ namespace RPGAtelier
                 case "inn": Arp(t, new[] { 72, 76, 79, 76, 72, 79, 84 }, 0.16, TRI, 0.25); break;
                 case "save": Arp(t, new[] { 79, 84, 88 }, 0.07, TRI, 0.22); break;
                 case "step": Noise(t, 0.03, 0.05, 2000); break;
+                // 武器: なげる (ヒュン)・ハンドガン・マシンガン (1ぱつ)・ショットガン (audio.js と おなじ)
+                case "throw": Noise(t, 0.16, 0.12, 2500); Tone(260, t, 0.16, TRI, 0.07, 2.4); break;
+                case "gun": Noise(t, 0.14, 0.5, 400); Tone(160, t, 0.1, SQ, 0.18, 0.35); break;
+                case "mgun": Noise(t, 0.07, 0.35, 700); Tone(210, t, 0.05, SQ, 0.12, 0.5); break;
+                case "sgun": Noise(t, 0.32, 0.6, 200); Tone(90, t, 0.24, SAW, 0.22, 0.4); Noise(t + 0.02, 0.2, 0.3, 2500); break;
             }
         }
 

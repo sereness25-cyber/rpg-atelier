@@ -429,7 +429,7 @@ const FXS = [['slash1', 'きりつけ (あお)'], ['slash3', 'きりつけ (む�
   ['gate1', 'まほうじん (みずいろ)'], ['gate2', 'まほうじん (ピンク)'], ['gate3', 'まほうじん (むらさき)'], ['gate4', 'まほうじん (きいろ)'], ['heal1', 'かいふく (みどり)'], ['heal2', 'かいふく (エメラルド)'], ['heal3', 'かいふく (あお)'], ['heal4', 'かいふく (きいろ)'],
   ['loot1', 'きらきら (きいろ)'], ['loot2', 'きらきら (みずいろ)'], ['loot3', 'きらきら (みどり)'], ['loot4', 'きらきらの はしら'], ['guard1', 'まもり (あお)'], ['guard2', 'まもり (むらさき)'], ['guard3', 'まもり (みずいろ)'], ['guard4', 'まもり (きいろ)'],
   ['up1', 'アップ (あか)'], ['up2', 'アップ (あお)'], ['up3', 'アップ (みどり)'], ['up4', 'アップ (きいろ)'], ['down1', 'ダウン (あか)'], ['down2', 'ダウン (あお)'], ['down3', 'ダウン (みどり)'], ['down4', 'ダウン (むらさき)'],
-  ['poison', 'どく'], ['para', 'まひ'], ['sleep', 'ねむり'], ['dizzy', 'こんらん'], ['boomer', '🪃 ブーメラン (1体: なげて もどる)'], ['boomerAll', '🪃 ブーメラン (全体: 敵を よこぎって もどる)'], ['chakram', '⭕ チャクラム (1体: なげて もどる)'], ['chakramAll', '⭕ チャクラム (全体: 敵を よこぎって もどる)'], ['shuriken', '✴️ 大手裏剣 (1体: なげて もどる)'], ['shurikenAll', '✴️ 大手裏剣 (全体: 敵を よこぎって もどる)'], ['shuriken2', '🔹 手裏剣 (1体: まっすぐ とんで ささる)']];
+  ['poison', 'どく'], ['para', 'まひ'], ['sleep', 'ねむり'], ['dizzy', 'こんらん'], ['boomer', '🪃 ブーメラン (1体: なげて もどる)'], ['boomerAll', '🪃 ブーメラン (全体: 敵を よこぎって もどる)'], ['chakram', '⭕ チャクラム (1体: なげて もどる)'], ['chakramAll', '⭕ チャクラム (全体: 敵を よこぎって もどる)'], ['shuriken', '✴️ 大手裏剣 (1体: なげて もどる)'], ['shurikenAll', '✴️ 大手裏剣 (全体: 敵を よこぎって もどる)'], ['shuriken2', '🔹 手裏剣 (1体: まっすぐ とんで ささる)'], ['gunhand', '🔫 ハンドガン'], ['gunmach', '🔫 マシンガン (6れんしゃ)'], ['gunshot', '🔫 ショットガン']];
 // なげる エフェクト: 絵は 8れつの コマ。path は 960×540 の 画面での 位置 (hit コマめで 敵に あたる)。戦闘では 下から なげて 敵を とおって もどる
 const BOOMER_PATH = [[460,487],[411,459],[356,443],[288,411],[230,398],[143,378],[98,326],[84,314],[81,284],[145,263],[196,253],[219,220],[270,218],[294,224],[329,216],[355,221],[383,198],[445,197],[472,213],[499,206],[532,213],[558,207],[615,209],[647,237],[668,235],[706,238],[727,236],[775,224],[833,222],[855,185],[885,167],[886,182],[894,191],[898,235],[865,262],[863,273],[856,310],[841,332],[831,370],[781,394],[753,385],[731,411],[682,429],[647,449],[584,473],[541,455],[526,473],[491,488]];
 // all: 敵全体 (sweep の コマの あいだで 敵の 列を 左から 右へ よこぎる。ダメージは 0.7ばい)。img: べつの 名前の 絵を つかう
@@ -441,7 +441,11 @@ const SHURIKEN2_PATH = [[480,540],[494,530],[503,517],[480,507],[480,499],[480,4
 const FXT = { boomer: { n: 48, fps: 48, sz: 90, hit: 17, path: BOOMER_PATH }, boomerAll: { img: 'boomer', all: true, sweep: [9, 29], n: 48, fps: 48, sz: 90, hit: 17, path: BOOMER_PATH },
   chakram: { n: 48, fps: 48, sz: 90, hit: 18, path: CHAKRAM_PATH }, chakramAll: { img: 'chakram', all: true, sweep: [8, 28], n: 48, fps: 48, sz: 90, hit: 18, path: CHAKRAM_PATH },
   shuriken: { n: 48, fps: 48, sz: 110, hit: 18, path: SHURIKEN_PATH }, shurikenAll: { img: 'shuriken', all: true, sweep: [8, 28], n: 48, fps: 48, sz: 110, hit: 18, path: SHURIKEN_PATH },
-  shuriken2: { n: 33, fps: 48, sz: 134, hit: 25, stay: true, path: SHURIKEN2_PATH } };
+  shuriken2: { n: 33, fps: 48, sz: 134, hit: 25, stay: true, path: SHURIKEN2_PATH },
+  // scene: 銃 (下で うって、敵の ところで はじける 絵。iy = もとの 絵で はじける 高さ、box = 1コマの はんい [左, 上, 1辺]、shots = うつ コマ)
+  gunhand: { scene: true, n: 36, fps: 36, hit: 10, iy: 228, box: [255, 90, 450], shots: [0], se: 'gun', hse: 'hit' },
+  gunmach: { scene: true, n: 43, fps: 40, hit: 6, iy: 228, box: [275, 130, 410], shots: [0, 5, 9, 14, 18, 23], se: 'mgun', hse: 'hit' },
+  gunshot: { scene: true, n: 34, fps: 34, hit: 9, iy: 228, box: [260, 100, 440], shots: [0], se: 'sgun', hse: 'hit' } };
 // わざの じどう エフェクト → 絵の エフェクト
 const FX_AUTO = { slash: 'slash1', fire: 'fire1', ice: 'ice1', thunder: 'bolt1', burst: 'blast3', heal: 'heal1' };
 const FXI = new Map();
@@ -449,7 +453,7 @@ const fxImg = k => { k = (typeof FXT !== 'undefined' && FXT[k] && FXT[k].img) ||
 // 絵の エフェクトの 属性 (わざの 属性が じどうの とき)
 const fxEl = k => /^(fire|sigil1$|blast1$|blast4$)/.test(k) ? 'fire' : /^(ice|sigil2$|blast2$)/.test(k) ? 'ice' : /^(bolt|sigil3$)/.test(k) ? 'thunder' : '';
 // エフェクトに あう 効果音
-const fxSE = k => { k = (k || '').replace(/^x:/, ''); if (FXT[k]) return 'slash'; return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
+const fxSE = k => { k = (k || '').replace(/^x:/, ''); if (FXT[k]) return FXT[k].hse || 'slash'; return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
 const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], ['thunder', 'いなずま', '#ffe040']];
 // 自分で つくる 属性・状態異常 (P.els / P.ails)。状態異常の 4ばんめは せってい (type: dot / stop / half / seal / weak)
 const allEls = P => [...ELS, ...((P && P.els) || []).map(e => [e.id, e.name || '?', e.col || '#ffffff'])];
@@ -502,6 +506,9 @@ const defaultDB = () => ({
     { id: 'i13', name: 'ブーメラン', kind: 'weapon', val: 9, price: 120, fx: 'x:boomerAll', desc: 'こうげき+9 敵全体を よこぎって もどってくる' },
     { id: 'i14', name: 'チャクラム', kind: 'weapon', val: 13, price: 280, fx: 'x:chakramAll', desc: 'こうげき+13 輪の 刃が 敵全体を よこぎって もどってくる' },
     { id: 'i16', name: '手裏剣', kind: 'weapon', val: 7, price: 90, fx: 'x:shuriken2', desc: 'こうげき+7 まっすぐ とんで 敵 1体に ささる' },
+    { id: 'i17', name: 'ハンドガン', kind: 'weapon', val: 15, price: 400, fx: 'x:gunhand', desc: 'こうげき+15 たまを うつ' },
+    { id: 'i18', name: 'マシンガン', kind: 'weapon', val: 20, price: 900, fx: 'x:gunmach', desc: 'こうげき+20 たまを れんしゃする' },
+    { id: 'i19', name: 'ショットガン', kind: 'weapon', val: 24, price: 1200, fx: 'x:gunshot', desc: 'こうげき+24 たまが ひろがる' },
     { id: 'i15', name: '大手裏剣', kind: 'weapon', val: 18, price: 450, fx: 'x:shurikenAll', desc: 'こうげき+18 大きな 手裏剣が 敵全体を よこぎって もどってくる' },
   ],
   skills: [
