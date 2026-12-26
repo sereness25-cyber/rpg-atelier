@@ -404,8 +404,9 @@ namespace RPGAtelier
             for (int i = 0; i < n; i++)
             {
                 var m = Party[i]; var a = A(m["a"].S); string spr = a != null ? a["spr"].S : "", k = spr.StartsWith("pc:") ? spr.Substring(3).Split('#')[0] : ""; var L = SideLay(i, n);
-                int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if (B.win > 0 && m["hp"].I > 0) { p = 2; y -= Mathf.Abs(Mathf.Sin((float)(now - B.win) / 160)) * 5; } else if ((p > 0 && p < 3) || B.act == i || B.doer == (object)m) x -= 16; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
+                int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if (B.win > 0 && m["hp"].I > 0) { p = -1; y -= Mathf.Abs(Mathf.Sin((float)(now - B.win) / 160)) * 5; } else if ((p > 0 && p < 3) || B.act == i || B.doer == (object)m) x -= 16; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
                 var bt = k != "" && PBT.Contains(k) ? G.PC(k + "_bt") : null; var wk = k != "" ? G.PC(k) : null;
+                if (p < 0) p = bt != null && bt.width >= 960 ? 5 : 2;   // 勝ちポーズ: 6コマめが あれば それ
                 if (bt != null) { float hh = L.hh * 1.25f; Gfx.Img(bt, p * 160, 0, 160, 160, x - hh / 2, y - hh, hh, hh, 1, false); }
                 else if (wk != null) { float hh = L.hh * 0.9f, ww = hh * 0.75f; Gfx.Img(wk, 96, 128, 96, 128, x - ww / 2, y - hh, ww, hh, p == 4 ? 0.5f : 1, false); }
             }
