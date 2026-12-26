@@ -453,6 +453,8 @@ const fxImg = k => { k = (typeof FXT !== 'undefined' && FXT[k] && FXT[k].img) ||
 // 絵の エフェクトの 属性 (わざの 属性が じどうの とき)
 const fxEl = k => /^(fire|sigil1$|blast1$|blast4$)/.test(k) ? 'fire' : /^(ice|sigil2$|blast2$)/.test(k) ? 'ice' : /^(bolt|sigil3$)/.test(k) ? 'thunder' : '';
 // エフェクトに あう 効果音
+// ふつうの こうげきの 音 (うつ・なげる 武器は エフェクトの ほうで ならすので null)
+const atkSE = k => { k = (k || '').replace(/^x:/, ''); if (FXT[k]) return null; if (/^(slash|claw)/.test(k)) return 'swing'; if (/^hit/.test(k)) return 'thud'; if (/^arrow/.test(k)) return 'throw'; const s = fxSE(k); return s === 'slash' ? 'swing' : s; };
 const fxSE = k => { k = (k || '').replace(/^x:/, ''); if (FXT[k]) return FXT[k].hse || 'slash'; return /^(fire|sigil1|blast1|blast4)/.test(k) ? 'fire' : /^(ice|sigil2|blast2)/.test(k) ? 'ice' : /^(bolt|sigil3|thunder)/.test(k) ? 'bolt' : /^(void|sigil5|blast3|orbit4|poison|sleep|dizzy|down|burst)/.test(k) ? 'void' : /^(slash|hit|arrow|claw)/.test(k) ? 'slash' : /^(heal|loot|light)/.test(k) ? 'heal' : /^(guard|up)/.test(k) ? 'shield' : 'magic'; };
 const ELS = [['fire', 'ほのお', '#ff7a3a'], ['ice', 'こおり', '#7ad8ff'], ['thunder', 'いなずま', '#ffe040']];
 // 自分で つくる 属性・状態異常 (P.els / P.ails)。状態異常の 4ばんめは せってい (type: dot / stop / half / seal / weak)

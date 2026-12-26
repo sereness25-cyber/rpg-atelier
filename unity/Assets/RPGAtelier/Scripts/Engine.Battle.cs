@@ -241,7 +241,7 @@ namespace RPGAtelier
         async Task CounterM(JV m, BEn b, Func<string, double, Task> say)
         {
             double p = TSum(m, "cnt"); if (p <= 0 || m["hp"].I <= 0 || b.hp <= 0 || Rand() * 100 >= p) return; var s = StatOf(m);
-            await say($"{s.name}の はんげき！", 400); AddFx(AtkFx(m), b.x, b.cy); await Sleep(150 + FxLead(AtkFx(m)));
+            await say($"{s.name}の はんげき！", 400); { var cse = AtkSE(AtkFx(m)); if (cse != null) AU.SE(cse); } AddFx(AtkFx(m), b.x, b.cy); await Sleep(150 + FxLead(AtkFx(m)));
             await HitEnemy(b, Math.Max(1, (int)Round((s.atk * Bm(m, "atk") - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15))), say, false);
         }
         async Task CounterE(BEn b, JV m, Func<string, double, Task> say)
@@ -304,6 +304,11 @@ namespace RPGAtelier
         static readonly Dictionary<string, string> FX_AUTO = new Dictionary<string, string> { { "slash", "slash1" }, { "fire", "fire1" }, { "ice", "ice1" }, { "thunder", "bolt1" }, { "burst", "blast3" }, { "heal", "heal1" } };
         static bool Rx(string k, string pat) => System.Text.RegularExpressions.Regex.IsMatch(k, pat);
         public static string FxEl(string k) => Rx(k, "^(fire|sigil1$|blast1$|blast4$)") ? "fire" : Rx(k, "^(ice|sigil2$|blast2$)") ? "ice" : Rx(k, "^(bolt|sigil3$)") ? "thunder" : "";
+        // ふつうの こうげきの 音 (うつ・なげる 武器は エフェクトの ほうで ならすので null。data.js の atkSE と おなじ)
+        public static string AtkSE(string k)
+        {
+            k = (k ?? "").Replace("x:", ""); if (FXT.ContainsKey(k)) return null; if (Rx(k, "^(slash|claw)")) return "swing"; if (Rx(k, "^hit")) return "thud"; if (Rx(k, "^arrow")) return "throw"; var s = FxSE(k); return s == "slash" ? "swing" : s;
+        }
         public static string FxSE(string k)
         {
             k = (k ?? "").Replace("x:", ""); if (FXT.TryGetValue(k, out var ft)) return ft.scene ? "hit" : "slash";
@@ -615,7 +620,7 @@ namespace RPGAtelier
                     double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
                     if (em == 0) { AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
                     int d = Math.Max(1, (int)Round(dd * em * sm * EnvMul(elw))); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }
-                    AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await Sleep(200 + FxLead(AtkFx(m, dw && h < ws.Count ? ws[h] : null)));
+                    { var ak = AtkFx(m, dw && h < ws.Count ? ws[h] : null); var ase = AtkSE(ak); if (ase != null) AU.SE(ase); AddFx(ak, b.x, b.cy); await Sleep(200 + FxLead(ak)); }
                     if (em > 1) await say("こうかは ばつぐんだ！", 400); else if (em < 1) await say($"{b.name}には あまり きかない…", 400);
                     await HitEnemy(b, d, say, crit); if (em > 1) await BrkHit(b, say); if (ailT != null && b.hp > 0) await AddAil(b, ailT["ailA"].S, ailT["ailAP"].D > 0 ? ailT["ailAP"].D : 30, say); await AddsHit(gA, b, say); await CounterE(b, m, say); if (m["hp"].I <= 0) return;
                 }

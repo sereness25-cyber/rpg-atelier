@@ -1144,7 +1144,7 @@ const ENG = (() => {
   const coverOf = async (m, say) => { const c = st.party.find(x => x !== m && x.hp > 0 && tsum(x, 'cover') > 0 && Math.random() * 100 < tsum(x, 'cover')); if (!c) return m; AU.se('shield'); await say(`${stat(c).name}は ${stat(m).name}を かばった！`, 450); return c; };
   // ふつうの こうげきの エフェクト: その手の ぶき → ほかの ぶき → ほかの 装備 → きりつけ
   const atkFx = (m, w) => (w && w.fx) || (gearOf(m).filter(g => g.kind === 'weapon').find(g => g.fx) || gearOf(m).find(g => g.fx) || {}).fx || 'slash';
-  const counterM = async (m, b, say) => { const p = tsum(m, 'cnt'); if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; const s = stat(m); await say(`${s.name}の はんげき！`, 400); fx(atkFx(m), b.x, b.cy); await sleep(150 + fxLead(atkFx(m)));
+  const counterM = async (m, b, say) => { const p = tsum(m, 'cnt'); if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; const s = stat(m); await say(`${s.name}の はんげき！`, 400); { const se = atkSE(atkFx(m)); if (se) AU.se(se); } fx(atkFx(m), b.x, b.cy); await sleep(150 + fxLead(atkFx(m)));
     await hitEnemy(b, Math.max(1, Math.round((s.atk * bm(m, 'atk') - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15))), say, false); };
   const counterE = async (b, m, say) => { const p = b.e.cnt | 0; if (!p || m.hp <= 0 || b.hp <= 0 || Math.random() * 100 >= p) return; await say(`${b.name}の はんげき！`, 400); fx('claw', ...memXY(m)); await sleep(150);
     await hitMember(m, Math.max(1, Math.round((b.e.atk * bm(b, 'atk') - stat(m).def * bm(m, 'def') * 0.5) * rnd(0.85, 1.15))), say); };
@@ -1204,7 +1204,7 @@ const ENG = (() => {
         let d = P.atkF ? fdmg(P.atkF, 10, fcM(m), fcE(b)) : NaN; if (isNaN(d)) d = (sa - b.e.def * bm(b, 'def') * 0.5) * rnd(0.85, 1.15);
         if (em === 0) { fx(atkFx(m, dw ? ws[h] : null), b.x, b.cy); await say(`${b.name}には きかない！`, 450); continue; } const sm = slayMul(m, b);
         d = Math.max(1, Math.round(d * em * sm * envMul(elw))); if (crit) { d = Math.max(d, Math.round(sa * rnd(1.4, 1.7) * em * sm)); await say('かいしんの いちげき！', 400); }
-        fx(atkFx(m, dw ? ws[h] : null), b.x, b.cy); await sleep(200 + fxLead(atkFx(m, dw ? ws[h] : null)));
+        { const ak = atkFx(m, dw ? ws[h] : null), se = atkSE(ak); if (se) AU.se(se); fx(ak, b.x, b.cy); await sleep(200 + fxLead(ak)); }
         if (em > 1) await say('こうかは ばつぐんだ！', 400); else if (em < 1) await say(`${b.name}には あまり きかない…`, 400);
         await hitEnemy(b, d, say, crit); if (em > 1) await brkHit(b, say); if (ailT && b.hp > 0) await addAil(b, ailT.ailA, ailT.ailAP || 30, say); await addsHit(gA, b, say); await counterE(b, m, say); if (m.hp <= 0) return;
       }
