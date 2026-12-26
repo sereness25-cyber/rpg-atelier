@@ -839,8 +839,10 @@ namespace RPGAtelier.Tools
                 var t = P["title"];
                 TextF("ゲームの 名前", t, "name"); TextF("サブタイトル", t, "sub");
                 BgmField("タイトルの 曲", t, "bgm", Pairs(L("bgms")));
-                BbgField("背景", t, "bg", Pairs(L("bbgs")));
-                ImageField("タイトルの 絵", t, "img", "t");
+                string bg0 = t["bg"].S; BbgField("背景", t, "bg", Pairs(L("bbgs")));
+                // 背景を えらびなおしたら、タイトルの 絵 (写真) は はずす (絵が あると 背景が かくれるので)
+                if (t["bg"].S != bg0 && t["img"].S != "") Set(t, "img", "");
+                ImageField("タイトルの 絵 (あると 背景より こちらが 出る)", t, "img", "t");
                 TextF("ファイルの 名前 (一覧用)", P, "name");
                 EditorGUILayout.LabelField("はじまり", EditorStyles.boldLabel);
                 var s = P["start"];
