@@ -276,7 +276,7 @@ const pcFaceFile = (k, ex) => k + (ex > 0 && exHas(k, ex) ? '_e' + ex : '_face')
 // サイドビュー戦闘の 絵 (<key>_bt.png: 待機・こうげき・まほう・ダメージ・たおれ の 5コマ)
 const PBT = new Set(['ren', 'mizuki', 'hayato', 'himari', 'rei', 'kotone', 'tsubaki', 'sora', 'yamato', 'luna', 'bartender', 'fairy', 'rosewitch', 'maskman', 'darkangel', 'ponyschool', 'bobreader', 'gyaru', 'cafegirl', 'detective']);
 // 戦闘の 見え方
-const BVIEWS = [['', '正面 (敵だけ 見える)'], ['side', 'サイドビュー (仲間が 右に ならぶ)']];
+const BVIEWS = [['', '正面 (敵だけ 見える)'], ['side', 'サイドビュー (仲間が 右に ならび、時間ゲージで 行動)']];
 const pcFiles = k => MONB.has(k) ? [...(MONW.some(a => a[0] === k) ? [k] : []), k + '_b'] : [...(PCS.has(k) ? [k] : []), k + '_face', ...(PBT.has(k) ? [k + '_bt'] : []), ...(PEX.has(k) ? [1, 2, 3, 4, 5, 6, 7].map(i => k + '_e' + i) : []), ...(PEX2.has(k) ? [8, 9, 10, 11, 12, 13, 14, 15].map(i => k + '_e' + i) : []), ...(PEX3.has(k) ? [16, 17, 18, 19, 20, 21, 22, 23].map(i => k + '_e' + i) : [])];
 const PCI = new Map();
 const pcSrc = (k, P) => (P && P.pcData && P.pcData[k]) || (window.PC_BASE || '') + 'chars/' + k + '.png';

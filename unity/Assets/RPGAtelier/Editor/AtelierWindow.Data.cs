@@ -852,7 +852,7 @@ namespace RPGAtelier.Tools
                 MultiF($"はじめの 仲間 ({pm2}人まで)", P, "party", "actors", pm2);
                 IntF("はじめの お金", P, "gold", 0, 9999999);
                 PopupJV("むずかしさ", P, "diff", Pairs(L("diffs")));
-                PopupJV("戦闘の 見え方", P, "bview", new List<(JV v, string n)> { ((JV)"", "正面 (敵だけ 見える)"), ((JV)"side", "サイドビュー (仲間が 右に ならぶ)") });
+                PopupJV("戦闘の 見え方", P, "bview", new List<(JV v, string n)> { ((JV)"", "正面 (敵だけ 見える)"), ((JV)"side", "サイドビュー (仲間が 右に ならび、時間ゲージで 行動)") });
             }
             if (stab == 1)
             {

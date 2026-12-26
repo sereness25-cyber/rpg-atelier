@@ -23,7 +23,7 @@ namespace RPGAtelier
         public static int VH = 11, H = H0;
         static int BY => Math.Max(0, (int)Math.Round((H - H0) * 0.55));
         static bool BPort => H - H0 > 60;
-        static int BFY => BPort ? Math.Max(BY + 118, H - 72) : BY + 118;   // 戦闘の 敵の 足もと
+        int BFY => BPort ? Math.Max(BY + 118, H - 72) : B != null && SIDE ? H - (int)SideBox().hh - 16 : BY + 118;   // 戦闘の 敵の 足もと
         void UpdateView()
         {
             string o = P["orient"].S; float asp = (Screen.height - PadZone) / Math.Max(1, Screen.width); int h = H0;

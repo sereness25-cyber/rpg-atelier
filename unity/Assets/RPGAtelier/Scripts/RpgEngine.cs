@@ -270,6 +270,7 @@ namespace RPGAtelier
             try
             {
                 if (mode == "map" && map != null) { DrawMap(); DrawFx(); }
+                Gfx.Blue = mode == "battle" && B != null && SIDE;
                 if (mode == "battle" && B != null) DrawBattle();
                 if (mode == "title") DrawTitle();
                 if (mode == "gameover") { Gfx.Rect(0, 0, W, H, Color.black); Tx("GAME OVER", W / 2, H / 2 - 12, "#ff4a4a", 20, 1); }
@@ -364,7 +365,7 @@ namespace RPGAtelier
         void DrawBattle()
         {
             var g = BBG.TryGetValue(B.bg, out var gg) ? gg : BBG["field"];
-            int oy = BY, fy = BFY, go = BPort ? Math.Max(oy, fy - 150) : oy; Gfx.VGrad(0, 0, W, 100 + go, g[0], g[1]); Gfx.Rect(0, 96 + go, W, H - 96 - go, g[2]);
+            int oy = BY, fy0 = BFY, fy = fy0 - EUP, go = BPort ? Math.Max(oy, fy0 - 150) : oy - (SIDE ? 40 : 0); Gfx.VGrad(0, 0, W, 100 + go, g[0], g[1]); Gfx.Rect(0, 96 + go, W, H - 96 - go, g[2]);
             for (int i = 0; i < 7; i++) Gfx.Rect(0, 99 + go + i * i * 1.6f, W, 1, g[3]);
             if (B.bg == "night") for (int i = 0; i < 30; i++) Gfx.Rect((i * 53) % W, (i * 31) % (90 + go), 1, 1, Color.white);
             { var bim = BgImg(B.bg); if (bim != null) DrawBgImg(bim, BPort ? H : 150 + oy); }
@@ -389,7 +390,7 @@ namespace RPGAtelier
             if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
             if (B.ally >= 0 && SIDE) { var L = SideLay(B.ally, Party.Count); Tx("▶", L.x - L.hh * 0.6f + Mathf.Sin(t * 8) * 1.5f, L.y - L.hh * 0.6f, "#ffe680", 10, 1); }
             else if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }
-            if (!string.IsNullOrEmpty(B.text) && SIDE) { Gfx.Box(4, 4, W - 8, 32); var L2 = Wrap(B.text, W - 22); for (int i = 0; i < Math.Min(2, L2.Count); i++) Tx(L2[i], 12, 10 + i * 12, "#ffffff", 10); }
+            if (!string.IsNullOrEmpty(B.text) && SIDE) { var L2 = Wrap(B.text, W - 22); int nl = Math.Min(2, L2.Count); Gfx.Box(4, 4, W - 8, 10 + nl * 12); for (int i = 0; i < nl; i++) Tx(L2[i], 12, 9 + i * 12, "#ffffff", 10); }
             else if (!string.IsNullOrEmpty(B.text))
             {
                 Gfx.Box(4, H - 50, W - 8, 46); float ox = B.act >= 0 ? (B.cw > 0 ? B.cw : 140) + 10 : 12;

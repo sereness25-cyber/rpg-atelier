@@ -122,8 +122,11 @@ namespace RPGAtelier
             WinBg = new Color(t.r / 255f, t.g / 255f, t.b / 255f, a); WinLine = Hex(t.line); WinSq = sq; WinInner = theme == "gold" || theme == "wood";
         }
         /// <summary>まど (「設定」の まどの デザイン)</summary>
+        /// <summary>サイドビュー戦闘の まど: 青い グラデーションと 白い ふち</summary>
+        public static bool Blue;
         public static void Box(float x, float y, float w, float h)
         {
+            if (Blue) { VGrad(x, y, w, h, "#344cc4", "#0e145c"); Frame(x + 1.2f, y + 1.2f, w - 2.4f, h - 2.4f, Hex("#f0f0ff"), 1.4f); Frame(x + 3, y + 3, w - 6, h - 6, new Color(0.59f, 0.67f, 1, 0.55f), 0.8f); return; }
             var bg = WinBg;
             if (WinSq) Rect(x, y, w, h, bg);
             else { Rect(x + 1, y, w - 2, h, bg); Rect(x, y + 1, 1, h - 2, bg); Rect(x + w - 1, y + 1, 1, h - 2, bg); }

@@ -41,7 +41,7 @@ namespace RPGAtelier
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
         class Summon { public JV m, saved; public int t, tn; public string name; }
-        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; }
+        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; public Dictionary<object, double> atb; public object doer; public double win; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -113,6 +113,7 @@ namespace RPGAtelier
                     var ELs = new[] { ("fire", "ほのお"), ("ice", "こおり"), ("thunder", "いなずま") }.Concat(P["els"].Items.Select(x => (x["id"].S, x["name"].Or("?")))).Select(a => (n: a.Item2, k: EnvMul(a.Item1))).ToList(); var up = ELs.Where(x => x.k > 1).Select(x => x.n).ToList(); var dn = ELs.Where(x => x.k < 1).Select(x => x.n).ToList();
                     if (up.Count > 0 || dn.Count > 0) await Say($"この ばしょでは {string.Join("、", new[] { up.Count > 0 ? string.Join("・", up) + "が つよく" : "", dn.Count > 0 ? string.Join("・", dn) + "が よわく" : "" }.Where(x => x != ""))} なる！", 900);
                 }
+                if (SIDE) res = await AtbLoop(pw, Say, o.esc && !o.boss);
                 while (res == null)
                 {
                     // コマンドをえらぶ
@@ -159,7 +160,7 @@ namespace RPGAtelier
                     if (res == null) await RegenTick(Say);
                     if (res == null) await FormTick(Say);
                 }
-                if (res == "win") { if (B.sum != null) await EndSum(Say); await Victory(); }
+                if (res == "win") { if (B.sum != null) await EndSum(Say); if (SIDE) { B.win = Now; B.text = ""; B.act = -1; await Sleep(1000); } await Victory(); }
                 if (res == "lose") { AU.BGM("none"); AU.SE("lose"); await Say($"{Leader()}たちは ぜんめつ してしまった…", 1800); }
             }
             finally { RmUI(pw); if (B != null && B.sum != null) { st["party"] = B.sum.saved; B.sum = null; } }
@@ -394,7 +395,7 @@ namespace RPGAtelier
         // サイドビュー: 仲間を 右に ななめに ならべる (engine.js の sideLay / pose / drawSide と おなじ)
         bool SIDE => P["bview"].S == "side";
         static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective" };
-        (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 50 : 42, sp = pt ? 16 : 12; return (Mathf.Round(W * (pt ? 0.58f : 0.62f) + hh * 0.7f + i * (pt ? 10 : 12)), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
+        (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 42 : 28, sp = pt ? 19 : 14; return (Mathf.Round(W * 0.8f + i * 5 - (n - 1) * 2), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
         readonly Dictionary<JV, (int p, double t)> poses = new Dictionary<JV, (int, double)>();
         void Pose(JV m, int p, double ms) { if (B != null) poses[m] = (p, Now + ms); }
         void DrawSide()
@@ -403,7 +404,7 @@ namespace RPGAtelier
             for (int i = 0; i < n; i++)
             {
                 var m = Party[i]; var a = A(m["a"].S); string spr = a != null ? a["spr"].S : "", k = spr.StartsWith("pc:") ? spr.Substring(3).Split('#')[0] : ""; var L = SideLay(i, n);
-                int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if ((p > 0 && p < 3) || B.act == i) x -= 8; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
+                int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if (B.win > 0 && m["hp"].I > 0) { p = 2; y -= Mathf.Abs(Mathf.Sin((float)(now - B.win) / 160)) * 5; } else if ((p > 0 && p < 3) || B.act == i || B.doer == (object)m) x -= 16; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
                 var bt = k != "" && PBT.Contains(k) ? G.PC(k + "_bt") : null; var wk = k != "" ? G.PC(k) : null;
                 if (bt != null) { float hh = L.hh * 1.25f; Gfx.Img(bt, p * 160, 0, 160, 160, x - hh / 2, y - hh, hh, hh, 1, false); }
                 else if (wk != null) { float hh = L.hh * 0.9f, ww = hh * 0.75f; Gfx.Img(wk, 96, 128, 96, 128, x - ww / 2, y - hh, ww, hh, p == 4 ? 0.5f : 1, false); }
@@ -426,11 +427,71 @@ namespace RPGAtelier
             {
                 var m = Party[i]; var s = StatOf(m); float y = y0 + 5 + i * lh; bool dead = m["hp"].I <= 0; string col = dead ? "#ff7a7a" : m["hp"].I < s.hp / 4f ? "#ffd23a" : "#ffffff";
                 if (i == hi || B.act == i) Gfx.Rect(xr + 3, y - 1, wr - 6, lh, "#ffe680", 0.22f);
-                Tx(Fit(s.name, wr * 0.42f, 9), xr + 6, y, col, 9);
-                Tx($"{m["hp"].I}/{s.hp}", xr + wr * 0.8f, y, col, 9, 2); Tx(m["mp"].I.ToString(), xr + wr - 6, y, "#a8d8ff", 9, 2);
-                if (!dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, xr + wr * 0.43f, y - 1, 0); }
+                Tx(Fit(s.name, wr * 0.36f, 9), xr + 6, y, col, 9);
+                Tx($"{m["hp"].I}/{s.hp}", xr + wr * 0.6f, y, col, 9, 2); Tx(m["mp"].I.ToString(), xr + wr * 0.71f, y, "#a8d8ff", 9, 2);
+                { float g = B.atb != null && B.atb.TryGetValue(m, out var gv) ? Mathf.Min(1, (float)gv) : 0, gx = xr + wr * 0.74f, gw = wr * 0.26f - 7; Gfx.Rect(gx, y + 2, gw, 5, "#0c0c20"); Gfx.Rect(gx + 0.5f, y + 2.5f, (gw - 1) * g, 4, dead ? "#555555" : g >= 1 ? "#ffe680" : "#58b8ff"); Gfx.Frame(gx, y + 2, gw, 5, new Color(1, 1, 1, 0.6f), 0.6f); }
+                if (!dead) { var IL = StIcons(m); if (IL.Count > 0) DrawIcons(IL, xr + wr * 0.37f, y - 1, 0); }
             }
         }
+
+        // 時間ゲージ (サイドビュー): すばやさで ゲージが たまり、たまった 人から 行動する。コマンドを えらぶ あいだと 行動中は とまる (engine.js の atbLoop と おなじ)
+        const double ATB_SEC = 2.2;
+        async Task<string> AtbLoop(UIEl pw, Func<string, double, Task> say, bool canRun)
+        {
+            var G = B.atb = new Dictionary<object, double>();
+            List<object> All() { var l = new List<object>(); foreach (var m in Party) if (m["hp"].I > 0) l.Add(m); foreach (var b in B.en) if (b.hp > 0) l.Add(b); return l; }
+            double SpdOf(object x) => Math.Max(1, x is BEn be ? Math.Max(1, be.e["spd"].D) * Bm(be, "spd") : StatOf((JV)x).spd * Bm(x, "spd"));
+            double Gv(object x) => G.TryGetValue(x, out var v) ? v : 0;
+            foreach (var m in Party) G[m] = B.pre == "p" ? 1 : B.pre == "e" ? 0 : 0.2 + Rand() * 0.5;
+            foreach (var b in B.en) G[b] = B.pre == "e" ? 1 : B.pre == "p" ? 0 : Rand() * 0.4;
+            B.turn = 1; int acts = 0;
+            for (;;)
+            {
+                if (dbgWin) { foreach (var b0 in B.en) b0.hp = 0; await say("テスト: 敵を ぜんぶ たおした！", 500); return "win"; }
+                if (SIM && B.turn > 60) return "draw";
+                var L = All(); if (L.Count == 0) return "lose";
+                double avg = L.Average(SpdOf); double Rate(object x) => SpdOf(x) / avg / ATB_SEC;
+                object ready = L.FirstOrDefault(x => Gv(x) >= 1);
+                if (ready == null)
+                {
+                    if (SIM) { double need = L.Min(x => (1 - Gv(x)) / Rate(x)); foreach (var x in L) G[x] = Math.Min(1, Gv(x) + need * Rate(x)); ready = L.OrderBy(x => 1 - Gv(x)).First(); }
+                    else
+                    {
+                        B.text = ""; double last = Now;
+                        while (ready == null) { await Sleep(30); double now = Now, dt = Math.Min(0.1, (now - last) / 1000) * (fast ? 3 : 1); last = now; L = All(); foreach (var x in L) G[x] = Math.Min(1, Gv(x) + dt * Rate(x)); ready = L.FirstOrDefault(x => Gv(x) >= 1); }
+                    }
+                }
+                G[ready] = 0;
+                if (ready is JV m)
+                {
+                    int i = Party.IndexOf(m); m["guard"] = false; Act a;
+                    if (IsAuto(m)) a = new Act { t = "auto" };
+                    else { AU.SE("cursor"); B.act = i; pw.hi = i; B.text = $"{StatOf(m).name}は どうする？"; do a = await PartyCmd(m, canRun); while (a == null); B.act = -1; pw.hi = -1; }
+                    if (a.t == "run") { await say($"{Leader()}たちは にげだした！", 500); if (dbgRun || Rand() < 0.6) { AU.SE("run"); await say("うまく にげきれた！", 700); return "run"; } await say("しかし まわりこまれてしまった！", 800); }
+                    else { if (a.t == "guard") m["guard"] = true; B.doer = m; if (await AilBefore(m, say)) await DoAct(m, a, say); B.doer = null; }
+                    await AilAfter(m, say);
+                }
+                else
+                {
+                    var b = (BEn)ready; if (b.brkT > 0) await say($"{b.name}は くずれて うごけない！", 450); else if (await AilBefore(b, say)) await EnemyAct(b, say);
+                    await AilAfter(b, say);
+                }
+                await AutoTrans(say);
+                if (B.en.All(b => b.hp <= 0)) return "win";
+                if (dbgGod) foreach (var m0 in Party) if (m0["hp"].I <= 0) m0["hp"] = 1;
+                if (Party.All(x => x["hp"].I <= 0)) { if (B.sum != null) await EndSum(say); if (Party.All(x => x["hp"].I <= 0)) return "lose"; }
+                // 生きている 人数ぶん 行動したら 1ターン
+                if (++acts >= All().Count)
+                {
+                    acts = 0;
+                    if (B.sum != null && B.turn > B.sum.tn && --B.sum.t <= 0) await EndSum(say);
+                    foreach (var b in B.en) if (b.brkT > 0 && B.turn >= b.brkT && b.hp > 0) { b.brkT = 0; b.bk = b.e["brk"].I; await say($"{b.name}は たちなおった。", 450); }
+                    await BuffTick(say); await RegenTick(say); await FormTick(say); B.turn++;
+                }
+            }
+        }
+        // サイドビューの 敵は コマンドの まどに かくれないよう 少し 上に 立つ
+        int EUP => B != null && SIDE ? 30 : 0;
         Vector2 MemXY(JV m) { if (SIDE && B != null) { var L = SideLay(Party.IndexOf(m), Party.Count); return new Vector2(L.x, L.y - L.hh * 0.7f); } int n = Party.Count; var (w, x0) = PwLay(n, true); int i = Party.IndexOf(m); return new Vector2(x0 + i * w + w / 2, 23); }
         static void DotLine(float x0, float y0, float x1, float y1, float k, string col, float sz = 2)
         {
@@ -462,9 +523,9 @@ namespace RPGAtelier
         void LayoutEn()
         {
             // たて長の 画面では 足もとを さげて 敵を 大きく する (engine.js の layoutEn と おなじ)
-            float AW = SIDE ? Mathf.Round(W * (BPort ? 0.56f : 0.6f)) : W; int n = B.en.Count; float ek = BPort ? 1.4f : 1; float Sz0(BEn b) => (b.e["big"].B ? 80 : n > 3 ? 48 : 64) * ek;
+            float AW = SIDE ? Mathf.Round(W * (BPort ? 0.56f : 0.6f)) : W; int n = B.en.Count; float ek = (BPort ? 1.4f : 1) * (SIDE ? 0.62f : 1); float Sz0(BEn b) => (b.e["big"].B ? 80 : n > 3 ? 48 : 64) * ek;
             float fit = Math.Min(1f, (AW - 8) / (B.en.Sum(Sz0) + (n - 1) * 4)); float Sz(BEn b) => Mathf.Round(Sz0(b) * fit);
-            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (AW - totalW) / 2; int fy = BFY;
+            float totalW = B.en.Sum(Sz) + (n - 1) * 4, xx = (AW - totalW) / 2; int fy = BFY - EUP;
             foreach (var b in B.en) { float w = Sz(b); b.x = xx + w / 2; b.w = w; b.cy = fy - w / 2; xx += w + 4; }
         }
         // ボスの 第2形態: HPが へったら (0%なら たおしたら) べつの 敵に すがたを かえる。おなじ 敵には 1回だけ (engine.js の formChg と おなじ)
