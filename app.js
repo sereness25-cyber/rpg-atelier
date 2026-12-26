@@ -257,3 +257,24 @@ addEventListener('DOMContentLoaded', () => {
   document.addEventListener('contextmenu', e => { if (e.target.closest('img, canvas, .scell, .exb, #tabMap')) e.preventDefault(); });
   document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('#tabMap') && !e.target.closest('input, textarea, select')) e.preventDefault(); });
 });
+
+// 左右スワイプで タブを きりかえる: 指を おいた ところに いちばん 近い タブの 列 (入力画面の 小さな タブ・設定の タブ・データの しゅるい) を うごかし、
+// はしまで いったら 下の「マップ・データ・設定」へ。マップの 絵・パレット・道具・スライダー・横に スクロールする 列の 上では なにも しない
+(() => {
+  const STRIP = '.ftabs, #ptabs, #dseg', NOSW = '#mapCv, .gcv, #ppCv, #loupe, input[type=range], textarea, select, #mapWrap, #palette, #tools, #pcats, .ftabs, #ptabs, .etabs, .gchips, .chips, .evchips, .ptabs';
+  const vis = el => !!el && el.offsetParent !== null;
+  const btns = s => [...s.querySelectorAll('button')].filter(b => vis(b) && !b.classList.contains('add') && !b.disabled);
+  // 指の 下から 上の 要素へ たどって、いちばん 近い タブの 列を さがす (おなじ 高さに いくつか あれば 指より 前に ある さいごの 列)
+  const stripFor = (t, stop) => { for (let el = t; el && el !== stop.parentElement; el = el.parentElement) { const L = [...el.querySelectorAll(STRIP)].filter(s => vis(s) && btns(s).length > 1 && !s.contains(t)); const pre = L.filter(s => s.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); if (pre.length) return pre[pre.length - 1]; if (L.length) return L[0]; if (el === stop) break; } return null; };
+  const step = (s, d) => { const B = btns(s), i = B.findIndex(b => b.classList.contains('on')), j = (i < 0 ? 0 : i) + d; if (j < 0 || j >= B.length) return false; B[j].click(); B[j].scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; };
+  let s0 = null;
+  document.addEventListener('touchstart', e => { s0 = null; if (e.touches.length !== 1) return; const t = e.target; if (!(t instanceof Element) || t.closest(NOSW) || t.isContentEditable || (t.tagName === 'INPUT' && t.type !== 'checkbox')) return;
+    const ed = $('#edit'); if (!ed || ed.classList.contains('hide')) return; const sh = [...document.querySelectorAll('#sheets .sheetBg')].pop(); if (sh ? !sh.contains(t) : !ed.contains(t)) return;
+    s0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), el: t, sh }; }, { passive: true });
+  document.addEventListener('touchend', e => { const s = s0; s0 = null; if (!s || !e.changedTouches.length) return; const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - s.t > 700) return; if (window.getSelection && String(getSelection()).length) return;
+    const d = dx < 0 ? 1 : -1;
+    if (s.sh) { const st = stripFor(s.el, $('.sheet', s.sh) || s.sh); if (st) step(st, d); return; }
+    const sec = s.el.closest('#edit .tab'), st = sec && stripFor(s.el, sec); if (st && step(st, d)) return;
+    const main = $('.etabs'); if (main) step(main, d); }, { passive: true });
+})();
