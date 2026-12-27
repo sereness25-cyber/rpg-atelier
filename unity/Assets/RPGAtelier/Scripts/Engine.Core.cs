@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — ゲームを動かすところ (engine.js を C# に うつしたもの)
+// RPGスタジオ for Unity — ゲームを動かすところ (engine.js を C# に うつしたもの)
 // 1/4: 待つしくみ・入力・データの計算・マップ・イベントの命令
 using System;
 using System.Collections.Generic;

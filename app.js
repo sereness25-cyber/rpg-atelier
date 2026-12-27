@@ -1,5 +1,5 @@
 'use strict';
-/* RPGアトリエ: ホーム・保存・プレイ画面・共通の部品 */
+/* RPGスタジオ: ホーム・保存・プレイ画面・共通の部品 */
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -17,19 +17,19 @@ addEventListener('resize', fitH); fitH();
 let toastT = 0;
 const toast = s => { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); };
 const sheet = ({ title = '', body = '', full = false, onClose, foot = '' }) => {
-  const el = h(`<div class="sheetBg"><div class="sheet ${full ? 'full' : ''}"><div class="shHead"><b>${esc(title)}</b><button class="shX" aria-label="とじる">✕</button></div><div class="shBody"></div>${foot ? `<div class="shFoot">${foot}</div>` : ''}</div></div>`);
+  const el = h(`<div class="sheetBg"><div class="sheet ${full ? 'full' : ''}"><div class="shHead"><b>${esc(title)}</b><button class="shX" aria-label="閉じる">✕</button></div><div class="shBody"></div>${foot ? `<div class="shFoot">${foot}</div>` : ''}</div></div>`);
   const b = $('.shBody', el); if (typeof body === 'string') b.innerHTML = body; else b.append(body);
   const close = () => { if (!el.isConnected) return; el.classList.remove('on'); setTimeout(() => el.remove(), 180); onClose && onClose(); };
   $('.shX', el).onclick = close; el.addEventListener('pointerdown', e => { if (e.target === el) el.dataset.down = 1; }); el.addEventListener('click', e => { if (e.target === el && el.dataset.down) close(); delete el.dataset.down; });
   $('#sheets').append(el); requestAnimationFrame(() => el.classList.add('on'));
   el.close = close; el.body = b; return el;
 };
-const ask = (text, yes = 'はい', no = 'やめる', danger) => new Promise(ok => {
+const ask = (text, yes = 'はい', no = 'キャンセル', danger) => new Promise(ok => {
   const s = sheet({ title: '', body: `<p class="askT">${esc(text)}</p><div class="row2"><button class="btn" data-v="0">${esc(no)}</button><button class="btn ${danger ? 'danger' : 'pri'}" data-v="1">${esc(yes)}</button></div>`, onClose: () => ok(false) });
   $$('[data-v]', s).forEach(b => (b.onclick = () => { const v = b.dataset.v === '1'; s.onclose = null; ok(v); s.close(); }));
 });
 const prompt2 = (title, val = '') => new Promise(ok => {
-  let done = false; const s = sheet({ title, body: `<input class="inp" id="pIn" value="${esc(val)}"><div class="row2"><button class="btn" data-v="0">やめる</button><button class="btn pri" data-v="1">OK</button></div>`, onClose: () => { if (!done) ok(null); } });
+  let done = false; const s = sheet({ title, body: `<input class="inp" id="pIn" value="${esc(val)}"><div class="row2"><button class="btn" data-v="0">キャンセル</button><button class="btn pri" data-v="1">OK</button></div>`, onClose: () => { if (!done) ok(null); } });
   const i = $('#pIn', s); setTimeout(() => i.focus(), 200);
   $$('[data-v]', s).forEach(b => (b.onclick = () => { done = true; ok(b.dataset.v === '1' ? i.value : null); s.close(); }));
 });
@@ -41,7 +41,7 @@ const shareOrDownload = async (name, blob) => {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   download(name, blob);
 };
-const ago = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'いま' : d < 3600 ? Math.floor(d / 60) + '分まえ' : d < 86400 ? Math.floor(d / 3600) + '時間まえ' : Math.floor(d / 86400) + '日まえ'; };
+const ago = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'たった今' : d < 3600 ? Math.floor(d / 60) + '分前' : d < 86400 ? Math.floor(d / 3600) + '時間前' : Math.floor(d / 86400) + '日前'; };
 
 /* ---------- 保存(IndexedDB) ---------- */
 const DB = (() => {
@@ -63,7 +63,7 @@ const saveSoon = P => { clearTimeout(saveT); saveT = setTimeout(() => { DB.put(P
 /* ---------- 自動バックアップ: 10分に 1回 と、あぶない そうさの まえに 写しを とる (ゲームごとに 20こまで) ---------- */
 const Backup = {
   KEEP: 20, GAP: 10 * 60 * 1000, last: {},
-  WHY: { auto: '🕘 じどう', open: '📂 ひらいたとき', before: '⚠️ そうさの まえ', restore: '↩️ もどす まえ' },
+  WHY: { auto: '🕘 自動', open: '📂 開いたとき', before: '⚠️ 操作の前', restore: '↩️ 復元の前' },
   async list(pid) { try { return (await DB.tx('readonly', s => s.getAll(), 'b')).filter(b => b.pid === pid).sort((a, b) => b.t - a.t); } catch { return []; } },
   async snap(p, why = 'auto', note = '') {
     if (!p || !p.id) return; const now = Date.now();
@@ -77,14 +77,14 @@ const Backup = {
   async sheet(p, after) {
     const L = await Backup.list(p.id), kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1000)) + 'KB';
     const tm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-    const s = sheet({ title: '🕘 バックアップから もどす', body: `<p class="note">へんしゅう ちゅうに 10分ごと と、まとめて 置きかえ・マップを けす などの まえに、じどうで 写しを とっています (さいきんの ${Backup.KEEP}こ)。この 端末の 中だけに あるので、だいじな ゲームは「ファイルに 書き出す」でも のこしてね。</p>
-      <div class="flist">${L.map((b, i) => `<div class="frow bkrow"><small>${Backup.WHY[b.why] || b.why}${b.note ? '・' + esc(b.note) : ''}</small><span><b>${tm(b.t)}</b> (${ago(b.t)})・マップ ${b.maps}・${kb(b.size)}</span><div class="bkb"><button class="btn sm pri" data-r="${i}">↩️ この ときに もどす</button><button class="btn sm" data-c="${i}">⧉ べつの ゲームで ひらく</button></div></div>`).join('') || '<p class="note">まだ バックアップは ありません。へんしゅう すると じどうで できます。</p>'}</div>` });
+    const s = sheet({ title: '🕘 バックアップから復元', body: `<p class="note">編集中は10分ごとに、また一括置換やマップの削除などの操作の前に、自動でバックアップを作成しています(最新 ${Backup.KEEP}件)。バックアップはこの端末にのみ保存されるため、大切なゲームは「ファイルに書き出す」でも保存してください。</p>
+      <div class="flist">${L.map((b, i) => `<div class="frow bkrow"><small>${Backup.WHY[b.why] || b.why}${b.note ? '・' + esc(b.note) : ''}</small><span><b>${tm(b.t)}</b> (${ago(b.t)})・マップ ${b.maps}・${kb(b.size)}</span><div class="bkb"><button class="btn sm pri" data-r="${i}">↩️ この時点に戻す</button><button class="btn sm" data-c="${i}">⧉ 別のゲームとして開く</button></div></div>`).join('') || '<p class="note">バックアップはまだありません。編集すると自動で作成されます。</p>'}</div>` });
     $$('[data-r]', s).forEach(b => b.onclick = async () => {
-      const x = L[+b.dataset.r]; if (!(await ask(`${tm(x.t)} の じょうたいに もどしますか？ いまの じょうたいも バックアップに のこします。`, 'もどす'))) return;
+      const x = L[+b.dataset.r]; if (!(await ask(`${tm(x.t)} の状態に戻しますか？ 現在の状態もバックアップに残ります。`, '元に戻す'))) return;
       clearTimeout(saveT); const cur = (typeof Editor !== 'undefined' && Editor.P && Editor.P.id === p.id) ? Editor.P : (await DB.get(p.id)) || p; await Backup.snap(cur, 'restore');
-      const q = fixProject(JSON.parse(x.data)); q.id = p.id; await DB.put(q); s.close(); toast('もどしました'); after && after(q);
+      const q = fixProject(JSON.parse(x.data)); q.id = p.id; await DB.put(q); s.close(); toast('復元しました'); after && after(q);
     });
-    $$('[data-c]', s).forEach(b => b.onclick = async () => { const x = L[+b.dataset.c], q = fixProject(JSON.parse(x.data)); q.id = uid(); q.name = (q.name || 'ゲーム') + ` (${tm(x.t)})`; await DB.put(q); s.close(); toast('べつの ゲームとして ふやしました'); after && after(null); });
+    $$('[data-c]', s).forEach(b => b.onclick = async () => { const x = L[+b.dataset.c], q = fixProject(JSON.parse(x.data)); q.id = uid(); q.name = (q.name || 'ゲーム') + ` (${tm(x.t)})`; await DB.put(q); s.close(); toast('別のゲームとして複製しました'); after && after(null); });
   },
 };
 
@@ -110,10 +110,10 @@ const fixProject = p => {   // ふるい・こわれたデータでも うごく
 const Home = {
   async show() {
     showScr('home'); const L = (await DB.all()).sort((a, b) => b.updated - a.updated), box = $('#plist');
-    box.innerHTML = L.length ? '' : `<div class="empty"><div class="emBig">🗡️</div><p>まだ ゲームが ありません。<br>「＋ あたらしく作る」から はじめよう！<br>サンプルゲームから 作るのが おすすめです。</p></div>`;
+    box.innerHTML = L.length ? '' : `<div class="empty"><div class="emBig">🗡️</div><p>ゲームがまだありません。<br>「＋ 新規作成」から始めましょう。<br>はじめての方は、サンプルゲームから作るのがおすすめです。</p></div>`;
     for (const p of L) {
       const m = p.maps.find(m => m.id === p.start.map) || p.maps[0];
-      const card = h(`<div class="pcard"><canvas class="pthumb" width="120" height="88"></canvas><div class="pinfo"><b>${esc(p.name)}</b><small>マップ ${p.maps.length}・${ago(p.updated)}</small>${Date.now() - (p.savedFile || p.made || 0) > 7 * 864e5 && p.updated - (p.savedFile || 0) > 864e5 ? `<small class="bknote" data-a="save">💾 しばらく ファイルに のこして いません (タップで 書き出す)</small>` : ''}<div class="pbtns"><button class="btn pri sm" data-a="play">▶ あそぶ</button><button class="btn sm" data-a="edit">✏️ つくる</button><button class="btn sm ic" data-a="more">…</button></div></div></div>`);
+      const card = h(`<div class="pcard"><canvas class="pthumb" width="120" height="88"></canvas><div class="pinfo"><b>${esc(p.name)}</b><small>マップ ${p.maps.length}・${ago(p.updated)}</small>${Date.now() - (p.savedFile || p.made || 0) > 7 * 864e5 && p.updated - (p.savedFile || 0) > 864e5 ? `<small class="bknote" data-a="save">💾 しばらくファイルに書き出していません(タップで書き出し)</small>` : ''}<div class="pbtns"><button class="btn pri sm" data-a="play">▶ 遊ぶ</button><button class="btn sm" data-a="edit">✏️ 編集</button><button class="btn sm ic" data-a="more">…</button></div></div></div>`);
       Home.thumb($('canvas', card), p, m);
       card.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return Editor.open(p); if (a.dataset.a === 'play') Play.open(p, {}); if (a.dataset.a === 'edit') Editor.open(p); if (a.dataset.a === 'more') Home.more(p); if (a.dataset.a === 'save') Exporter.json(p); };
       box.append(card);
@@ -126,7 +126,7 @@ const Home = {
     c.imageSmoothingEnabled = false; c.drawImage(b, 0, 0, 120, 88);
   },
   newSheet() {
-    const s = sheet({ title: 'あたらしく作る', body: `<div class="bigChoice"><button class="choice" data-k="sample"><span>🏰</span><b>サンプルゲームから</b><small>村・草原・洞くつ・ボスまで 入った 遊べるゲーム。20人の 仲間 (4人で 出発、16人は 村で なかまに なる)、サイドビュー戦闘。いじって おぼえよう</small></button><button class="choice" data-k="old"><span>📜</span><b>まえの サンプル</b><small>3人旅・正面から 見る 戦闘の、もとの サンプルゲーム</small></button><button class="choice" data-k="blank"><span>📄</span><b>まっさらから</b><small>草原だけの マップから 自由に作る</small></button><button class="choice" data-k="file"><span>📥</span><b>ファイルを読みこむ</b><small>書き出した .rpg.json を ひらく</small></button></div>` });
+    const s = sheet({ title: '新規作成', body: `<div class="bigChoice"><button class="choice" data-k="sample"><span>🏰</span><b>サンプルゲームから作る</b><small>村・草原・洞くつ・ボス戦まで入った、すぐ遊べるゲームです。仲間20人(4人で出発し、16人は村で仲間になります)、サイドビュー戦闘。改造しながら使い方を覚えられます。</small></button><button class="choice" data-k="old"><span>📜</span><b>以前のサンプル</b><small>3人パーティ・フロントビュー戦闘の、以前のサンプルゲーム</small></button><button class="choice" data-k="blank"><span>📄</span><b>白紙から作る</b><small>草原だけのマップから自由に作成します</small></button><button class="choice" data-k="file"><span>📥</span><b>ファイルを読み込む</b><small>書き出した .rpg.json を開きます</small></button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); let p;
       if (b.dataset.k === 'sample') p = tenProject();
@@ -138,11 +138,11 @@ const Home = {
   },
   async importFile() {
     const f = await pickFile('.json,application/json,text/plain,.html'); if (!f) return null;
-    try { let t = await f.text(); const m = t.match(/<script id="gameData" type="application\/json">([\s\S]*?)<\/script>/); if (m) t = m[1].replace(/<\\\//g, '</'); const p = fixProject(JSON.parse(t)); delete p._tiles; delete p._export; delete p.pcData; const old = p.id ? await DB.get(p.id) : null; let upd = false; if (old) { upd = await ask(`「${old.name}」と おなじ ゲームです。このファイルで 上書きして 更新しますか？ (この端末で 変えたところは きえます)`, '上書きして 更新', 'べつに 追加'); if (!upd) p.id = uid(); } else if (!p.id) p.id = uid(); toast(upd ? '更新しました' : '読みこみました'); return p; }
-    catch (e) { toast('このファイルは 読みこめませんでした'); return null; }
+    try { let t = await f.text(); const m = t.match(/<script id="gameData" type="application\/json">([\s\S]*?)<\/script>/); if (m) t = m[1].replace(/<\\\//g, '</'); const p = fixProject(JSON.parse(t)); delete p._tiles; delete p._export; delete p.pcData; const old = p.id ? await DB.get(p.id) : null; let upd = false; if (old) { upd = await ask(`「${old.name}」と同じゲームです。このファイルで上書きして更新しますか？(この端末で変更した内容は失われます)`, '上書きして更新', '別のゲームとして追加'); if (!upd) p.id = uid(); } else if (!p.id) p.id = uid(); toast(upd ? '更新しました' : '読み込みました'); return p; }
+    catch (e) { toast('このファイルは読み込めませんでした'); return null; }
   },
   more(p) {
-    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送ると、ブラウザだけで遊べます</small></button><button class="li" data-k="app">📲 スマホアプリの形で書き出す (.zip)<small>ネットに おくと、リンクを ひらくだけで 遊べて、ホーム画面に アイコンで おけます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で 遊べる形にします</small></button><button class="li" data-k="unitykit">🧰 Unity用セットをダウンロード<small>はじめに 1回だけ。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 作りかけを書き出す (.rpg.json)<small>べつの端末の RPGアトリエで つづきを作れます</small></button><button class="li" data-k="dup">📄 コピーを作る</button><button class="li" data-k="ren">✏️ 名前をかえる</button><button class="li" data-k="bk">🕘 バックアップから もどす<small>じどうで とった 写しから もとに もどせます</small></button><button class="li danger" data-k="del">🗑 けす</button></div>` });
+    const s = sheet({ title: p.name, body: `<div class="list"><button class="li" data-k="html">📱 遊べるファイルで書き出す<small>家族のスマホに送れば、ブラウザだけで遊べます</small></button><button class="li" data-k="app">📲 スマホアプリの形で書き出す (.zip)<small>Webに置くと、リンクを開くだけで遊べ、ホーム画面にアイコンを追加できます</small></button><button class="li" data-k="unity">🎮 Unity用に書き出す (.zip)<small>パソコンの Unity で遊べる形式にします</small></button><button class="li" data-k="unitykit">🧰 Unity用キットをダウンロード<small>最初に1回だけ必要です。Unity のプロジェクトに入れて使います</small></button><button class="li" data-k="json">💾 編集データを書き出す (.rpg.json)<small>別の端末の RPGスタジオで続きを編集できます</small></button><button class="li" data-k="dup">📄 複製する</button><button class="li" data-k="ren">✏️ 名前を変更</button><button class="li" data-k="bk">🕘 バックアップから復元<small>自動で作成したバックアップから復元できます</small></button><button class="li danger" data-k="del">🗑 削除</button></div>` });
     $$('[data-k]', s).forEach(b => (b.onclick = async () => {
       s.close(); const k = b.dataset.k;
       if (k === 'html') Exporter.html(p);
@@ -153,7 +153,7 @@ const Home = {
       if (k === 'bk') Backup.sheet(p, () => Home.show());
       if (k === 'dup') { const q = clone(p); q.id = uid(); q.name += ' のコピー'; await DB.put(q); Home.show(); }
       if (k === 'ren') { const n = await prompt2('ゲームの名前', p.name); if (n && n.trim()) { p.name = n.trim(); await DB.put(p); Home.show(); } }
-      if (k === 'del') { if (await ask(`「${p.name}」を けしますか？ もとに もどせません。`, 'けす', 'やめる', true)) { await DB.del(p.id); Home.show(); } }
+      if (k === 'del') { if (await ask(`「${p.name}」を削除しますか？ この操作は元に戻せません。`, '消しゴム', 'キャンセル', true)) { await DB.del(p.id); Home.show(); } }
     }));
   },
 };
@@ -162,24 +162,24 @@ const Home = {
 const Exporter = {
   json(p) { p.savedFile = Date.now(); DB.put(p); if (typeof Guide !== 'undefined') Guide.mark('export'); shareOrDownload(`${p.name}.rpg.json`, new Blob([JSON.stringify(p)], { type: 'application/json' })); },
   async html(p) {
-    toast('じゅんびちゅう…');
+    toast('準備中…');
     if (typeof Guide !== 'undefined') Guide.mark('export');
     try { const html = await Exporter.page(p, false); shareOrDownload(`${p.title.name || p.name}.html`, new Blob([html], { type: 'text/html' })); }
-    catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
+    catch (err) { console.error(err); toast('書き出しに失敗しました'); }
   },
   // スマホアプリの形 (PWA): index.html + manifest + sw.js + アイコン
   async app(p) {
-    toast('じゅんびちゅう…');
+    toast('準備中…');
     try {
       const name = p.title.name || p.name, html = await Exporter.page(p, true), enc = new TextEncoder(), png = c => new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/png'));
       const orient = p.orient === 'port' ? 'portrait' : p.orient === 'land' ? 'landscape' : 'any', bg = (p.appIcon || {}).bg || '#4a6cd4';
       const man = { name, short_name: name.slice(0, 12), start_url: './', scope: './', display: 'fullscreen', orientation: orient, background_color: '#000000', theme_color: bg, icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
       const ver = Date.now().toString(36), sw = `const C='game-${ver}';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'])))});self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});`;
-      const how = `「${name}」を スマホアプリの形で 遊ぶ ほうほう\n\n1. この zip を ひらいて、中の ファイルを ぜんぶ ネットの ばしょに おきます。\n   れい: GitHub Pages / Netlify Drop (https://app.netlify.com/drop に フォルダを ドラッグ) など\n2. できた リンク (https://〜/) を 家族や ともだちに おくります。\n3. スマホで リンクを ひらくと、すぐ 遊べます。\n   ・iPhone: 共有ボタン →「ホーム画面に追加」\n   ・Android: メニュー →「ホーム画面に追加」/「アプリを インストール」\n   ホーム画面の アイコンから ひらくと、ぜんがめんで 遊べます。いちど ひらけば、電波が なくても 遊べます。\n\n※ index.html を ダブルクリックするだけでも 遊べますが、ホーム画面に おくには ネットに おく ひつようが あります。\n`;
+      const how = `「${name}」をスマホアプリとして遊ぶ方法\n\n1. この zip を展開し、中のファイルをすべて Web サーバーに置きます。\n   例: GitHub Pages / Netlify Drop (https://app.netlify.com/drop にフォルダをドラッグ) など\n2. 公開されたリンク (https://〜/) を家族や友だちに送ります。\n3. スマホでリンクを開くと、すぐに遊べます。\n   ・iPhone: 共有ボタン →「ホーム画面に追加」\n   ・Android: メニュー →「ホーム画面に追加」/「アプリをインストール」\n   ホーム画面のアイコンから開くと、全画面で遊べます。一度開けば、オフラインでも遊べます。\n\n※ index.html をダブルクリックするだけでも遊べますが、ホーム画面に追加するには Web に置く必要があります。\n`;
       await appIconLoad(p);
-      const files = [{ name: 'index.html', data: enc.encode(html) }, { name: 'manifest.webmanifest', data: enc.encode(JSON.stringify(man, null, 1)) }, { name: 'sw.js', data: enc.encode(sw) }, { name: 'icon-192.png', data: await png(drawAppIcon(p, 192)) }, { name: 'icon-512.png', data: await png(drawAppIcon(p, 512)) }, { name: 'icon-180.png', data: await png(drawAppIcon(p, 180)) }, { name: 'あそびかた.txt', data: enc.encode(how) }];
+      const files = [{ name: 'index.html', data: enc.encode(html) }, { name: 'manifest.webmanifest', data: enc.encode(JSON.stringify(man, null, 1)) }, { name: 'sw.js', data: enc.encode(sw) }, { name: 'icon-192.png', data: await png(drawAppIcon(p, 192)) }, { name: 'icon-512.png', data: await png(drawAppIcon(p, 512)) }, { name: 'icon-180.png', data: await png(drawAppIcon(p, 180)) }, { name: '遊び方.txt', data: enc.encode(how) }];
       shareOrDownload(`${name}_app.zip`, UnityExport.zip(files));
-    } catch (err) { console.error(err); toast('書き出しに しっぱいしました'); }
+    } catch (err) { console.error(err); toast('書き出しに失敗しました'); }
   },
   async page(p, app) {
     {
@@ -206,7 +206,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="おわる">✕</button><button id="playDbg" aria-label="テストの べんり画面">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・もどる">≡</button><div id="stick"><i></i></div><div id="playHint">A=しらべる・けってい　B=メニュー・もどる</div></div>`;
+<button id="playX" aria-label="終了">✕</button><button id="playDbg" aria-label="テスト用ツール">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・戻る">≡</button><div id="stick"><i></i></div><div id="playHint">A=調べる・決定　B=メニュー・戻る</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));

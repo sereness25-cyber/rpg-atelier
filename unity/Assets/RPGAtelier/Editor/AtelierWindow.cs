@@ -1,5 +1,5 @@
-// RPGアトリエ for Unity — Unity の中で ゲームを作る エディタ
-// メニュー「RPGアトリエ → エディタを ひらく」
+// RPGスタジオ for Unity — Unity の中で ゲームを作る エディタ
+// メニュー「RPGスタジオ → エディタを ひらく」
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,18 +12,18 @@ namespace RPGAtelier.Tools
 {
     public partial class AtelierWindow : EditorWindow
     {
-        [MenuItem("RPGアトリエ/エディタを ひらく %#r")]
+        [MenuItem("RPGスタジオ/エディタを ひらく %#r")]
         public static void Open()
         {
             var w = GetWindow<AtelierWindow>();
-            w.titleContent = new GUIContent("RPGアトリエ"); w.minSize = new Vector2(980, 600); w.Show();
+            w.titleContent = new GUIContent("RPGスタジオ"); w.minSize = new Vector2(980, 600); w.Show();
         }
-        [MenuItem("RPGアトリエ/ゲームの フォルダを ひらく")]
+        [MenuItem("RPGスタジオ/ゲームの フォルダを ひらく")]
         static void OpenFolder() { Directory.CreateDirectory(GameData.GamesRoot); EditorUtility.RevealInFinder(GameData.GamesRoot); }
 
         // ---------- イラストのキャラ (はじめに 1回 ダウンロード) ----------
         const string CHARS_URL = "https://sereness25-cyber.github.io/rpg-atelier/chars/";
-        [MenuItem("RPGアトリエ/イラストのキャラを ダウンロード")]
+        [MenuItem("RPGスタジオ/イラストのキャラを ダウンロード")]
         static void DownloadCharsMenu() => DownloadChars(true);
         // 絵が 新しく なったとき (charsVer が かわったとき) は charsUpd の 絵も ダウンロードしなおす
         static string CharsVerFile => Path.Combine(GameData.CharsRoot, "chars_ver.txt");
@@ -43,7 +43,7 @@ namespace RPGAtelier.Tools
             {
                 for (int i = 0; i < need.Count; i++)
                 {
-                    if (EditorUtility.DisplayCancelableProgressBar("RPGアトリエ", $"イラストのキャラを ダウンロードちゅう… ({i + 1}/{need.Count})", i / (float)need.Count)) break;
+                    if (EditorUtility.DisplayCancelableProgressBar("RPGスタジオ", $"イラストのキャラを ダウンロードちゅう… ({i + 1}/{need.Count})", i / (float)need.Count)) break;
                     using (var req = UnityWebRequest.Get(CHARS_URL + need[i] + ".png"))
                     {
                         var op = req.SendWebRequest(); while (!op.isDone) System.Threading.Thread.Sleep(5);
@@ -54,14 +54,14 @@ namespace RPGAtelier.Tools
             finally { EditorUtility.ClearProgressBar(); }
             if (ok == need.Count) File.WriteAllText(CharsVerFile, L("charsVer").S);
             AssetDatabase.Refresh();
-            EditorUtility.DisplayDialog("RPGアトリエ", ok == need.Count ? "ダウンロードできました！" : $"{ok}/{need.Count} こ ダウンロードできました。インターネットを たしかめて、メニュー「RPGアトリエ → イラストのキャラを ダウンロード」で もういちど。", "OK");
+            EditorUtility.DisplayDialog("RPGスタジオ", ok == need.Count ? "ダウンロードできました！" : $"{ok}/{need.Count} こ ダウンロードできました。インターネットを たしかめて、メニュー「RPGスタジオ → イラストのキャラを ダウンロード」で もういちど。", "OK");
         }
         void AskChars()
         {
             if (SessionState.GetBool("RPGAtelier.askedChars", false)) return;
             SessionState.SetBool("RPGAtelier.askedChars", true);
             int miss = MissingChars(); if (miss == 0) return;
-            if (EditorUtility.DisplayDialog("RPGアトリエ", (CharsOld && Directory.Exists(GameData.CharsRoot) && Directory.GetFiles(GameData.CharsRoot, "*.png").Length > 0 ? $"イラストのキャラの 新しい絵 ({miss}まい) が あります。\nいま ダウンロードしますか？" : $"イラストのキャラ ({miss}まい・やく18MB) が まだ ありません。\nいま ダウンロードしますか？ (はじめに 1回だけ)"), "ダウンロード", "あとで")) DownloadChars(false);
+            if (EditorUtility.DisplayDialog("RPGスタジオ", (CharsOld && Directory.Exists(GameData.CharsRoot) && Directory.GetFiles(GameData.CharsRoot, "*.png").Length > 0 ? $"イラストのキャラの 新しい絵 ({miss}まい) が あります。\nいま ダウンロードしますか？" : $"イラストのキャラ ({miss}まい・やく18MB) が まだ ありません。\nいま ダウンロードしますか？ (はじめに 1回だけ)"), "ダウンロード", "あとで")) DownloadChars(false);
         }
 
         // ---------- 定義 (Webアプリと おなじ) ----------
@@ -89,14 +89,14 @@ namespace RPGAtelier.Tools
         Vector2 sc0, sc1, sc2, sc3;
 
         void OnEnable() { RefreshGames(); if (games.Count > 0 && G == null) LoadGame(0); EditorApplication.delayCall += AskChars; }
-        void OnDisable() { if (editWin != null) { editWin.ev = null; editWin.Close(); } if (dirty && P != null && EditorUtility.DisplayDialog("RPGアトリエ", "保存していない変更があります。保存しますか？", "保存する", "保存しない")) Save(); }
+        void OnDisable() { if (editWin != null) { editWin.ev = null; editWin.Close(); } if (dirty && P != null && EditorUtility.DisplayDialog("RPGスタジオ", "保存していない変更があります。保存しますか？", "保存する", "保存しない")) Save(); }
 
         void RefreshGames() { games = GameData.FindGames(); titles = games.Select(GameData.PeekTitle).ToArray(); }
         void LoadGame(int i)
         {
             if (i < 0 || i >= games.Count) return;
             try { if (editWin != null) { editWin.ev = null; editWin.Close(); } G = GameData.Load(games[i]); P = G.P; gi = i; dirty = false; mi = 0; selEv = null; selCmd = null; undo.Clear(); Fix(); gSig = null; GuideWatch(); Backup("open"); }
-            catch (Exception e) { Debug.LogException(e); EditorUtility.DisplayDialog("RPGアトリエ", "読みこめませんでした:\n" + e.Message, "OK"); }
+            catch (Exception e) { Debug.LogException(e); EditorUtility.DisplayDialog("RPGスタジオ", "読みこめませんでした:\n" + e.Message, "OK"); }
         }
         // たりない項目を 足しておく
         void Fix()
@@ -137,7 +137,7 @@ namespace RPGAtelier.Tools
             GuideFirst(); GuidePanel();
             if (P == null)
             {
-                EditorGUILayout.HelpBox("ゲームが ありません。\nRPGアトリエ (Webアプリ) で「Unity用に書き出す」をして、zip の中のフォルダを Assets/StreamingAssets/Games/ に入れてください。\nまたは 上の「Webの .rpg.json を読みこむ」も使えます。", MessageType.Info);
+                EditorGUILayout.HelpBox("ゲームが ありません。\nRPGスタジオ (Webアプリ) で「Unity用に書き出す」をして、zip の中のフォルダを Assets/StreamingAssets/Games/ に入れてください。\nまたは 上の「Webの .rpg.json を読みこむ」も使えます。", MessageType.Info);
             }
             else
             {
@@ -159,7 +159,7 @@ namespace RPGAtelier.Tools
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
             int ni = EditorGUILayout.Popup(gi, titles, EditorStyles.toolbarPopup, GUILayout.Width(220));
-            if (ni != gi) Do(() => { if (!dirty || EditorUtility.DisplayDialog("RPGアトリエ", "保存していない変更があります。すてて べつのゲームを ひらきますか？", "ひらく", "やめる")) LoadGame(ni); });
+            if (ni != gi) Do(() => { if (!dirty || EditorUtility.DisplayDialog("RPGスタジオ", "保存していない変更があります。すてて べつのゲームを ひらきますか？", "ひらく", "やめる")) LoadGame(ni); });
             if (GUILayout.Button("↻", EditorStyles.toolbarButton, GUILayout.Width(24))) Do(RefreshGames);
             GUI.enabled = P != null;
             if (GUILayout.Button(dirty ? "💾 保存 *" : "💾 保存", EditorStyles.toolbarButton, GUILayout.Width(70))) Do(Save);
@@ -186,7 +186,7 @@ namespace RPGAtelier.Tools
         void TestPlay(string map, int x, int y)
         {
             if (P == null) return;
-            if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGアトリエ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
+            if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGスタジオ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
             Save();
             TestPlayAt(map != null ? $"{map},{x},{y}" : "");
         }
@@ -194,7 +194,7 @@ namespace RPGAtelier.Tools
         {
             if (P == null) return;
             GMark("test");
-            if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGアトリエ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
+            if (EditorApplication.isPlaying) { EditorUtility.DisplayDialog("RPGスタジオ", "いま 動いています。▶ を押して とめてから もういちど。", "OK"); return; }
             Save();
             PlayerPrefs.SetString("RPGAtelier.play", G.dir); PlayerPrefs.SetString("RPGAtelier.at", at); PlayerPrefs.Save();
             EditorApplication.isPlaying = true;
@@ -244,15 +244,15 @@ namespace RPGAtelier.Tools
         {
             var path = EditorUtility.OpenFilePanel("Webの .rpg.json を読みこむ", "", "json"); if (string.IsNullOrEmpty(path)) return;
             var tmpl = G != null ? G.dir : games.FirstOrDefault();
-            if (tmpl == null) { EditorUtility.DisplayDialog("RPGアトリエ", "さきに おためしゲーム (rpg_sample) を Games フォルダに 入れてください。タイルの絵を そこから使います。", "OK"); return; }
-            JV q; try { q = JV.Parse(File.ReadAllText(path)); } catch (Exception e) { EditorUtility.DisplayDialog("RPGアトリエ", "読みこめませんでした: " + e.Message, "OK"); return; }
-            if (!q["maps"].IsArr) { EditorUtility.DisplayDialog("RPGアトリエ", "RPGアトリエの ゲームファイルでは ないようです。", "OK"); return; }
+            if (tmpl == null) { EditorUtility.DisplayDialog("RPGスタジオ", "さきに おためしゲーム (rpg_sample) を Games フォルダに 入れてください。タイルの絵を そこから使います。", "OK"); return; }
+            JV q; try { q = JV.Parse(File.ReadAllText(path)); } catch (Exception e) { EditorUtility.DisplayDialog("RPGスタジオ", "読みこめませんでした: " + e.Message, "OK"); return; }
+            if (!q["maps"].IsArr) { EditorUtility.DisplayDialog("RPGスタジオ", "RPGスタジオの ゲームファイルでは ないようです。", "OK"); return; }
             string id = q["id"].S, dir = null;
             // おなじ id の ゲームを さがす
             var same = id == "" ? null : games.FirstOrDefault(g => { try { return JV.Parse(File.ReadAllText(Path.Combine(g, "game.json")))["id"].S == id; } catch { return false; } });
             if (same != null)
             {
-                int a = EditorUtility.DisplayDialogComplex("RPGアトリエ", $"「{GameData.PeekTitle(same)}」と おなじ ゲームです。\nUnity の 中身を このファイルで 上書きして 更新しますか？\n(Unity で 変えたところは きえます)", "上書きして 更新", "やめる", "べつの ゲームとして 追加");
+                int a = EditorUtility.DisplayDialogComplex("RPGスタジオ", $"「{GameData.PeekTitle(same)}」と おなじ ゲームです。\nUnity の 中身を このファイルで 上書きして 更新しますか？\n(Unity で 変えたところは きえます)", "上書きして 更新", "やめる", "べつの ゲームとして 追加");
                 if (a == 1) return;
                 if (a == 0) { dir = same; if (G != null && Path.GetFullPath(G.dir) == Path.GetFullPath(same)) dirty = false; }
             }
@@ -286,7 +286,7 @@ namespace RPGAtelier.Tools
         {
             var path = EditorUtility.OpenFilePanel("画像を えらぶ", "", "png,jpg,jpeg"); if (string.IsNullOrEmpty(path)) return null;
             var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!src.LoadImage(File.ReadAllBytes(path))) { EditorUtility.DisplayDialog("RPGアトリエ", "画像を よめませんでした", "OK"); return null; }
+            if (!src.LoadImage(File.ReadAllBytes(path))) { EditorUtility.DisplayDialog("RPGスタジオ", "画像を よめませんでした", "OK"); return null; }
             Texture2D t;
             switch (prefix)
             {
@@ -294,11 +294,11 @@ namespace RPGAtelier.Tools
                 case "t": t = ImageTools.Pixelize(src, 176, false); break;
                 case "e":
                     {
-                        int how = EditorUtility.DisplayDialogComplex("RPGアトリエ", "敵の絵を どう つかいますか？", "イラストのまま", "やめる", "ドット絵にする"); if (how == 1) return null;
-                        bool cut = EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま");
+                        int how = EditorUtility.DisplayDialogComplex("RPGスタジオ", "敵の絵を どう つかいますか？", "イラストのまま", "やめる", "ドット絵にする"); if (how == 1) return null;
+                        bool cut = EditorUtility.DisplayDialog("RPGスタジオ", "背景を じどうで けしますか？", "けす", "そのまま");
                         t = how == 0 ? ImageTools.Illust(src, cut) : ImageTools.Pixelize(src, 32, cut); break;
                     }
-                case "s": t = ImageTools.Pixelize(src, 16, EditorUtility.DisplayDialog("RPGアトリエ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
+                case "s": t = ImageTools.Pixelize(src, 16, EditorUtility.DisplayDialog("RPGスタジオ", "背景を じどうで けしますか？", "けす", "そのまま")); break;
                 default: t = ImageTools.Picture(src); break;
             }
             var key = prefix + Uid(); Directory.CreateDirectory(Path.Combine(G.dir, "images"));

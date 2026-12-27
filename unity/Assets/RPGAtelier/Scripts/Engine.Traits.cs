@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 装備の 欄・効果 (装備 / パッシブスキル / キャラの 特殊効果)・ダメージの 計算式 (Web 版 engine.js と おなじ)
+// RPGスタジオ for Unity — 装備の 欄・効果 (装備 / パッシブスキル / キャラの 特殊効果)・ダメージの 計算式 (Web 版 engine.js と おなじ)
 using System;
 using System.Collections.Generic;
 using System.Linq;

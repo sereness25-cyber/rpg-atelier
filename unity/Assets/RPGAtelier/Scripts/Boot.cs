@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 起動 (シーンに 何も置かなくても ▶ を押すだけで動く)
+// RPGスタジオ for Unity — 起動 (シーンに 何も置かなくても ▶ を押すだけで動く)
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -14,7 +14,7 @@ namespace RPGAtelier
         static void Auto()
         {
             if (!AutoStart || FindAnyBoot() != null) return;
-            new GameObject("RPGアトリエ").AddComponent<Boot>();
+            new GameObject("RPGスタジオ").AddComponent<Boot>();
         }
         static Boot FindAnyBoot()
         {
@@ -96,12 +96,12 @@ namespace RPGAtelier
             Gfx.Fit(Screen.width, Screen.height); Gfx.Alpha = 1;
             GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
             Gfx.VGrad(0, 0, Gfx.W, Gfx.H, "#0a0f2a", "#2a3a6a");
-            Gfx.Text("RPGアトリエ for Unity", Gfx.W / 2, 10, "#ffe680", 14, 1);
+            Gfx.Text("RPGスタジオ for Unity", Gfx.W / 2, 10, "#ffe680", 14, 1);
             if (games.Count == 0)
             {
                 Gfx.Box(10, 40, Gfx.W - 20, 100);
                 Gfx.Text("ゲームが みつかりません", 20, 50, "#ffffff", 10);
-                Gfx.Text("RPGアトリエで「Unity用に書き出す」をして、", 20, 70, "#a8b0d8", 9);
+                Gfx.Text("RPGスタジオで「Unity用に書き出す」をして、", 20, 70, "#a8b0d8", 9);
                 Gfx.Text("zip の中のフォルダを", 20, 84, "#a8b0d8", 9);
                 Gfx.Text("Assets/StreamingAssets/Games/ に入れてね", 20, 98, "#a8b0d8", 9);
                 return;

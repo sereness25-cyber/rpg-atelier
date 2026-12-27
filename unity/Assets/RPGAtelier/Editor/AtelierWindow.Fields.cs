@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: 入力の部品とコマンドの一覧
+// RPGスタジオ for Unity — エディタ: 入力の部品とコマンドの一覧
 using System;
 using System.Collections.Generic;
 using System.Linq;

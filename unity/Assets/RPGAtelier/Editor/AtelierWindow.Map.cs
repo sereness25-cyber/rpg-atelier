@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: マップとイベント
+// RPGスタジオ for Unity — エディタ: マップとイベント
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -112,7 +112,7 @@ namespace RPGAtelier.Tools
             }
             if (GUILayout.Button("⧉ コピー")) Do(() => { var m = CurMap.Clone(); m["id"] = Uid(); m["name"] = m["name"].S + " のコピー"; foreach (var e in m["events"].Items) e["id"] = Uid(); maps.Items.Insert(mi + 1, m); mi++; });
             GUI.enabled = maps.Count > 1;
-            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { Backup("before", "マップを けす"); maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGスタジオ", $"「{CurMap["name"].S}」を けしますか？", "けす", "やめる")) { Backup("before", "マップを けす"); maps.RemoveAt(mi); mi = Mathf.Max(0, mi - 1); selEv = null; } });
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
             if (CurMap != null && CurMap["gen"].IsObj && GUILayout.Button("🎲 べつの かたちに する (自動で つくった マップ)")) Do(() => { Pushundo(); RegenMap(CurMap); });
@@ -628,7 +628,7 @@ namespace RPGAtelier.Tools
         }
         void DeleteEvent(JV map, JV ev)
         {
-            if (!EditorUtility.DisplayDialog("RPGアトリエ", $"「{ev["name"].Or("?")}」を けしますか？", "けす", "やめる")) return;
+            if (!EditorUtility.DisplayDialog("RPGスタジオ", $"「{ev["name"].Or("?")}」を けしますか？", "けす", "やめる")) return;
             Pushundo(); map["events"].Items.Remove(ev); map["mevs"].Items.Remove(ev); if (ReferenceEquals(selEv, ev)) selEv = null;
             if (editWin != null && ReferenceEquals(editWin.ev, ev)) { editWin.ev = null; editWin.Close(); }
         }
@@ -686,7 +686,7 @@ namespace RPGAtelier.Tools
             GUI.enabled = e["pages"].Count > 1;
             if (GUILayout.Button("ページを けす", EditorStyles.miniButtonMid)) Do(() => { e["pages"].RemoveAt(selPage); selPage = Mathf.Max(0, selPage - 1); selCmd = null; });
             GUI.enabled = true;
-            if (GUILayout.Button("ページを クリア", EditorStyles.miniButtonRight)) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", "このページを まっさらに しますか？", "クリア", "やめる")) { e["pages"][selPage] = NewPage(); selCmd = null; } });
+            if (GUILayout.Button("ページを クリア", EditorStyles.miniButtonRight)) Do(() => { if (EditorUtility.DisplayDialog("RPGスタジオ", "このページを まっさらに しますか？", "クリア", "やめる")) { e["pages"][selPage] = NewPage(); selCmd = null; } });
             }
             EditorGUILayout.EndHorizontal();
             if (!mev)
@@ -695,7 +695,7 @@ namespace RPGAtelier.Tools
                 if (mi1 != mi0)
                 {
                     if (mi1 == 1) Do(() => w.ezMode = 0);
-                    else if (!EzOk(e) || EzSame(e) || EditorUtility.DisplayDialog("RPGアトリエ", "「イベント作成」で かえた ところは なくなり、かんたん作成の 形に もどります。よいですか？", "もどす", "やめる"))
+                    else if (!EzOk(e) || EzSame(e) || EditorUtility.DisplayDialog("RPGスタジオ", "「イベント作成」で かえた ところは なくなり、かんたん作成の 形に もどります。よいですか？", "もどす", "やめる"))
                         Do(() => { w.ezMode = 1; if (EzOk(e)) { e["pages"] = EzBuild(e["easy"]); selPage = 0; selCmd = null; dirty = true; } });
                     GUI.FocusControl(null);
                 }

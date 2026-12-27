@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 写真を ゲーム用の絵にする (Webアプリの pixelize / faceFromImg と おなじ)
+// RPGスタジオ for Unity — 写真を ゲーム用の絵にする (Webアプリの pixelize / faceFromImg と おなじ)
 using System;
 using System.Collections.Generic;
 using UnityEngine;

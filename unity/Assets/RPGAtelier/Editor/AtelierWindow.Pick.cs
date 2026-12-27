@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: 背景は 見本の 絵、BGMは ▶ で きいて えらぶ (Web 版 editor.js の bbgsel / bgmsel と おなじ)
+// RPGスタジオ for Unity — エディタ: 背景は 見本の 絵、BGMは ▶ で きいて えらぶ (Web 版 editor.js の bbgsel / bgmsel と おなじ)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -111,10 +111,10 @@ namespace RPGAtelier.Tools
                 clip = AudioClip.Create("bgm_" + song, d.Length, 1, sr, false); clip.hideFlags = HideFlags.HideAndDontSave; clip.SetData(d, 0);
                 var p = M("PlayPreviewClip", typeof(AudioClip), typeof(int), typeof(bool));
                 if (p != null) p.Invoke(null, new object[] { clip, 0, true });
-                else { var p2 = M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool)); if (p2 != null) p2.Invoke(null, new object[] { clip, 0, true }); else { Debug.LogWarning("RPGアトリエ: この Unity では エディタで 曲を ながせません"); return; } }
+                else { var p2 = M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool)); if (p2 != null) p2.Invoke(null, new object[] { clip, 0, true }); else { Debug.LogWarning("RPGスタジオ: この Unity では エディタで 曲を ながせません"); return; } }
                 Playing = song;
             }
-            catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 曲を ながせません: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 曲を ながせません: " + ex.Message); }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
         /// <summary>エフェクトの 見本の 効果音を 1かい ならす</summary>
@@ -129,7 +129,7 @@ namespace RPGAtelier.Tools
                 var p = M("PlayPreviewClip", typeof(AudioClip), typeof(int), typeof(bool)) ?? M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool));
                 p?.Invoke(null, new object[] { clip, 0, false });
             }
-            catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 効果音を ならせません: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 効果音を ならせません: " + ex.Message); }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
         public static void Stop()

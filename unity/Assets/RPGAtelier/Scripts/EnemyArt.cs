@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 敵のドット絵を 色つきで作る (data.js の ENEMY_ART と おなじ絵)
+// RPGスタジオ for Unity — 敵のドット絵を 色つきで作る (data.js の ENEMY_ART と おなじ絵)
 using System;
 using UnityEngine;
 

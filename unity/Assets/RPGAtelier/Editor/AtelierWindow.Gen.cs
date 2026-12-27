@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: ゲームの 健康診断・マップ自動生成・マップの 大きさ (Web 版 healthCheck / genMap と おなじ)
+// RPGスタジオ for Unity — エディタ: ゲームの 健康診断・マップ自動生成・マップの 大きさ (Web 版 healthCheck / genMap と おなじ)
 using System;
 using System.Collections.Generic;
 using System.Linq;

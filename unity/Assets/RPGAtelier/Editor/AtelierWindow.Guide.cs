@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: 自動バックアップ・はじめてガイド (Web 版 Backup / Guide と おなじ)
+// RPGスタジオ for Unity — エディタ: 自動バックアップ・はじめてガイド (Web 版 Backup / Guide と おなじ)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +28,7 @@ namespace RPGAtelier.Tools
                 File.WriteAllText(Path.Combine(d, $"{now:yyyyMMdd_HHmmss}_{why}{(safe != "" ? "_" + safe : "")}.json"), P.ToJson());
                 foreach (var f in BkList().Skip(BK_KEEP)) File.Delete(f);
             }
-            catch (Exception e) { Debug.LogWarning("RPGアトリエ: バックアップ " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("RPGスタジオ: バックアップ " + e.Message); }
         }
         static string BkLabel(string f)
         {
@@ -46,7 +46,7 @@ namespace RPGAtelier.Tools
                 var ff = f; string lab = BkLabel(f).Replace("/", "∕");
                 m.AddItem(new GUIContent("バックアップから もどす/" + lab), false, () => Do(() =>
                 {
-                    if (!EditorUtility.DisplayDialog("RPGアトリエ", $"{BkLabel(ff)} の じょうたいに もどしますか？\nいまの じょうたいも バックアップに のこします。", "もどす", "やめる")) return;
+                    if (!EditorUtility.DisplayDialog("RPGスタジオ", $"{BkLabel(ff)} の じょうたいに もどしますか？\nいまの じょうたいも バックアップに のこします。", "もどす", "やめる")) return;
                     Backup("restore"); var q = JV.Parse(File.ReadAllText(ff)); q["id"] = P["id"]; File.WriteAllText(Path.Combine(G.dir, "game.json"), q.ToJson());
                     AssetDatabase.Refresh(); LoadGame(gi); ShowNotification(new GUIContent("もどしました"));
                 }));

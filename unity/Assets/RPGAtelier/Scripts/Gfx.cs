@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 絵を描く道具 (240x176 の画面に描く)
+// RPGスタジオ for Unity — 絵を描く道具 (240x176 の画面に描く)
 using System.Collections.Generic;
 using UnityEngine;
 

@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 絵を 見ながら えらぶ ウィンドウ (顔など)
+// RPGスタジオ for Unity — 絵を 見ながら えらぶ ウィンドウ (顔など)
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 3/4: たたかい
+// RPGスタジオ for Unity — 3/4: たたかい
 using System;
 using System.Collections.Generic;
 using System.Linq;

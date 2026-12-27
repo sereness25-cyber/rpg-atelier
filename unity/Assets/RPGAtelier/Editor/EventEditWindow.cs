@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — イベントの 編集ウィンドウ (マップで ダブルクリックすると ひらく)
+// RPGスタジオ for Unity — イベントの 編集ウィンドウ (マップで ダブルクリックすると ひらく)
 using System;
 using UnityEditor;
 using UnityEngine;

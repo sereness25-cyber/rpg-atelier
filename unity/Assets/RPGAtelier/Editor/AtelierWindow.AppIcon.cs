@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: アプリの アイコン (Web版の「📲 アプリの アイコン」と おなじ)
+// RPGスタジオ for Unity — エディタ: アプリの アイコン (Web版の「📲 アプリの アイコン」と おなじ)
 // 顔 (pc:キー か 自分の絵) を 色の 背景に のせて、Unity の アプリアイコンに する。
 using System.IO;
 using UnityEditor;

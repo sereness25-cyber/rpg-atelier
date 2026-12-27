@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="RPGアトリエ">
-<title>RPGアトリエ</title>
+<meta name="apple-mobile-web-app-title" content="RPGスタジオ">
+<title>RPGスタジオ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -19,36 +19,36 @@
 </head>
 <body>
 <div id="home" class="scr">
-  <header class="hbar"><div class="logo"><span>⚔️</span>RPGアトリエ</div></header>
+  <header class="hbar"><div class="logo"><span>⚔️</span>RPGスタジオ</div></header>
   <main class="hmain">
-    <button id="newBtn" class="btn pri big">＋ あたらしく作る</button>
+    <button id="newBtn" class="btn pri big">＋ 新規作成</button>
     <div id="plist"></div>
-    <p class="foot">作ったゲームは この端末の中に 保存されます。<br>「…」→「遊べるファイルで書き出す」で 家族に 送れます。</p>
+    <p class="foot">作成したゲームはこの端末に保存されます。<br>「…」→「遊べるファイルで書き出す」から、家族や友だちに送れます。</p>
   </main>
 </div>
 
 <div id="edit" class="scr hide">
-  <header class="ebar"><button id="eBack" class="ib" aria-label="もどる">‹</button><input id="eName" class="ename" aria-label="ゲームの名前"><button id="eHelp" class="ib" aria-label="ヘルプ・はじめてガイド">❓</button><button id="eTest" class="btn pri sm">▶ テスト</button></header>
+  <header class="ebar"><button id="eBack" class="ib" aria-label="戻る">‹</button><input id="eName" class="ename" aria-label="ゲームの名前"><button id="eHelp" class="ib" aria-label="ヘルプ・はじめてのガイド">❓</button><button id="eTest" class="btn pri sm">▶ テスト</button></header>
   <main class="emain">
     <section id="tabMap" class="tab">
-      <div class="mapbar"><select id="mapSel" class="inp"></select><button id="mapAdd" class="ib lb" aria-label="マップを追加"><span>＋</span><small>追加</small></button><button id="mapSet" class="ib lb" aria-label="マップの設定"><span>⚙︎</span><small>設定</small></button><button id="mapMore" class="ib lb" aria-label="もっと"><span>⋯</span><small>もっと</small></button><button id="undo" class="ib lb" aria-label="もどす"><span>↶</span><small>もどす</small></button><button id="redo" class="ib lb" aria-label="やりなおす"><span>↷</span><small>やりなおし</small></button><span class="hide"><button id="mapWorld" aria-label="ワールドの地図"></button><button id="mapFind" aria-label="さがす・置きかえ"></button><button id="mapCheck" aria-label="ゲームの 健康診断"></button><button id="mapEv" aria-label="マップのイベント"></button></span></div>
-      <div id="mapWrap"><canvas id="mapCv"></canvas><div id="zoomBtns"><button id="zin" aria-label="大きく">＋</button><button id="zout" aria-label="小さく">−</button><button id="zview" aria-label="ゲームで 見える はんい">📐</button><button id="zfull" aria-label="マップを 画面いっぱいに">⛶</button><button id="fUndo" class="fo" aria-label="もとにもどす">↶</button><button id="fRedo" class="fo" aria-label="やりなおす">↷</button></div><div id="hint"></div></div>
-      <div id="mmode" class="evmode mmode"><button data-mm="draw">🖌 マップを かく</button><button data-mm="ev">⭐ イベントを おく・なおす</button></div>
+      <div class="mapbar"><select id="mapSel" class="inp"></select><button id="mapAdd" class="ib lb" aria-label="マップを追加"><span>＋</span><small>追加</small></button><button id="mapSet" class="ib lb" aria-label="マップの設定"><span>⚙︎</span><small>設定</small></button><button id="mapMore" class="ib lb" aria-label="その他"><span>⋯</span><small>その他</small></button><button id="undo" class="ib lb" aria-label="元に戻す"><span>↶</span><small>元に戻す</small></button><button id="redo" class="ib lb" aria-label="やり直す"><span>↷</span><small>やり直し</small></button><span class="hide"><button id="mapWorld" aria-label="ワールドの地図"></button><button id="mapFind" aria-label="検索・置換"></button><button id="mapCheck" aria-label="ゲームの診断"></button><button id="mapEv" aria-label="マップのイベント"></button></span></div>
+      <div id="mapWrap"><canvas id="mapCv"></canvas><div id="zoomBtns"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">−</button><button id="zview" aria-label="ゲーム画面の表示範囲">📐</button><button id="zfull" aria-label="マップを画面全体に表示">⛶</button><button id="fUndo" class="fo" aria-label="元に戻す">↶</button><button id="fRedo" class="fo" aria-label="やり直す">↷</button></div><div id="hint"></div></div>
+      <div id="mmode" class="evmode mmode"><button data-mm="draw">🖌 マップを描く</button><button data-mm="ev">⭐ イベントの配置・編集</button></div>
       <div id="tools">
         <div id="layers" class="seg"><button data-l="0">下</button><button data-l="1">上</button></div>
         <button data-t="pen"><span>✏️</span>ペン</button>
         <button data-t="rect"><span>⬛</span>四角</button>
-        <button data-t="fill"><span>🪣</span>ぬる</button>
-        <button data-t="erase"><span>🧽</span>けす</button>
+        <button data-t="fill"><span>🪣</span>塗りつぶし</button>
+        <button data-t="erase"><span>🧽</span>消しゴム</button>
         <button data-t="pick"><span>💧</span>スポイト</button>
         <button data-t="event"><span>⭐</span>イベント</button>
-        <button data-t="sel"><span>✂️</span>えらぶ</button>
+        <button data-t="sel"><span>✂️</span>選択</button>
         <button data-t="hand"><span>✋</span>手</button>
       </div>
       <div id="pcats"></div><div id="palette"></div><div id="evpanel" class="hide"></div>
     </section>
     <section id="tabData" class="tab hide">
-      <div id="dseg" class="dgrid"><button data-d="actors"><span>🧑</span>仲間</button><button data-d="classes"><span>🎓</span>職業</button><button data-d="stances"><span>🤺</span>構え</button><button data-d="enemies"><span>👾</span>敵</button><button data-d="skills"><span>✨</span>わざ</button><button data-d="ails"><span>💫</span>状態</button><button data-d="items"><span>🎁</span>アイテム</button><button data-d="sets"><span>🧩</span>セット</button><button data-d="recipes"><span>⚒️</span>合成</button><button data-d="achs"><span>🏆</span>じっせき</button><button data-d="reqs"><span>📜</span>依頼</button><button data-d="commons"><span>⚙️</span>コモン</button></div>
+      <div id="dseg" class="dgrid"><button data-d="actors"><span>🧑</span>仲間</button><button data-d="classes"><span>🎓</span>職業</button><button data-d="stances"><span>🤺</span>構え</button><button data-d="enemies"><span>👾</span>敵</button><button data-d="skills"><span>✨</span>スキル</button><button data-d="ails"><span>💫</span>状態</button><button data-d="items"><span>🎁</span>アイテム</button><button data-d="sets"><span>🧩</span>セット</button><button data-d="recipes"><span>⚒️</span>合成</button><button data-d="achs"><span>🏆</span>実績</button><button data-d="reqs"><span>📜</span>依頼</button><button data-d="commons"><span>⚙️</span>コモン</button></div>
       <div id="dlist" class="scroll"></div>
     </section>
     <section id="tabSet" class="tab hide"><div id="setBody" class="scroll"></div></section>

@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 2/4: 画面のまど・メニュー・お店・宿屋
+// RPGスタジオ for Unity — 2/4: 画面のまど・メニュー・お店・宿屋
 using System;
 using System.Collections.Generic;
 using System.Linq;

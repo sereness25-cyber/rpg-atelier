@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: イベントの かんたん作成 (Web 版 editor.js の EASY と おなじ)
+// RPGスタジオ for Unity — エディタ: イベントの かんたん作成 (Web 版 editor.js の EASY と おなじ)
 // しゅるいを えらんで 項目を うめるだけで イベントの ページを つくる。ev.easy = { k: しゅるい, ...項目 }
 using System.Collections.Generic;
 using System.Linq;
@@ -138,7 +138,7 @@ namespace RPGAtelier.Tools
                     if (GUILayout.Button($"{z.i}  {z.n}　— {z.d}", new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft }, GUILayout.Height(28)))
                     {
                         bool used = e["pages"].Items.Any(q => q["cmds"].Count > 0);
-                        if (!used || EditorUtility.DisplayDialog("RPGアトリエ", "いまの ページは かんたん作成の 形に 作りなおされます。よいですか？", "つくる", "やめる"))
+                        if (!used || EditorUtility.DisplayDialog("RPGスタジオ", "いまの ページは かんたん作成の 形に 作りなおされます。よいですか？", "つくる", "やめる"))
                         { var k = z.k; var nm = z.n; Do(() => { e["easy"] = EzDef(k, e); var n0 = e["name"].S; if (n0 == "" || n0.StartsWith("イベント") || L("templates").Items.Any(t => t[1].S == n0)) e["name"] = nm; e["pages"] = EzBuild(e["easy"]); dirty = true; }); }
                     }
                 }

@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — スマホの 画面パッド (すけて かさなる 十字キーと A・B)。
+// RPGスタジオ for Unity — スマホの 画面パッド (すけて かさなる 十字キーと A・B)。
 // Web版 (app.css の #pad) と おなじ: 大きさ (padS) と こさ (padA) を 設定で かえられる。
 using System.Collections.Generic;
 using UnityEngine;

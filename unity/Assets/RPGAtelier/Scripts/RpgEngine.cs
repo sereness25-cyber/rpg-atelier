@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 4/4: タイトル・セーブ・描く・毎フレームの動き
+// RPGスタジオ for Unity — 4/4: タイトル・セーブ・描く・毎フレームの動き
 using System;
 using System.Collections.Generic;
 using System.IO;

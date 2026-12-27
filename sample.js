@@ -1,5 +1,5 @@
 'use strict';
-/* RPGアトリエ: サンプルゲーム「ほのおの洞くつ」 */
+/* RPGスタジオ: サンプルゲーム「ほのおの洞くつ」 */
 const sampleProject = () => {
   const P = { id: uid(), name: 'ほのおの洞くつ (サンプル)', updated: Date.now(), title: { name: 'ほのおの洞くつ', sub: '〜 はじめての ぼうけん 〜', bg: 'night', bgm: 'title', img: '' }, party: ['a1'], gold: 60, images: {}, swNames: { 1: '村長の おねがいを きいた', 2: 'ドラゴンを たおした' }, maps: [], ...defaultDB() };
   const mk = (id, name, w, h, fill, bgm, bbg) => { const m = newMap(name, w, h, fill); m.id = id; m.bgm = bgm; m.bbg = bbg; P.maps.push(m); return m; };

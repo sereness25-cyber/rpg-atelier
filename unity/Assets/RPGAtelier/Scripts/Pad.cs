@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — ゲームパッド (コントローラー)。
+// RPGスタジオ for Unity — ゲームパッド (コントローラー)。
 // 新しい Input System があれば それを (リフレクションで よぶので パッケージが なくても エラーに ならない)、
 // なければ 古い Input Manager を つかう。engine.js の padPoll と おなじ ボタンの わりあて。
 using System;

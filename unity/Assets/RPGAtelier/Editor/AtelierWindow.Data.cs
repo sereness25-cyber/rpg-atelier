@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: データ (仲間・敵・アイテム・わざ)・コモンイベント・ゲームの設定
+// RPGスタジオ for Unity — エディタ: データ (仲間・敵・アイテム・わざ)・コモンイベント・ゲームの設定
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -67,7 +67,7 @@ namespace RPGAtelier.Tools
             if (key == "enemies" && L("mons").Items.Any(m => !list.Items.Any(e => e["art"].S == "pc:" + m[0].S)) && GUILayout.Button("🐉 モンスター")) Do(() => { int n = AddMonEnemies(); dsel = list.Count - 1; ShowNotification(new GUIContent(n + "たいの モンスターを 追加しました")); });
             GUI.enabled = list.Count > 0;
             if (GUILayout.Button("⧉ コピー")) Do(() => { var c = list[dsel].Clone(); c["id"] = key.Substring(0, 1) + Uid(); c["name"] = c["name"].S + "2"; list.Items.Insert(dsel + 1, c); dsel++; });
-            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", $"「{list[dsel]["name"].S}」を けしますか？\n(イベントで つかっていると うごかなくなります)", "けす", "やめる")) { list.RemoveAt(dsel); dsel = Mathf.Max(0, dsel - 1); } });
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGスタジオ", $"「{list[dsel]["name"].S}」を けしますか？\n(イベントで つかっていると うごかなくなります)", "けす", "やめる")) { list.RemoveAt(dsel); dsel = Mathf.Max(0, dsel - 1); } });
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
@@ -781,7 +781,7 @@ namespace RPGAtelier.Tools
             for (int i = 0; i < P[key].Count; i++)
             {
                 var ec = P[key][i]; int ii = i; EditorGUILayout.BeginHorizontal(); var nn = EditorGUILayout.TextField(ec["name"].S, GUILayout.MaxWidth(300)); if (nn != ec["name"].S) Set(ec, "name", nn);
-                if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGアトリエ", $"「{ec["name"].S}」を けしますか？", "けす", "やめる"))
+                if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGスタジオ", $"「{ec["name"].S}」を けしますか？", "けす", "やめる"))
                 {
                     var cid = ec["id"].S; Do(() => { P[key].RemoveAt(ii); foreach (var k0 in new[] { "enemies", "items", "skills", "actors", "classes", "sets" }) foreach (var o2 in P[k0].Items) foreach (var r in refs) if (o2[r].S == cid) o2[r] = ""; dirty = true; });
                 }
@@ -801,7 +801,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("＋ 新しく")) Do(() => { var c = JV.Obj(); c["id"] = "c" + Uid(); c["name"] = "コモン" + (list.Count + 1); c["cmds"] = JV.Arr(); list.Add(c); csel = list.Count - 1; });
             GUI.enabled = list.Count > 0;
-            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGアトリエ", "けしますか？", "けす", "やめる")) { list.RemoveAt(csel); csel = Mathf.Max(0, csel - 1); } });
+            if (GUILayout.Button("🗑 けす")) Do(() => { if (EditorUtility.DisplayDialog("RPGスタジオ", "けしますか？", "けす", "やめる")) { list.RemoveAt(csel); csel = Mathf.Max(0, csel - 1); } });
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
@@ -877,7 +877,7 @@ namespace RPGAtelier.Tools
                 {
                     var et1 = P["etypes"][i]; int ii = i; bool def = et1["id"].S == "weapon" || et1["id"].S == "armor" || et1["id"].S == "acc";
                     EditorGUILayout.BeginHorizontal(); var nn = EditorGUILayout.TextField(et1["name"].S, GUILayout.MaxWidth(300)); if (nn != et1["name"].S) Set(et1, "name", nn);
-                    GUI.enabled = !def; if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGアトリエ", "この 装備の しゅるいを けしますか？ (この しゅるいの アイテムは「だいじなもの」に なります)", "けす", "やめる")) { var id = et1["id"].S; Do(() => { foreach (var it in P["items"].Items) if (it["kind"].S == id) it["kind"] = "key"; P["etypes"].RemoveAt(ii); dirty = true; }); }
+                    GUI.enabled = !def; if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGスタジオ", "この 装備の しゅるいを けしますか？ (この しゅるいの アイテムは「だいじなもの」に なります)", "けす", "やめる")) { var id = et1["id"].S; Do(() => { foreach (var it in P["items"].Items) if (it["kind"].S == id) it["kind"] = "key"; P["etypes"].RemoveAt(ii); dirty = true; }); }
                     GUI.enabled = true; EditorGUILayout.EndHorizontal();
                 }
                 if (GUILayout.Button("＋ 装備の しゅるいを ふやす (れい: たて・かぶと)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "et" + Uid(); q["name"] = "あたらしい しゅるい"; P["etypes"].Add(q); dirty = true; });
@@ -886,7 +886,7 @@ namespace RPGAtelier.Tools
                 for (int i = 0; i < P["ecats"].Count; i++)
                 {
                     var ec = P["ecats"][i]; int ii = i; EditorGUILayout.BeginHorizontal(); var nn2 = EditorGUILayout.TextField(ec["name"].S, GUILayout.MaxWidth(300)); if (nn2 != ec["name"].S) Set(ec, "name", nn2);
-                    if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGアトリエ", $"カテゴリ「{ec["name"].S}」を けしますか？", "けす", "やめる")) { var cid = ec["id"].S; Do(() => { P["ecats"].RemoveAt(ii); foreach (var o2 in P["actors"].Items.Concat(P["items"].Items)) foreach (var k2 in new[] { "cats", "ecat" }) if (o2[k2].IsArr) o2[k2] = JV.Arr(o2[k2].Items.Where(x => x.S != cid)); dirty = true; }); }
+                    if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGスタジオ", $"カテゴリ「{ec["name"].S}」を けしますか？", "けす", "やめる")) { var cid = ec["id"].S; Do(() => { P["ecats"].RemoveAt(ii); foreach (var o2 in P["actors"].Items.Concat(P["items"].Items)) foreach (var k2 in new[] { "cats", "ecat" }) if (o2[k2].IsArr) o2[k2] = JV.Arr(o2[k2].Items.Where(x => x.S != cid)); dirty = true; }); }
                     EditorGUILayout.EndHorizontal();
                 }
                 if (GUILayout.Button("＋ カテゴリを つくる (れい: 女性・剣士)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "ec" + Uid(); q["name"] = "あたらしい カテゴリ"; P["ecats"].Add(q); dirty = true; });

@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — JSON の値 (JavaScript と おなじように あつかえる)
+// RPGスタジオ for Unity — JSON の値 (JavaScript と おなじように あつかえる)
 using System;
 using System.Collections.Generic;
 using System.Globalization;

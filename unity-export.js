@@ -1,5 +1,5 @@
 'use strict';
-/* RPGアトリエ: Unity用に書き出す (zip)
+/* RPGスタジオ: Unity用に書き出す (zip)
    中身: <id>/game.json, tiles.png, sprites/*.png, pc/*.png, enemies/*.png, images/*.png */
 const UnityExport = (() => {
   // --- 小さな zip 作り (圧縮なし) ---
@@ -41,7 +41,7 @@ const UnityExport = (() => {
     for (const e of p.enemies) add('enemies/' + safe(e.id) + '.png', await png((() => { const im = enemyCv(e, p); if (im instanceof HTMLCanvasElement) return im; const c = mkc(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); return c; })()));
     // じぶんの絵 (顔・ピクチャ・タイトル)
     for (const [k, u] of Object.entries(p.images || {})) { try { add('images/' + safe(k) + '.png', await urlBytes(u)); q.images[k] = safe(k); } catch {} }
-    q._export = { app: 'RPGアトリエ', v: 1, at: new Date().toISOString() };
+    q._export = { app: 'RPGスタジオ', v: 1, at: new Date().toISOString() };
     files.unshift({ name: dir + 'game.json', data: new TextEncoder().encode(JSON.stringify(q)) });
     return zip(files);
   };

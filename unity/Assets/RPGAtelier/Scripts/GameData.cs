@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — 書き出したゲーム (StreamingAssets/Games/<フォルダ>) を読みこむ
+// RPGスタジオ for Unity — 書き出したゲーム (StreamingAssets/Games/<フォルダ>) を読みこむ
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -87,7 +87,7 @@ namespace RPGAtelier
                 foreach (var t in miss) g.tileInfo[t["id"].I] = new TileInfo { id = t["id"].I, row = t["row"].I + off, anim = 0, pass = t["p"].B, over = t["over"].B, quad = t["quad"].B, name = t["n"].S };
                 g.tiles = nt;
             }
-            catch (Exception e) { Debug.LogWarning("RPGアトリエ: 絵の パーツを よみこめませんでした " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("RPGスタジオ: 絵の パーツを よみこめませんでした " + e.Message); }
         }
         static IEnumerable<string> Files(string dir, string sub)
         {

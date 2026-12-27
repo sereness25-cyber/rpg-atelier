@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — ピコピコ音 (効果音とBGM)。音は その場で作る (audio.js と おなじ)
+// RPGスタジオ for Unity — ピコピコ音 (効果音とBGM)。音は その場で作る (audio.js と おなじ)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -132,7 +132,7 @@ namespace RPGAtelier
                 var path = System.IO.Path.Combine(Application.streamingAssetsPath, "Games", "rpg_sample", "se", f + ".wav");
                 if (System.IO.File.Exists(path)) c = ParseWav(f, System.IO.File.ReadAllBytes(path));
             }
-            catch (Exception ex) { Debug.LogWarning("RPGアトリエ: 効果音 " + f + " を よめません: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 効果音 " + f + " を よめません: " + ex.Message); }
             wav[f] = c; return c;
         }
         // 16bit PCM の wav を AudioClip に

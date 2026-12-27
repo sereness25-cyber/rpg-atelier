@@ -1,4 +1,4 @@
-// RPGアトリエ for Unity — エディタ: さがす・まとめて置きかえ (Web 版 findSheet と おなじ)
+// RPGスタジオ for Unity — エディタ: さがす・まとめて置きかえ (Web 版 findSheet と おなじ)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -138,7 +138,7 @@ namespace RPGAtelier.Tools
             {
                 string q = FindQ, to = FindTo;
                 if (q == to) ShowNotification(new GUIContent("おなじ ものには 置きかえられません"));
-                else if (EditorUtility.DisplayDialog("RPGアトリエ", $"{hits.Count}か所 ぜんぶ 置きかえますか？", "置きかえる", "やめる"))
+                else if (EditorUtility.DisplayDialog("RPGスタジオ", $"{hits.Count}か所 ぜんぶ 置きかえますか？", "置きかえる", "やめる"))
                     Do(() =>
                     {
                         Backup("before", "まとめて置きかえ"); Pushundo(); int n = FindReplace(findKind, q, to); ShowNotification(new GUIContent($"{n}か所 置きかえました"));
