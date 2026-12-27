@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RPGAtelier
 {
     public class CI { public string t = "", r, h, id, ic; public bool dis; }
-    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; }
+    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; public Func<float, float, bool> panelHit; public Action<int> onLR; }
 
     public partial class RpgEngine
     {
@@ -135,7 +135,7 @@ namespace RPGAtelier
                 if (o.panel != null) o.panel(sel, x0 + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
             };
             // タッチ: どの 行を さわったか (-2 = まどの そと)
-            u.hit = (px, py) => { if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 4) / RH), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
+            u.hit = (px, py) => { if (o.panelHit != null && o.panelHit(px, py)) return -3; if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 4) / RH), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
             u.pick = r => sel = r;
             UI.Add(u);
             try
@@ -145,6 +145,7 @@ namespace RPGAtelier
                     var k = await Key(); int n = its.Count, rowsAll = (int)Math.Ceiling(n / (double)cols);
                     if (k == "up") { sel = cols > 1 ? (sel - cols + n * cols) % (rowsAll * cols) : (sel + n - 1) % n; if (sel >= n) sel = n - 1; AU.SE("cursor"); }
                     else if (k == "down") { sel = cols > 1 ? (sel + cols) % (rowsAll * cols) : (sel + 1) % n; if (sel >= n) sel = cols > 1 ? sel % cols : 0; AU.SE("cursor"); }
+                    else if (o.onLR != null && (k == "left" || k == "right")) { o.onLR(k == "left" ? -1 : 1); AU.SE("cursor"); }
                     else if (cols > 1 && (k == "left" || k == "right")) { sel = k == "left" ? (sel + n - 1) % n : (sel + 1) % n; AU.SE("cursor"); }
                     else if (k == "a") { if (its[sel].dis) { AU.SE("buzz"); continue; } AU.SE("ok"); return sel; }
                     else if (k == "b" && o.cancel) { AU.SE("cancel"); return -1; }
@@ -318,23 +319,43 @@ namespace RPGAtelier
                 AU.SE("ok");
             }
         }
-        // なかまの 能力を 小さな まどに 出す (酒場で えらぶ とき。engine.js の memPanel と 同じ)
-        void MemPanel(JV m, float x, float y, float w)
+        // なかまの 能力・装備・おぼえた 技を 小さな まどに 出す (酒場で えらぶ とき。左右 / タップで ページを かえる。engine.js の memPanel と 同じ)
+        static readonly string[] PANEL_PG = { "能力", "装備", "技" };
+        float MemPanel(JV m, float x, float y, float w, int pg)
         {
-            if (m == null) return; var s = StatOf(m); var cl = ClsOf(m);
-            var R = new List<(string, string)> { (TM("lv"), m["lv"].I.ToString()) }; if (cl != null) R.Add(("職業", cl["name"].S));
-            R.AddRange(new[] { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("mat"), s.mat.ToString()), (TM("mdf"), s.mdf.ToString()), (TM("spd"), s.spd.ToString()) });
-            float lh = 10, h = 30 + R.Count * lh; Gfx.Box(x, y, w, h);
+            if (m == null) return 0; var s = StatOf(m); var cl = ClsOf(m); float lh = 10; const int ROWS = 11; int cols = 1;
+            var R = new List<(string a, string b)>();
+            if (pg == 1) { var S = SlotsM(m); var E = EqOf(m); for (int q = 0; q < S.Count; q++) { var gi = q < E.Count ? IT(E[q].S) : null; R.Add((S[q].n != "" ? S[q].n : "?", gi != null ? gi["name"].S : "なし")); } }
+            else if (pg == 2) { var K = SkillsOf(m); foreach (var k in K) R.Add((k["name"].S, k["mp"].I > 0 ? $"{k["mp"].I}{TM("mp")}" : "")); if (R.Count == 0) R.Add(("おぼえた 技は ない", "")); if (R.Count > ROWS) { cols = 2; R = R.Select(r => (r.a, "")).ToList(); } }
+            else { R.Add((TM("lv"), m["lv"].I.ToString())); if (cl != null) R.Add(("職業", cl["name"].S)); R.AddRange(new[] { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("mat"), s.mat.ToString()), (TM("mdf"), s.mdf.ToString()), (TM("spd"), s.spd.ToString()) }); }
+            int per = ROWS * cols, more = R.Count - per; if (more > 0) { R = R.Take(per - 1).ToList(); R.Add(($"ほか {more + 1}個", "")); }
+            float h = 30 + ROWS * lh + 12; Gfx.Box(x, y, w, h);
             var fi = s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
             if (fi != null) { Gfx.Img(fi, x + 6, y + 4, 20, 20, 1, false); Gfx.Frame(x + 6, y + 4, 20, 20, WHITE, 1); } else G.DrawSprite(s.spr, x + 8, y + 6, 0, 0);
             Tx(s.name, x + 30, y + 10, "#ffe680", 10);
-            for (int i = 0; i < R.Count; i++) { Tx(R[i].Item1, x + 8, y + 30 + i * lh, "#a8b0d8", 8); Tx(R[i].Item2, x + w - 8, y + 30 + i * lh, "#ffffff", 8, 2); }
+            float cw = (w - 12) / cols;
+            for (int i = 0; i < R.Count; i++)
+            {
+                int col = i / ROWS, row = i % ROWS; float xx = x + 8 + col * cw, yy = y + 30 + row * lh;
+                if (pg == 1) { Tx(R[i].a, xx, yy, "#a8b0d8", 8); Tx(R[i].b, x + w - 8, yy, "#ffffff", 8, 2); }
+                else { Tx(R[i].a, xx, yy, pg > 0 ? "#ffffff" : "#a8b0d8", 8); if (R[i].b != "") Tx(R[i].b, x + w - 8, yy, pg > 0 ? "#a8b0d8" : "#ffffff", 8, 2); }
+            }
+            // ページの 見出し: ◀ 能力 ・ 装備 ・ 技 ▶
+            float fy = y + h - 11; Tx("◀", x + 6, fy, "#ffe680", 8); Tx("▶", x + w - 6, fy, "#ffe680", 8, 2);
+            float seg = (w - 28) / PANEL_PG.Length; for (int i = 0; i < PANEL_PG.Length; i++) Tx(PANEL_PG[i], x + 14 + seg * i + seg / 2, fy, i == pg ? "#ffe680" : "#7a7f99", 8, 1);
+            return h;
         }
-        // なかまを えらぶ リスト + 右に 能力
+        // なかまを えらぶ リスト + 右に 能力 (左右で 装備・技に きりかえ)
         async Task<int> PickWithStat(List<JV> L, string title)
         {
-            float lw = Math.Max(84, Math.Min(124, (L.Count == 0 ? 0 : L.Max(m => Mw(StatOf(m).name, 10))) + 26));
-            return await Choose(L.Select(m => new CI { t = StatOf(m).name }).ToList(), new CO { x = 8, y = 30, w = lw, title = title, panel = (i, px) => { if (i >= 0 && i < L.Count) MemPanel(L[i], px, 30, W - px - 6); } });
+            float lw = Math.Max(84, Math.Min(124, (L.Count == 0 ? 0 : L.Max(m => Mw(StatOf(m).name, 10))) + 26)); int pg = 0; float bx = 0, by = 0, bw = 0, bh = 0;
+            return await Choose(L.Select(m => new CI { t = StatOf(m).name }).ToList(), new CO
+            {
+                x = 8, y = 30, w = lw, title = title,
+                panel = (i, px) => { if (i < 0 || i >= L.Count) return; bw = W - px - 6; bx = px; by = 30; bh = MemPanel(L[i], px, 30, bw, pg); },
+                panelHit = (qx, qy) => bh > 0 && qx >= bx && qx <= bx + bw && qy >= by && qy <= by + bh,
+                onLR = d => { pg = (pg + d + PANEL_PG.Length) % PANEL_PG.Length; }
+            });
         }
         // なかまの 酒場 (engine.js の tavern と おなじ)
         async Task Tavern()

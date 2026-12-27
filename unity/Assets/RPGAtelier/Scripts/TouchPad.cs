@@ -141,7 +141,7 @@ namespace RPGAtelier
             var top = UI.Count > 0 ? UI[UI.Count - 1] : null;
             if (waiters.Count > 0 || UI.Count > 0 || busy || mode != "map")
             {
-                if (top != null && top.hit != null && waiters.Count > 0) { int r = top.hit(px, py); if (r >= 0) { top.pick?.Invoke(r); top.fl = Time.unscaledTime; pendA = Time.unscaledTime + 0.12f; return; } if (r == -2) { Press("b"); return; } return; }
+                if (top != null && top.hit != null && waiters.Count > 0) { int r = top.hit(px, py); if (r == -3) { Press("right"); return; } if (r >= 0) { top.pick?.Invoke(r); top.fl = Time.unscaledTime; pendA = Time.unscaledTime + 0.12f; return; } if (r == -2) { Press("b"); return; } return; }
                 Press("a"); return;
             }
             if (map == null) return;

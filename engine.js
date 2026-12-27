@@ -34,7 +34,7 @@ const ENG = (() => {
     AU.unlock();
     const top = UI[UI.length - 1];
     if (waiters.length || UI.length || busy || mode !== 'map') {
-      if (top && top.hit && waiters.length) { const r = top.hit(px, py); if (r >= 0) { top.sel = r; top.fl = performance.now(); setTimeout(() => press('a'), 120); return; } if (r === -2) { press('b'); return; } return; }
+      if (top && top.hit && waiters.length) { const r = top.hit(px, py); if (r === -3) { press('right'); return; } if (r >= 0) { top.sel = r; top.fl = performance.now(); setTimeout(() => press('a'), 120); return; } if (r === -2) { press('b'); return; } return; }
       press('a'); return;
     }
     if (mode === 'map' && map) { const tx = Math.floor((px + cam[0]) / TS), ty = Math.floor((py + cam[1]) / TS); if (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h) walkTo(tx, ty); }
@@ -523,13 +523,14 @@ const ENG = (() => {
       if (o.panel) o.panel(c, u.sel, x + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
     };
     // タッチ: どの 行を さわったか (-2 = まどの そと)
-    u.hit = (px, py) => { if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
+    u.hit = (px, py) => { if (o.panelHit && o.panelHit(px, py)) return -3; if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
     UI.push(u);
     try {
       for (;;) {
         const k = await key();
         if (k === 'up') { u.sel = cols > 1 ? (u.sel - cols + its.length * cols) % (Math.ceil(its.length / cols) * cols) : (u.sel + its.length - 1) % its.length; if (u.sel >= its.length) u.sel = its.length - 1; AU.se('cursor'); }
         else if (k === 'down') { u.sel = cols > 1 ? (u.sel + cols) % (Math.ceil(its.length / cols) * cols) : (u.sel + 1) % its.length; if (u.sel >= its.length) u.sel = cols > 1 ? u.sel % cols : 0; AU.se('cursor'); }
+        else if (o.onLR && (k === 'left' || k === 'right')) { o.onLR(k === 'left' ? -1 : 1); AU.se('cursor'); }
         else if (cols > 1 && (k === 'left' || k === 'right')) { u.sel = k === 'left' ? (u.sel + its.length - 1) % its.length : (u.sel + 1) % its.length; AU.se('cursor'); }
         else if (k === 'a') { if (its[u.sel].dis) { AU.se('buzz'); continue; } AU.se('ok'); return u.sel; }
         else if (k === 'b' && o.cancel !== false) { AU.se('cancel'); return -1; }
@@ -575,18 +576,34 @@ const ENG = (() => {
       const at = i => i < np ? [st.party, i] : [R, i - np], [la, ia] = at(a), [lb, ib] = at(b); [la[ia], lb[ib]] = [lb[ib], la[ia]]; AU.se('ok');
     }
   };
-  // なかまの 能力を 小さな まどに 出す (酒場で えらぶ とき)
-  const memPanel = (c, m, x, y, w) => {
-    if (!m) return; const s = stat(m), cl = clsOf(m);
-    const R = [[TM('lv'), m.lv], ...(cl ? [['職業', cl.name]] : []), [TM('hp'), `${m.hp} / ${s.hp}`], [TM('mp'), `${m.mp} / ${s.mp}`], [TM('atk'), s.atk], [TM('def'), s.def], [TM('mat'), s.mat], [TM('mdf'), s.mdf], [TM('spd'), s.spd]];
-    const lh = 10, h = 30 + R.length * lh; winBox(c, x, y, w, h);
+  // なかまの 能力・装備・おぼえた 技を 小さな まどに 出す (酒場で えらぶ とき。左右 / タップで ページを かえる)
+  const PANEL_PG = ['能力', '装備', '技'];
+  const memPanel = (c, m, x, y, w, pg = 0) => {
+    if (!m) return; const s = stat(m), cl = clsOf(m), lh = 10, ROWS = 11;
+    let R, cols = 1;
+    if (pg === 1) { const E = eqOf(m); R = slotsM(m).map((sl, i) => [sl.n || '?', IT(E[i]) ? IT(E[i]).name : 'なし']); }
+    else if (pg === 2) { const K = skillsOf(m); R = K.length ? K.map(k => [k.name, k.mp ? `${k.mp}${TM('mp')}` : '']) : [['おぼえた 技は ない', '']]; if (R.length > ROWS) { cols = 2; R = R.map(r => [r[0], '']); } }
+    else R = [[TM('lv'), m.lv], ...(cl ? [['職業', cl.name]] : []), [TM('hp'), `${m.hp} / ${s.hp}`], [TM('mp'), `${m.mp} / ${s.mp}`], [TM('atk'), s.atk], [TM('def'), s.def], [TM('mat'), s.mat], [TM('mdf'), s.mdf], [TM('spd'), s.spd]];
+    const per = ROWS * cols, more = R.length - per; if (more > 0) { R = R.slice(0, per - 1); R.push([`ほか ${more + 1}個`, '']); }
+    const h = 30 + ROWS * lh + 12; winBox(c, x, y, w, h);
     const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P);
     if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, x + 6, y + 4, 20, 20); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(x + 6, y + 4, 20, 20); } else drawSprite(c, s.spr, x + 8, y + 6, 0, 0, P);
     tx(c, s.name, x + 30, y + 10, '#ffe680', 10);
-    R.forEach(([a, b], i) => { tx(c, a, x + 8, y + 30 + i * lh, '#a8b0d8', 8); tx(c, String(b), x + w - 8, y + 30 + i * lh, '#ffffff', 8, 'right'); });
+    const cw = (w - 12) / cols;
+    R.forEach(([a, b], i) => { const col = Math.floor(i / ROWS), row = i % ROWS, xx = x + 8 + col * cw, yy = y + 30 + row * lh; const lab = pg ? '#ffffff' : '#a8b0d8'; if (pg === 1) { tx(c, a, xx, yy, '#a8b0d8', 8); tx(c, String(b), x + w - 8, yy, '#ffffff', 8, 'right'); } else { tx(c, String(a), xx, yy, lab, 8); if (b !== '') tx(c, String(b), x + w - 8, yy, pg ? '#a8b0d8' : '#ffffff', 8, 'right'); } });
+    // ページの 見出し: ◀ 能力 ・ 装備 ・ 技 ▶
+    const fy = y + h - 11; tx(c, '◀', x + 6, fy, '#ffe680', 8); tx(c, '▶', x + w - 6, fy, '#ffe680', 8, 'right');
+    const seg = (w - 28) / PANEL_PG.length; PANEL_PG.forEach((n, i) => tx(c, n, x + 14 + seg * i + seg / 2, fy, i === pg ? '#ffe680' : '#7a7f99', 8, 'center'));
+    return h;
   };
-  // なかまを えらぶ リスト + 右に 能力
-  const pickWithStat = async (L, title) => { cx.font = FONT(10); const lw = Math.max(84, Math.min(124, Math.max(...L.map(m => mw(stat(m).name))) + 26)); return choose(L.map(m => ({ t: stat(m).name })), { x: 8, y: 30, w: lw, title, panel: (c, i, px) => memPanel(c, L[i], px, 30, W - px - 6) }); };
+  // なかまを えらぶ リスト + 右に 能力 (左右で 装備・技に きりかえ)
+  const pickWithStat = async (L, title) => {
+    cx.font = FONT(10); const lw = Math.max(84, Math.min(124, Math.max(...L.map(m => mw(stat(m).name))) + 26)); let pg = 0, box = null;
+    return choose(L.map(m => ({ t: stat(m).name })), { x: 8, y: 30, w: lw, title,
+      panel: (c, i, px) => { const pw = W - px - 6, ph = memPanel(c, L[i], px, 30, pw, pg); box = [px, 30, pw, ph]; },
+      panelHit: (qx, qy) => box && qx >= box[0] && qx <= box[0] + box[2] && qy >= box[1] && qy <= box[1] + box[3],
+      onLR: d => { pg = (pg + d + PANEL_PG.length) % PANEL_PG.length; } });
+  };
   // なかまの 酒場: あずけた なかま (st.reserve) を くわえる / あずける
   const tavern = async () => {
     const pw = partyWin(); UI.push(pw);
