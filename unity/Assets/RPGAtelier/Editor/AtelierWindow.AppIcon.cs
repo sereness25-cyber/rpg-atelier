@@ -32,16 +32,16 @@ namespace RPGAtelier.Tools
         }
         void AppIconGUI()
         {
-            EditorGUILayout.Space(6); EditorGUILayout.LabelField("📲 アプリの アイコン", EditorStyles.boldLabel);
+            EditorGUILayout.Space(6); EditorGUILayout.LabelField("📲 アプリのアイコン", EditorStyles.boldLabel);
             if (!P["appIcon"].IsObj) Do(() => { P["appIcon"] = JV.Obj(); dirty = true; });
             var ai = P["appIcon"]; if (!ai.IsObj) return;
-            FaceField("アイコンの 顔 (なし = さいしょの 仲間)", ai, "f", false);
-            var col = Gfx.Hex(ai["bg"].Or("#4a6cd4")); var nc = EditorGUILayout.ColorField("背景の 色", col);
+            FaceField("アイコンの顔 (なし = 最初の仲間)", ai, "f", false);
+            var col = Gfx.Hex(ai["bg"].Or("#4a6cd4")); var nc = EditorGUILayout.ColorField("背景色", col);
             if (nc != col) Set(ai, "bg", "#" + ColorUtility.ToHtmlStringRGB(nc).ToLower());
             string key = AppIconFace() + "|" + ai["bg"].Or("#4a6cd4");
             if (iconPrev == null || iconPrevKey != key) { if (iconPrev != null) DestroyImmediate(iconPrev); iconPrev = MakeIcon(G.Face(AppIconFace(), 0), col, 96); iconPrevKey = key; }
             EditorGUILayout.BeginHorizontal(); GUILayout.Label(iconPrev, GUILayout.Width(64), GUILayout.Height(64));
-            if (GUILayout.Button("この アイコンと タイトルを\nUnity の アプリに つかう", GUILayout.Height(40))) ApplyAppIcon(col);
+            if (GUILayout.Button("このアイコンとタイトルを\nUnity のアプリに使用", GUILayout.Height(40))) ApplyAppIcon(col);
             EditorGUILayout.EndHorizontal();
         }
         void ApplyAppIcon(Color bg)
@@ -53,7 +53,7 @@ namespace RPGAtelier.Tools
             PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { tex });
             string nm = P["title"]["name"].Or(P["name"].S); if (!string.IsNullOrEmpty(nm)) PlayerSettings.productName = nm;
             if (P["orient"].S == "port") PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait; else if (P["orient"].S == "land") PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            ShowNotification(new GUIContent("アプリの アイコンと 名前を せっていしました"));
+            ShowNotification(new GUIContent("アプリのアイコンと名前を設定しました"));
         }
     }
 }

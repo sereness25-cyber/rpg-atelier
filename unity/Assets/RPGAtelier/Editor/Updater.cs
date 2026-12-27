@@ -40,18 +40,18 @@ namespace RPGAtelier.Tools
             }
         }
 
-        [MenuItem("RPGスタジオ/最新に 更新する")]
+        [MenuItem("RPGスタジオ/最新版に更新")]
         static void CheckMenu() => Check(true);
 
         public static void Check(bool manual)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var err = Get(VERSION_URL, out var vb);
-            if (err != null) { if (manual) EditorUtility.DisplayDialog("RPGスタジオ", "しらべられませんでした (インターネットを たしかめてね)\n" + err, "OK"); return; }
+            if (err != null) { if (manual) EditorUtility.DisplayDialog("RPGスタジオ", "確認できませんでした (インターネット接続を確認してください)\n" + err, "OK"); return; }
             string remote = System.Text.Encoding.UTF8.GetString(vb).Trim(), local = LocalVersion;
-            if (remote == local) { if (manual) EditorUtility.DisplayDialog("RPGスタジオ", $"いちばん 新しい版です ({local})", "OK"); return; }
+            if (remote == local) { if (manual) EditorUtility.DisplayDialog("RPGスタジオ", $"最新版です ({local})", "OK"); return; }
             if (!manual && SessionState.GetString("RPGAtelier.skip", "") == remote) return;
-            if (!EditorUtility.DisplayDialog("RPGスタジオ", $"新しい版が あります！\nいま: {local}\n新しい: {remote}\n\n更新しますか？ (作ったゲームは そのまま 残ります)", "更新する", "あとで"))
+            if (!EditorUtility.DisplayDialog("RPGスタジオ", $"新しいバージョンがあります！\n現在: {local}\n最新: {remote}\n\n更新しますか？ (作成したゲームはそのまま残ります)", "更新する", "後で"))
             { SessionState.SetString("RPGAtelier.skip", remote); return; }
             Install();
         }
@@ -60,10 +60,10 @@ namespace RPGAtelier.Tools
         {
             try
             {
-                EditorUtility.DisplayProgressBar("RPGスタジオ", "新しい版を ダウンロードちゅう…", 0.2f);
+                EditorUtility.DisplayProgressBar("RPGスタジオ", "新しいバージョンをダウンロード中…", 0.2f);
                 var err = Get(ZIP_URL, out var zb);
                 if (err != null) { EditorUtility.ClearProgressBar(); EditorUtility.DisplayDialog("RPGスタジオ", "ダウンロードできませんでした\n" + err, "OK"); return; }
-                EditorUtility.DisplayProgressBar("RPGスタジオ", "入れかえちゅう…", 0.7f);
+                EditorUtility.DisplayProgressBar("RPGスタジオ", "置き換え中…", 0.7f);
                 string root = Path.Combine(Application.dataPath, "RPGAtelier"); var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 // おためしゲームが もう あるときは 上書きせず、新しい サンプルを べつの フォルダ (rpg_sample20) に 入れる
                 const string SP = "StreamingAssets/Games/rpg_sample/";
@@ -114,7 +114,7 @@ namespace RPGAtelier.Tools
             }
             finally { EditorUtility.ClearProgressBar(); }
             AssetDatabase.Refresh();
-            EditorUtility.DisplayDialog("RPGスタジオ", $"更新しました！ ({LocalVersion})\nすこし まつと 新しい版に なります。", "OK");
+            EditorUtility.DisplayDialog("RPGスタジオ", $"更新しました！ ({LocalVersion})\nしばらく待つと新しいバージョンになります。", "OK");
         }
     }
 }

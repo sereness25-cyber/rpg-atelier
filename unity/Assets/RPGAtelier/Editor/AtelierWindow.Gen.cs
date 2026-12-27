@@ -35,54 +35,54 @@ namespace RPGAtelier.Tools
                 var v = x.o[x.k]; var c = x.c ?? JV.Obj(); string cc = c["c"].S;
                 if (x.t == "pos" && cc == "move")
                 {
-                    if (!M.TryGetValue(c["map"].S, out var m)) Add("err", "🚪 場所移動", "行き先の マップが ありません — " + Where(x), x.map, x.ev, x.ce);
-                    else if (c["x"].I < 0 || c["y"].I < 0 || c["x"].I >= m["w"].I || c["y"].I >= m["h"].I) Add("err", "🚪 場所移動", $"行き先が マップの そとです ({m["name"].S} {c["x"].I}, {c["y"].I}) — " + Where(x), x.map, x.ev, x.ce);
-                    else if (!PassAt(m, c["x"].I, c["y"].I) && !m["events"].Items.Any(e => e["x"].I == c["x"].I && e["y"].I == c["y"].I)) Add("warn", "🚪 場所移動", $"行き先が 通れない マスです ({m["name"].S} {c["x"].I}, {c["y"].I}) — " + Where(x), x.map, x.ev, x.ce);
+                    if (!M.TryGetValue(c["map"].S, out var m)) Add("err", "🚪 場所移動", "行き先のマップがありません — " + Where(x), x.map, x.ev, x.ce);
+                    else if (c["x"].I < 0 || c["y"].I < 0 || c["x"].I >= m["w"].I || c["y"].I >= m["h"].I) Add("err", "🚪 場所移動", $"行き先がマップの範囲外です ({m["name"].S} {c["x"].I}, {c["y"].I}) — " + Where(x), x.map, x.ev, x.ce);
+                    else if (!PassAt(m, c["x"].I, c["y"].I) && !m["events"].Items.Any(e => e["x"].I == c["x"].I && e["y"].I == c["y"].I)) Add("warn", "🚪 場所移動", $"行き先が通行できないマスです ({m["name"].S} {c["x"].I}, {c["y"].I}) — " + Where(x), x.map, x.ev, x.ce);
                 }
                 if (x.t == "sw" && v.I > 0) { if (!x.cond && cc == "sw") swSet[v.I] = x; else { if (!swUse.ContainsKey(v.I)) swUse[v.I] = x; swN[v.I] = (swN.TryGetValue(v.I, out var q) ? q : 0) + 1; } }
                 if (x.t == "var" && v.I > 0) { if (!x.cond && cc == "var" && x.k == "n") vSet[v.I] = x; else { if (!vUse.ContainsKey(v.I)) vUse[v.I] = x; vN[v.I] = (vN.TryGetValue(v.I, out var q) ? q : 0) + 1; } }
-                if ((x.t == "item" || x.t == "itemn") && v.IsStr && v.S != "" && !IT.Contains(v.S)) Add("err", "🎁 アイテム", "けされた アイテムを つかっています — " + Where(x), x.map, x.ev, x.ce);
-                if (x.t == "enemies" && v.IsArr && v.Items.Any(i => !EN.Contains(i.S))) Add("err", "👾 敵", "けされた 敵が でてきます — " + Where(x), x.map, x.ev, x.ce);
-                if (x.t == "enemies" && v.IsArr && cc == "battle" && v.Count == 0) Add("warn", "⚔️ 戦闘", "でてくる 敵が えらばれて いません — " + Where(x), x.map, x.ev, x.ce);
-                if (x.t == "actor" && v.IsStr && v.S != "" && !AC.Contains(v.S)) Add("err", "👤 仲間", "けされた 仲間を つかっています — " + Where(x), x.map, x.ev, x.ce);
-                if (cc == "common" && x.k == "id" && (v.S == "" || !CE.Contains(v.S))) Add("err", "⚙️ コモン", "よびだす コモンイベントが ありません — " + Where(x), x.map, x.ev, x.ce);
-                if (cc == "msg" && x.k == "text" && v.S.Trim() == "") Add("warn", "💬 会話", "せりふが からっぽです — " + Where(x), x.map, x.ev, x.ce);
-                if (x.t == "pic" && v.IsStr && v.S != "" && !P["images"].Has(v.S)) Add("err", "🖼 画像", "けされた 画像を つかっています — " + Where(x), x.map, x.ev, x.ce);
+                if ((x.t == "item" || x.t == "itemn") && v.IsStr && v.S != "" && !IT.Contains(v.S)) Add("err", "🎁 アイテム", "削除されたアイテムを使っています — " + Where(x), x.map, x.ev, x.ce);
+                if (x.t == "enemies" && v.IsArr && v.Items.Any(i => !EN.Contains(i.S))) Add("err", "👾 敵", "削除された敵が出現します — " + Where(x), x.map, x.ev, x.ce);
+                if (x.t == "enemies" && v.IsArr && cc == "battle" && v.Count == 0) Add("warn", "⚔️ 戦闘", "出現する敵が選択されていません — " + Where(x), x.map, x.ev, x.ce);
+                if (x.t == "actor" && v.IsStr && v.S != "" && !AC.Contains(v.S)) Add("err", "👤 仲間", "削除された仲間を使っています — " + Where(x), x.map, x.ev, x.ce);
+                if (cc == "common" && x.k == "id" && (v.S == "" || !CE.Contains(v.S))) Add("err", "⚙️ コモン", "呼び出すコモンイベントがありません — " + Where(x), x.map, x.ev, x.ce);
+                if (cc == "msg" && x.k == "text" && v.S.Trim() == "") Add("warn", "💬 文章", "メッセージが空です — " + Where(x), x.map, x.ev, x.ce);
+                if (x.t == "pic" && v.IsStr && v.S != "" && !P["images"].Has(v.S)) Add("err", "🖼 画像", "削除された画像を使っています — " + Where(x), x.map, x.ev, x.ce);
             });
             string SwN(int n) => $"[{n}] {P["swNames"][n.ToString()].Or("スイッチ" + n)}"; string VN(int n) => $"[{n}] {P["varNames"][n.ToString()].Or("変数" + n)}";
-            foreach (var kv in swUse) if (!swSet.ContainsKey(kv.Key)) Add("warn", "🔘 スイッチ", $"「{SwN(kv.Key)}」は どこでも ONに ならないので、この 条件は ずっと みたされません ({swN[kv.Key]}か所)", kv.Value.map, kv.Value.ev, kv.Value.ce);
-            foreach (var kv in swSet) if (!swUse.ContainsKey(kv.Key)) Add("tip", "🔘 スイッチ", $"「{SwN(kv.Key)}」は ONに するだけで、どこにも つかわれて いません", kv.Value.map, kv.Value.ev, kv.Value.ce);
-            foreach (var kv in vUse) if (!vSet.ContainsKey(kv.Key)) Add("tip", "🔢 変数", $"「{VN(kv.Key)}」は どこでも かわりません ({vN[kv.Key]}か所で つかっています)", kv.Value.map, kv.Value.ev, kv.Value.ce);
-            foreach (var kv in vSet) if (!vUse.ContainsKey(kv.Key)) Add("tip", "🔢 変数", $"「{VN(kv.Key)}」は かえるだけで、どこにも つかわれて いません", kv.Value.map, kv.Value.ev, kv.Value.ce);
+            foreach (var kv in swUse) if (!swSet.ContainsKey(kv.Key)) Add("warn", "🔘 スイッチ", $"「{SwN(kv.Key)}」はどこでも ON にならないため、この条件は満たされません ({swN[kv.Key]}か所)", kv.Value.map, kv.Value.ev, kv.Value.ce);
+            foreach (var kv in swSet) if (!swUse.ContainsKey(kv.Key)) Add("tip", "🔘 スイッチ", $"「{SwN(kv.Key)}」は ON にするだけで、どこにも使われていません", kv.Value.map, kv.Value.ev, kv.Value.ce);
+            foreach (var kv in vUse) if (!vSet.ContainsKey(kv.Key)) Add("tip", "🔢 変数", $"「{VN(kv.Key)}」はどこでも変更されません ({vN[kv.Key]}か所で使用)", kv.Value.map, kv.Value.ev, kv.Value.ce);
+            foreach (var kv in vSet) if (!vUse.ContainsKey(kv.Key)) Add("tip", "🔢 変数", $"「{VN(kv.Key)}」は変更するだけで、どこにも使われていません", kv.Value.map, kv.Value.ev, kv.Value.ce);
             // はじまり
             M.TryGetValue(P["start"]["map"].S, out var sm);
-            if (sm == null) Add("err", "🏁 はじまり", "スタートの マップが ありません");
-            else if (!PassAt(sm, P["start"]["x"].I, P["start"]["y"].I)) Add("warn", "🏁 はじまり", $"スタート地点が 通れない マスです ({sm["name"].S} {P["start"]["x"].I}, {P["start"]["y"].I})", sm);
-            if (P["party"].Count == 0) Add("err", "🏁 はじまり", "さいしょの 仲間が いません");
+            if (sm == null) Add("err", "🏁 ゲーム開始", "スタートのマップがありません");
+            else if (!PassAt(sm, P["start"]["x"].I, P["start"]["y"].I)) Add("warn", "🏁 ゲーム開始", $"スタート地点が通行できないマスです ({sm["name"].S} {P["start"]["x"].I}, {P["start"]["y"].I})", sm);
+            if (P["party"].Count == 0) Add("err", "🏁 ゲーム開始", "初期パーティがいません");
             // 行けない マップ
             if (sm != null && P["maps"].Count > 1)
             {
                 var adj = P["maps"].Items.Select(_ => new HashSet<int>()).ToList(); foreach (var (a, b) in MapLinks()) adj[a].Add(b);
                 int s0 = P["maps"].Items.IndexOf(sm); var seen = new HashSet<int> { s0 }; var q = new Queue<int>(); q.Enqueue(s0);
                 while (q.Count > 0) { int a = q.Dequeue(); foreach (var b in adj[a]) if (seen.Add(b)) q.Enqueue(b); }
-                for (int i = 0; i < P["maps"].Count; i++) if (!seen.Contains(i)) Add("warn", "🗺 マップ", $"「{P["maps"][i]["name"].S}」へは どこからも 場所移動で 行けません", P["maps"][i]);
+                for (int i = 0; i < P["maps"].Count; i++) if (!seen.Contains(i)) Add("warn", "🗺 マップ", $"「{P["maps"][i]["name"].S}」へはどこからも場所移動で行けません", P["maps"][i]);
             }
             // イベント
             foreach (var m in P["maps"].Items) foreach (var ev in m["events"].Items)
                 {
                     var pgs = ev["pages"].Items; if (pgs.Count == 0) continue;
-                    if (pgs.All(pg => pg["cmds"].Count == 0) && pgs.Any(pg => pg["trig"].Or("talk") == "talk" && pg["spr"].S != "" && pg["spr"].S != "none")) Add("tip", "🧑 イベント", $"話しかけても なにも おきません — {m["name"].S} ({ev["x"].I}, {ev["y"].I}) {ev["name"].S}", m, ev);
-                    if (ev["x"].I >= m["w"].I || ev["y"].I >= m["h"].I) Add("err", "🧑 イベント", $"マップの そとに います — {m["name"].S} {ev["name"].S}", m, ev);
+                    if (pgs.All(pg => pg["cmds"].Count == 0) && pgs.Any(pg => pg["trig"].Or("talk") == "talk" && pg["spr"].S != "" && pg["spr"].S != "none")) Add("tip", "🧑 イベント", $"話しかけても何も起きません — {m["name"].S} ({ev["x"].I}, {ev["y"].I}) {ev["name"].S}", m, ev);
+                    if (ev["x"].I >= m["w"].I || ev["y"].I >= m["h"].I) Add("err", "🧑 イベント", $"マップの範囲外にいます — {m["name"].S} {ev["name"].S}", m, ev);
                 }
             // 手に はいらない もの・でてこない 敵
             string J = P["maps"].ToJson() + P["commons"].ToJson() + P["enemies"].ToJson() + P["recipes"].ToJson() + P["actors"].ToJson() + P["classes"].ToJson();
-            string Lst(List<JV> a) => string.Concat(a.Take(6).Select(x => $"「{x["name"].S}」")) + (a.Count > 6 ? $" ほか{a.Count - 6}こ" : "");
+            string Lst(List<JV> a) => string.Concat(a.Take(6).Select(x => $"「{x["name"].S}」")) + (a.Count > 6 ? $" ほか{a.Count - 6}個" : "");
             var noGet = P["items"].Items.Where(it => (GameData.IsEquip(P, it) || it["kind"].S == "key") && !J.Contains($"\"{it["id"].S}\"")).ToList();
-            if (noGet.Count > 0) Add("tip", "🎁 アイテム", $"手に はいらない そうび・だいじな もの {noGet.Count}こ: {Lst(noGet)} (お店・宝箱・おとしもの などに ない)");
+            if (noGet.Count > 0) Add("tip", "🎁 アイテム", $"入手できない装備・大事なもの {noGet.Count}個: {Lst(noGet)} (お店・宝箱・ドロップ などにない)");
             string J2 = P["maps"].ToJson() + P["commons"].ToJson();
             var noEn = P["enemies"].Items.Where(e => !J2.Contains($"\"{e["id"].S}\"")).ToList();
-            if (noEn.Count > 0) Add("tip", "👾 敵", $"どこにも でてこない 敵 {noEn.Count}たい: {Lst(noEn)}");
-            foreach (var m in P["maps"].Items) { var en = m["enc"]; if (en["rate"].D > 0 && !en["groups"].Items.Any(g => g["en"].Count > 0) && en["list"].Count == 0) Add("warn", "👾 エンカウント", $"「{m["name"].S}」は 敵が でる せってい ですが、でてくる 敵が いません", m); }
+            if (noEn.Count > 0) Add("tip", "👾 敵", $"どこにも出現しない敵 {noEn.Count}体: {Lst(noEn)}");
+            foreach (var m in P["maps"].Items) { var en = m["enc"]; if (en["rate"].D > 0 && !en["groups"].Items.Any(g => g["en"].Count > 0) && en["list"].Count == 0) Add("warn", "👾 エンカウント", $"「{m["name"].S}」は敵が出現する設定ですが、出現する敵がいません", m); }
             return o;
         }
 
@@ -90,11 +90,11 @@ namespace RPGAtelier.Tools
         {
             if (hcList == null) hcList = HealthCheck();
             var L = hcList; int N(string k) => L.Count(x => x.lv == k);
-            EditorGUILayout.LabelField("🩺 ゲームの 健康診断", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField(N("err") == 0 && N("warn") == 0 ? "作品 ぜんぶを しらべました。大きな もんだいは ありません 🎉" : "作品 ぜんぶを しらべました。", EditorStyles.wordWrappedMiniLabel);
-            var keys = new[] { "", "err", "warn", "tip" }; var labels = new[] { $"ぜんぶ {L.Count}", $"❌ こまる {N("err")}", $"⚠️ たぶん まちがい {N("warn")}", $"💡 ヒント {N("tip")}" };
+            EditorGUILayout.LabelField("🩺 ゲームの診断", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(N("err") == 0 && N("warn") == 0 ? "作品全体を調べました。大きな問題はありません 🎉" : "作品全体を調べました。", EditorStyles.wordWrappedMiniLabel);
+            var keys = new[] { "", "err", "warn", "tip" }; var labels = new[] { $"すべて {L.Count}", $"❌ エラー {N("err")}", $"⚠️ 設定ミスの可能性 {N("warn")}", $"💡 ヒント {N("tip")}" };
             int sel = GUILayout.Toolbar(Array.IndexOf(keys, hcOnly), labels); if (keys[sel] != hcOnly) hcOnly = keys[sel];
-            if (GUILayout.Button("🔄 もういちど しらべる", EditorStyles.miniButton, GUILayout.Width(150))) hcList = HealthCheck();
+            if (GUILayout.Button("🔄 もう一度調べる", EditorStyles.miniButton, GUILayout.Width(150))) hcList = HealthCheck();
             var ic = new Dictionary<string, string> { ["err"] = "❌", ["warn"] = "⚠️", ["tip"] = "💡" };
             scH = EditorGUILayout.BeginScrollView(scH, GUILayout.ExpandHeight(true));
             foreach (var x in L.Where(x => hcOnly == "" || x.lv == hcOnly).OrderBy(x => Array.IndexOf(keys, x.lv)))
@@ -102,7 +102,7 @@ namespace RPGAtelier.Tools
                 if (GUILayout.Button($"{ic[x.lv]} {x.cat}\n{x.t}", new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 36, wordWrap = true }))
                 {
                     var hx = x;
-                    if (hx.ce != null) ShowNotification(new GUIContent("コモンイベントは データの タブで ひらいてね"));
+                    if (hx.ce != null) ShowNotification(new GUIContent("コモンイベントは「データ」タブで開いてください"));
                     else if (hx.ev != null) Do(() => { mi = P["maps"].Items.IndexOf(hx.map); showHealth = false; layer = 2; OpenEvent(hx.map, hx.ev, false); });
                     else if (hx.map != null) Do(() => { mi = P["maps"].Items.IndexOf(hx.map); showHealth = false; });
                 }
@@ -111,7 +111,7 @@ namespace RPGAtelier.Tools
         }
 
         // ================= さがす: 仲間・敵・コモン・マップ (さがすだけ) =================
-        static readonly string[] FIND_K2 = { "ことば", "スイッチ", "変数", "アイテム", "仲間", "敵", "コモン", "マップ" };
+        static readonly string[] FIND_K2 = { "言葉", "スイッチ", "変数", "アイテム", "仲間", "敵", "コモン", "マップ" };
         static readonly string[] FIND_TBL = { null, null, null, "items", "actors", "enemies", "commons", "maps" };
         string FindId(int sel) { var t = P[FIND_TBL[findKind]]; return t.Count > 0 ? t[Mathf.Clamp(sel, 0, t.Count - 1)]["id"].S : ""; }
         bool MatchKind(int kind, Hit x, string q)
@@ -132,10 +132,10 @@ namespace RPGAtelier.Tools
         {
             var r = new List<string>(); if (id == "") return r;
             bool Deep(JV v) => v.IsArr ? v.Items.Any(Deep) : v.IsObj ? v.Pairs.Any(kv => kv.Key != "id" && Deep(kv.Value)) : v.IsStr && v.S == id;
-            var K = new (string k, string n)[] { ("actors", "👤 仲間"), ("enemies", "👾 敵"), ("items", "🎁 アイテム"), ("skills", "✨ わざ"), ("classes", "🎓 職業"), ("sets", "🧩 セット"), ("recipes", "⚗ 合成"), ("achs", "🏅 じっせき") };
+            var K = new (string k, string n)[] { ("actors", "👤 仲間"), ("enemies", "👾 敵"), ("items", "🎁 アイテム"), ("skills", "✨ スキル"), ("classes", "🎓 職業"), ("sets", "🧩 セット"), ("recipes", "⚗ 合成"), ("achs", "🏅 実績") };
             foreach (var (k, n) in K) foreach (var o in P[k].Items) if (o["id"].S != id && Deep(o)) r.Add($"{n}「{o["name"].S}」");
             foreach (var m in P["maps"].Items) if (Deep(m["enc"])) r.Add($"🗺 エンカウント「{m["name"].S}」");
-            if (Deep(P["party"]) || Deep(P["btParty"])) r.Add("🏁 はじまりの 仲間");
+            if (Deep(P["party"]) || Deep(P["btParty"])) r.Add("🏁 初期パーティ");
             return r;
         }
 
@@ -144,9 +144,9 @@ namespace RPGAtelier.Tools
         List<(int w, int h, string n)> SizePresets()
         {
             string o = P["orient"].S; var r = new List<(int, int, string)>();
-            if (o != "port") r.AddRange(new[] { (15, 11, "🖥 1画面 (15×11)"), (30, 22, "🖥 たて よこ 2画面 (30×22)"), (45, 33, "🖥 3画面 (45×33)") });
-            if (o != "land") r.AddRange(new[] { (15, 24, "📱 1画面 (15×24)"), (30, 24, "📱 よこ 2画面 (30×24)"), (30, 48, "📱 たて よこ 2画面 (30×48)") });
-            r.Add((0, 0, "✏ じぶんで きめる")); return r;
+            if (o != "port") r.AddRange(new[] { (15, 11, "🖥 1画面 (15×11)"), (30, 22, "🖥 縦横2画面 (30×22)"), (45, 33, "🖥 3画面 (45×33)") });
+            if (o != "land") r.AddRange(new[] { (15, 24, "📱 1画面 (15×24)"), (30, 24, "📱 横2画面 (30×24)"), (30, 48, "📱 縦横2画面 (30×48)") });
+            r.Add((0, 0, "✏ サイズを指定")); return r;
         }
         (int w, int h) NewSize(bool gen)
         {
@@ -156,12 +156,12 @@ namespace RPGAtelier.Tools
         }
         void NewSizeGUI()
         {
-            var ps = SizePresets(); nmSz = EditorGUILayout.Popup("新しい マップの 大きさ", Mathf.Clamp(nmSz, 0, ps.Count - 1), ps.Select(p => p.n).ToArray());
-            if (ps[nmSz].w == 0) { EditorGUILayout.BeginHorizontal(); nmW = Mathf.Clamp(EditorGUILayout.IntField("よこ × たて", nmW), 5, 500); nmH = Mathf.Clamp(EditorGUILayout.IntField(nmH, GUILayout.Width(40)), 5, 500); EditorGUILayout.EndHorizontal(); }
+            var ps = SizePresets(); nmSz = EditorGUILayout.Popup("新しいマップのサイズ", Mathf.Clamp(nmSz, 0, ps.Count - 1), ps.Select(p => p.n).ToArray());
+            if (ps[nmSz].w == 0) { EditorGUILayout.BeginHorizontal(); nmW = Mathf.Clamp(EditorGUILayout.IntField("横 × 縦", nmW), 5, 500); nmH = Mathf.Clamp(EditorGUILayout.IntField(nmH, GUILayout.Width(40)), 5, 500); EditorGUILayout.EndHorizontal(); }
         }
 
         // ================= マップ自動生成 =================
-        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (へやと 通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と 草原"), ("snow", "❄ 雪の 野原"), ("beach", "🏖 砂はまと 海"), ("town", "🏘 町"), ("city", "🏙 げんだいの 町"), ("house", "🛏 いえの 中"), ("shopin", "🏪 お店の 中"), ("innin", "🛌 宿屋の 中"), ("school", "🏫 学校の 中"), ("castle", "👑 お城の 中") };
+        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (部屋と通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と草原"), ("snow", "❄ 雪原"), ("beach", "🏖 砂浜と海"), ("town", "🏘 町"), ("city", "🏙 現代の町"), ("house", "🛏 家の中"), ("shopin", "🏪 お店の中"), ("innin", "🛌 宿屋の中"), ("school", "🏫 学校の中"), ("castle", "👑 お城の中") };
         JV GenEv(string key, int x, int y, string name = null)
         {
             string ek = key == "stairs" ? "door" : key == "npc" ? "talk" : key;
@@ -303,7 +303,7 @@ namespace RPGAtelier.Tools
                 }
                 for (int i = 1; i < rs.Count; i++) Dig(rs[i - 1], rs[i]); if (rs.Count > 3) Dig(rs[0], rs[Ri(2, rs.Count - 1)]);
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (L0[I(x, y)] == 20) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (Inb(x + dx, y + dy) && L0[I(x + dx, y + dy)] == FL) L0[I(x, y)] = WL;
-                start = (rs[0].cx, rs[0].cy); var st0 = Far(start.Item1, start.Item2); AddEv("stairs", st0.Item1, st0.Item2, "階段 (行き先を きめてね)");
+                start = (rs[0].cx, rs[0].cy); var st0 = Far(start.Item1, start.Item2); AddEv("stairs", st0.Item1, st0.Item2, "階段 (行き先未設定)");
                 foreach (var r in rs.Skip(1).Where(r => !(st0.Item1 >= r.x && st0.Item1 < r.x + r.w && st0.Item2 >= r.y && st0.Item2 < r.y + r.h)).OrderBy(_ => R()).Take(Math.Min(3, (rs.Count + 1) / 2)).ToList())
                 { int x = r.x + Ri(0, r.w - 1), y = r.y; if (Walk(x, y)) AddSafe("chest", x, y); }
                 // かざり: いちばん 大きい へやは さいだんと じゅうたん、柱・たいまつ・ほね・クモの巣・たる
@@ -345,7 +345,7 @@ namespace RPGAtelier.Tools
                 if (fl.Count == 0) { fl.Add(I(w / 2, h / 2)); L0[fl[0]] = 17; g[fl[0]] = 0; }
                 start = (fl[0] % w, fl[0] / w);
                 for (int i = 0; i < w * h; i++) if (g[i] == 0 && R() < 0.03) L1[i] = 31;
-                var st0 = Far(start.Item1, start.Item2); AddEv("stairs", st0.Item1, st0.Item2, "出口 (行き先を きめてね)");
+                var st0 = Far(start.Item1, start.Item2); AddEv("stairs", st0.Item1, st0.Item2, "出口 (行き先未設定)");
                 foreach (var i in fl.Where(i => { int x = i % w, y = i / w; return D4.Count(d => Inb(x + d.Item1, y + d.Item2) && g[I(x + d.Item1, y + d.Item2)] != 0) == 3 && Math.Abs(x - start.Item1) + Math.Abs(y - start.Item2) > 6; }).OrderBy(_ => R()).Take(3).ToList())
                     if (Walk(i % w, i / w)) AddSafe("chest", i % w, i / w);
                 if (evs.Count < 2) { var c = Dist(start.Item1, start.Item2).Where(kv => kv.Value > 10).Select(kv => kv.Key).ToList(); for (int t = 0; t < 10 && c.Count > 0; t++) { int k = Pick(c); if (Walk(k % w, k / w) && AddSafe("chest", k % w, k / w) != null) break; } }
@@ -374,7 +374,7 @@ namespace RPGAtelier.Tools
                 for (int i = 0; i < w * h; i++) if ((L0[i] == bse || L0[i] == 2) && L1[i] == 0) { double r = R(); if (r < 0.04) L1[i] = 31; else if (r < 0.06 && !sn) L1[i] = 30; else if (r < 0.075) L1[i] = 42; }
                 foreach (var (x, y) in path) L1[I(x, y)] = 0;
                 start = (1, path[0].Item2); L0[I(0, path[0].Item2)] = PT;
-                var ex = path[path.Count - 1]; AddEv("door", ex.Item1, ex.Item2, "出口 (行き先を きめてね)");
+                var ex = path[path.Count - 1]; AddEv("door", ex.Item1, ex.Item2, "出口 (行き先未設定)");
                 if (bc)
                 {   // さんばし と その先の 宝箱
                     int px = Ri((int)Math.Floor(w * 0.3), (int)Math.Floor(w * 0.7)), c = Coast(px); for (int yy = c; yy < Math.Min(h - 1, c + 6); yy++) L0[I(px, yy)] = 15;
@@ -418,7 +418,7 @@ namespace RPGAtelier.Tools
                     }
                     for (int c = end; c >= 0 && prev.ContainsKey(c); c = prev[c]) { if (!Road(L0[c])) L0[c] = 3; if (prev[c] == -1) break; }
                 }
-                foreach (var hs in houses) { var gn = P["_tgrp"][hs.k]; AddEv("door", hs.dx, hs.dy, (gn.IsObj ? gn["n"].S : "いえ") + "の 入口 (行き先を きめてね)"); ToRoad(hs.dx, hs.dy + 1); }
+                foreach (var hs in houses) { var gn = P["_tgrp"][hs.k]; AddEv("door", hs.dx, hs.dy, (gn.IsObj ? gn["n"].S : "いえ") + "の入口 (行き先未設定)"); ToRoad(hs.dx, hs.dy + 1); }
                 foreach (var hs in houses) { if (hs.k == "h_shop" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("shop", hs.dx + 2, hs.dy + 1); if (hs.k == "h_inn" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("inn", hs.dx + 2, hs.dy + 1); }
                 int npc = 0; for (int t = 0; t < 60 && npc < 3; t++) { int x = Ri(2, w - 3), y = ry; if (Walk(x, y) && Math.Abs(x - rx) > 3 && AddSafe("npc", x, y) != null) npc++; }
                 if (Walk(rx - 1, h - 3)) AddEv("sign", rx - 1, h - 3);
@@ -449,7 +449,7 @@ namespace RPGAtelier.Tools
                     int wl = Pick(new[] { 476, 476, 12, 11 }); for (int y = b.y; y < b.y + b.h; y++) for (int x = b.x; x < b.x + b.w; x++) L0[I(x, y)] = wl;
                     int rf = Pick(new[] { 13, 14 }); for (int x = b.x; x < b.x + b.w; x++) L0[I(x, b.y)] = rf;
                     for (int y = b.y + 1; y < b.y + b.h - 1; y++) for (int x = b.x; x < b.x + b.w; x++) if ((x - b.x) % 2 == 1 && (y - b.y) % 2 == 1) L1[I(x, y)] = 40;
-                    int dx = b.x + (b.w >> 1), dy = b.y + b.h - 1; L1[I(dx, dy)] = 0; AddEv("door", dx, dy, "ビルの 入口 (行き先を きめてね)"); doors.Add((dx, dy));
+                    int dx = b.x + (b.w >> 1), dy = b.y + b.h - 1; L1[I(dx, dy)] = 0; AddEv("door", dx, dy, "ビルの入口 (行き先未設定)"); doors.Add((dx, dy));
                 }
                 if (doors.Count > 0 && Walk(doors[0].Item1 + 1, doors[0].Item2 + 1)) AddSafe("shop", doors[0].Item1 + 1, doors[0].Item2 + 1);
                 if (doors.Count > 1 && Walk(doors[1].Item1 + 1, doors[1].Item2 + 1)) AddSafe("inn", doors[1].Item1 + 1, doors[1].Item2 + 1);
@@ -475,7 +475,7 @@ namespace RPGAtelier.Tools
                     var side = new List<(int x, int y, int w, int h, int f)>();
                     if (x0 - 2 >= 4) side.AddRange(Rooms(WL, new[] { 478, 479, 480, 483 }, 1, 2, x0 - 2, h - 2)); if (w - 2 - (x0 + cw + 1) >= 3) side.AddRange(Rooms(WL, new[] { 478, 479, 480, 483 }, x0 + cw + 1, 2, w - 2, h - 2));
                     start = (ex, h - 2); Connect(side, WL);
-                    AddEv("door", ex, h - 1, "出口 (行き先を きめてね)");
+                    AddEv("door", ex, h - 1, "出口 (行き先未設定)");
                     if (Walk(cx, 5)) AddSafe("npc", cx, 5, "王さま"); if (side.Count > 0) { var r = Pick(side); if (Walk(r.x + r.w - 1, r.y)) AddSafe("chest", r.x + r.w - 1, r.y); }
                     bool OKH(int v) => v == 481 || v == 482; TryPut("altar", cx, 2, OKH); TryPut("gargoyle", cx - 3, 2, OKH); TryPut("gargoyle", cx + 3, 2, OKH);
                     for (int y = 6; y + 1 < h - 2; y += 3) { TryPut("pillar", cx - 2, y, OKH); TryPut("pillar", cx + 3, y, OKH); }
@@ -498,7 +498,7 @@ namespace RPGAtelier.Tools
                     }
                     Band(1, w - 2, 2, hy - 2, hy - 1); Band(1, ex - 2, hy + 3, h - 2, hy + 2); Band(ex + 2, w - 2, hy + 3, h - 2, hy + 2);
                     for (int y = hy + 2; y < h; y++) L0[I(ex, y)] = HW;
-                    start = (ex, h - 2); AddEv("door", ex, h - 1, "出口 (行き先を きめてね)"); Connect(all, WL);
+                    start = (ex, h - 2); AddEv("door", ex, h - 1, "出口 (行き先未設定)"); Connect(all, WL);
                     int lib = all.Count > 2 ? Ri(0, all.Count - 1) : -1, tc = 0;
                     for (int n = 0; n < all.Count; n++)
                     {
@@ -515,7 +515,7 @@ namespace RPGAtelier.Tools
                 else
                 {
                     var rs = Rooms(WL, type == "shopin" ? new[] { 478, 479 } : type == "innin" ? new[] { 479, 483, 479 } : new[] { 478, 478, 479, 483, 480 }, 1, 2, w - 2, h - 2);
-                    start = (ex, h - 2); if (!Walk(ex, h - 2)) L0[I(ex, h - 2)] = 478; AddEv("door", ex, h - 1, "出口 (行き先を きめてね)");
+                    start = (ex, h - 2); if (!Walk(ex, h - 2)) L0[I(ex, h - 2)] = 478; AddEv("door", ex, h - 1, "出口 (行き先未設定)");
                     Connect(rs, WL);
                     if (type == "innin")
                     {   // いちばん 大きい へやが ロビー (うけつけ)、ほかは ベッドの ある 客室

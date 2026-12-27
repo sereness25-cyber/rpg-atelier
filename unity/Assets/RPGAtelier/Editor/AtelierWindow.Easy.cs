@@ -12,11 +12,11 @@ namespace RPGAtelier.Tools
     public partial class AtelierWindow
     {
         static readonly (string k, string i, string n, string d)[] EZK = {
-            ("talk", "💬", "話す人", "話しかけると しゃべる"), ("sign", "🪧", "しらべる もの", "看板・本だな など。しらべると 文が 出る"),
-            ("chest", "🎁", "宝箱", "あけると アイテムか お金が 手に はいる (1回だけ)"), ("door", "🚪", "場所移動", "ふむと べつの 場所へ いどう"),
-            ("shop", "🏪", "お店", "アイテムを 売る"), ("inn", "🛏", "宿屋", "お金を はらうと HP・MPが かいふく"),
-            ("ally", "🤝", "仲間に なる人", "話しかけると 仲間に くわわる (1回だけ)"), ("boss", "🐉", "ボス", "話しかけると 戦闘。たおすと きえる"),
-            ("save", "📒", "セーブ地点", "しらべると セーブできる") };
+            ("talk", "💬", "話す人", "話しかけるとしゃべります"), ("sign", "🪧", "調べるもの", "看板・本棚など。調べると文章が表示されます"),
+            ("chest", "🎁", "宝箱", "開けるとアイテムかゴールドが手に入ります (1回のみ)"), ("door", "🚪", "場所移動", "踏むと別の場所へ移動します"),
+            ("shop", "🏪", "お店", "アイテムを売る"), ("inn", "🛏", "宿屋", "ゴールドを払うと HP・MP が回復します"),
+            ("ally", "🤝", "仲間になる人", "話しかけると仲間に加わります (1回のみ)"), ("boss", "🐉", "ボス", "話しかけると戦闘になり、倒すと消えます"),
+            ("save", "📒", "セーブ地点", "調べるとセーブできます") };
         // 置くときの テンプレートと かんたん作成の しゅるい
         static readonly Dictionary<string, string> EZ_OF = new Dictionary<string, string> { ["npc"] = "talk", ["sign"] = "sign", ["chest"] = "chest", ["door"] = "door", ["stairs"] = "door", ["shop"] = "shop", ["inn"] = "inn", ["ally"] = "ally", ["boss"] = "boss", ["save"] = "save" };
         static bool EzOk(JV e) => e["easy"].IsObj && EZK.Any(z => z.k == e["easy"]["k"].S);
@@ -131,14 +131,14 @@ namespace RPGAtelier.Tools
             w.scL = EditorGUILayout.BeginScrollView(w.scL);
             if (!EzOk(e))
             {
-                EditorGUILayout.HelpBox("どんな イベントに する？ えらんで 項目を うめるだけで できます。こまかく つくるときは「🛠 イベント作成」へ。", MessageType.None);
+                EditorGUILayout.HelpBox("どんなイベントにしますか？ 種類を選んで項目を埋めるだけで完成します。細かく作るときは「🛠 イベント作成」へ。", MessageType.None);
                 for (int i = 0; i < EZK.Length; i++)
                 {
                     var z = EZK[i];
                     if (GUILayout.Button($"{z.i}  {z.n}　— {z.d}", new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft }, GUILayout.Height(28)))
                     {
                         bool used = e["pages"].Items.Any(q => q["cmds"].Count > 0);
-                        if (!used || EditorUtility.DisplayDialog("RPGスタジオ", "いまの ページは かんたん作成の 形に 作りなおされます。よいですか？", "つくる", "やめる"))
+                        if (!used || EditorUtility.DisplayDialog("RPGスタジオ", "現在のページは、かんたん作成の形式で作り直されます。よろしいですか？", "作成", "キャンセル"))
                         { var k = z.k; var nm = z.n; Do(() => { e["easy"] = EzDef(k, e); var n0 = e["name"].S; if (n0 == "" || n0.StartsWith("イベント") || L("templates").Items.Any(t => t[1].S == n0)) e["name"] = nm; e["pages"] = EzBuild(e["easy"]); dirty = true; }); }
                     }
                 }
@@ -147,32 +147,32 @@ namespace RPGAtelier.Tools
             var o = e["easy"]; var zk = EZK.First(x => x.k == o["k"].S);
             EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
             GUILayout.Label($"{zk.i}  {zk.n}", EditorStyles.boldLabel); GUILayout.Label(zk.d, EditorStyles.miniLabel); GUILayout.FlexibleSpace();
-            if (GUILayout.Button("しゅるいを かえる", GUILayout.Width(120))) Do(() => e.Remove("easy"));
+            if (GUILayout.Button("種類を変更", GUILayout.Width(120))) Do(() => e.Remove("easy"));
             EditorGUILayout.EndHorizontal();
             switch (o["k"].S)
             {
                 case "talk":
-                    SpriteField("見た目", o, "spr"); PopupJV("むき", o, "dir", new List<(JV, string)> { (0, "下"), (1, "左"), (2, "右"), (3, "上") }); BoolF("うろうろ 歩く", o, "walk");
-                    TextF("名前 (まどに 出る。からで なし)", o, "who"); TextF("セリフ (からの 行を いれると つぎの まどに なる)", o, "text", true); TextF("2回目からの セリフ (からで いつも おなじ)", o, "again", true); break;
-                case "sign": SpriteField("見た目", o, "spr"); TextF("書いてある こと (からの 行で つぎの まど)", o, "text", true); break;
+                    SpriteField("グラフィック", o, "spr"); PopupJV("向き", o, "dir", new List<(JV, string)> { (0, "下"), (1, "左"), (2, "右"), (3, "上") }); BoolF("ランダムに歩く", o, "walk");
+                    TextF("名前 (ウィンドウに表示。空欄なら非表示)", o, "who"); TextF("セリフ (空行を入れると次のウィンドウになります)", o, "text", true); TextF("2回目以降のセリフ (空欄なら毎回同じ)", o, "again", true); break;
+                case "sign": SpriteField("グラフィック", o, "spr"); TextF("書かれている内容 (空行で次のウィンドウ)", o, "text", true); break;
                 case "chest":
-                    PopupJV("中身", o, "what", new List<(JV, string)> { ("item", "アイテム"), ("gold", "お金") });
-                    if (o["what"].S == "gold") IntF("お金", o, "gold", 1, 999999); else { PopupJV("アイテム", o, "id", IdList("items")); IntF("数", o, "n", 1, 99); }
-                    TextF("あけた あとに しらべた ときの ことば (からで なにも 出ない)", o, "empty"); break;
+                    PopupJV("中身", o, "what", new List<(JV, string)> { ("item", "アイテム"), ("gold", "ゴールド") });
+                    if (o["what"].S == "gold") IntF("ゴールド", o, "gold", 1, 999999); else { PopupJV("アイテム", o, "id", IdList("items")); IntF("数", o, "n", 1, 99); }
+                    TextF("開けた後に調べたときのメッセージ (空欄なら何も表示しない)", o, "empty"); break;
                 case "door":
-                    PopupJV("見た目", o, "look", new List<(JV, string)> { ("none", "なし (見えない)"), ("o:stairs_down", "くだり 階段"), ("o:stairs_up", "のぼり 階段") });
-                    EditorGUILayout.BeginHorizontal(); EditorGUILayout.LabelField("行き先", $"{NameOf(P["maps"], o["map"].S)} ({o["x"].I}, {o["y"].I})");
-                    if (GUILayout.Button("🎯 マップで えらぶ", GUILayout.Width(130))) { var oo = o; Do(() => StartPick(oo)); } EditorGUILayout.EndHorizontal();
-                    PopupJV("ついた ときの むき", o, "dir", new List<(JV, string)> { ("", "そのまま"), (0, "下"), (1, "左"), (2, "右"), (3, "上") }); break;
-                case "shop": SpriteField("店の人の 見た目", o, "spr"); TextF("あいさつ (からで なし)", o, "hello"); MultiF("売る もの", o, "items", "items"); break;
-                case "inn": SpriteField("宿屋の人の 見た目", o, "spr"); IntF("1泊の ねだん", o, "price", 0, 99999); break;
-                case "ally": PopupJV("仲間に なる キャラ", o, "a", IdList("actors")); TextF("ことば (からの 行で つぎの まど)", o, "text", true); IntF("レベル (0で キャラの 設定の まま)", o, "lv", 0, 99); break;
-                case "boss": SpriteField("見た目", o, "spr"); PopupJV("たたかう 敵", o, "en", IdList("enemies", "(えらぶ)")); TextF("戦闘の まえの ことば", o, "before", true); TextF("たおした あとの ことば", o, "after", true); break;
-                case "save": SpriteField("見た目", o, "spr"); BoolF("HPと MPも かいふく する", o, "heal"); break;
+                    PopupJV("グラフィック", o, "look", new List<(JV, string)> { ("none", "なし (透明)"), ("o:stairs_down", "下り階段"), ("o:stairs_up", "上り階段") });
+                    EditorGUILayout.BeginHorizontal(); EditorGUILayout.LabelField("移動先", $"{NameOf(P["maps"], o["map"].S)} ({o["x"].I}, {o["y"].I})");
+                    if (GUILayout.Button("🎯 マップで指定", GUILayout.Width(130))) { var oo = o; Do(() => StartPick(oo)); } EditorGUILayout.EndHorizontal();
+                    PopupJV("移動後の向き", o, "dir", new List<(JV, string)> { ("", "そのまま"), (0, "下"), (1, "左"), (2, "右"), (3, "上") }); break;
+                case "shop": SpriteField("店員のグラフィック", o, "spr"); TextF("あいさつ (空欄なら省略)", o, "hello"); MultiF("商品", o, "items", "items"); break;
+                case "inn": SpriteField("宿屋の人のグラフィック", o, "spr"); IntF("1泊の料金", o, "price", 0, 99999); break;
+                case "ally": PopupJV("仲間になるキャラ", o, "a", IdList("actors")); TextF("セリフ (空行で次のウィンドウ)", o, "text", true); IntF("レベル (0でキャラの設定のまま)", o, "lv", 0, 99); break;
+                case "boss": SpriteField("グラフィック", o, "spr"); PopupJV("戦う敵", o, "en", IdList("enemies", "(選択)")); TextF("戦闘前のセリフ", o, "before", true); TextF("撃破後のセリフ", o, "after", true); break;
+                case "save": SpriteField("グラフィック", o, "spr"); BoolF("HPとMPも回復する", o, "heal"); break;
             }
             // 項目が かわったら ページを 作りなおす
             var built = EzBuild(o); if (EzNorm(built) != EzNorm(e["pages"])) { e["pages"] = built; selPage = 0; selCmd = null; dirty = true; }
-            EditorGUILayout.HelpBox($"できた ページ: {e["pages"].Count}まい・コマンド {e["pages"].Items.Sum(q => q["cmds"].Count)}こ。くわしく 見る・かえるときは「🛠 イベント作成」へ。", MessageType.None);
+            EditorGUILayout.HelpBox($"作成されたページ: {e["pages"].Count}枚・コマンド {e["pages"].Items.Sum(q => q["cmds"].Count)}個。詳しく見る・変更するときは「🛠 イベント作成」へ。", MessageType.None);
             EditorGUILayout.EndScrollView();
         }
     }

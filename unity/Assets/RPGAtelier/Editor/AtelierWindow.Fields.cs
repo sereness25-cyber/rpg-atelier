@@ -45,10 +45,10 @@ namespace RPGAtelier.Tools
             else if (key != fxLast) { fxLast = key; fxT0 = now; BgmPreview.PlaySE(FxSEList(key, atk)); }
             var row = EditorGUILayout.GetControlRect(false, 76); var r = new Rect(row.x + EditorGUIUtility.labelWidth, row.y + 2, 72, 72);
             EditorGUI.DrawRect(r, new Color(0.11f, 0.14f, 0.25f));
-            if (GUI.Button(new Rect(r.xMax + 8, r.y + 24, 60, 24), "▶ 音")) { fxT0 = now; BgmPreview.PlaySE(FxSEList(key, atk)); }
+            if (GUI.Button(new Rect(r.xMax + 8, r.y + 24, 60, 24), "▶ 試聴")) { fxT0 = now; BgmPreview.PlaySE(FxSEList(key, atk)); }
             string k = key == "" && atk ? "slash" : key, x = k.Replace("x:", ""); float z = 72 / 120f, TY = 50, BY = 118;
             RpgEngine.FXT.TryGetValue(x, out var ft); var tex = FxTex(RpgEngine.FxFile(x));
-            if (tex == null) { GUI.Label(r, k == "" ? "じどう" : k == "none" ? "なし" : "ドット", new GUIStyle(EditorStyles.centeredGreyMiniLabel) { alignment = TextAnchor.MiddleCenter }); return; }
+            if (tex == null) { GUI.Label(r, k == "" ? "自動" : k == "none" ? "なし" : "ドット", new GUIStyle(EditorStyles.centeredGreyMiniLabel) { alignment = TextAnchor.MiddleCenter }); return; }
             double len = ft != null ? ft.n / (double)ft.fps + (ft.scene ? 0 : 0.4) : tex.width != tex.height ? 1.0 : 0.9, ms = (now - fxT0) % (len + 0.3) * 1000;
             void Cell(Texture2D tx, int fr, int cols, float dx, float dy, float d)
             {
@@ -81,7 +81,7 @@ namespace RPGAtelier.Tools
             string cur = o[k].S; int idx = -1;
             for (int i = 0; i < opts.Count; i++) if (opts[i].v.S == cur) { idx = i; break; }
             var names = opts.Select(x => x.n).ToArray();
-            if (idx < 0) { names = names.Concat(new[] { cur == "" ? "(えらんでね)" : "? " + cur }).ToArray(); idx = names.Length - 1; }
+            if (idx < 0) { names = names.Concat(new[] { cur == "" ? "(選択してください)" : "? " + cur }).ToArray(); idx = names.Length - 1; }
             int ni = label != null ? EditorGUILayout.Popup(label, idx, names) : EditorGUILayout.Popup(idx, names);
             if (ni != idx && ni < opts.Count) Set(o, k, opts[ni].v.Clone());
         }
@@ -100,15 +100,15 @@ namespace RPGAtelier.Tools
         int NewSwitch()
         {
             int n = 1, max = GameData.SwN(P); while (n <= max && P["swNames"][n.ToString()].S != "") n++;
-            if (n > max) P["swN"] = n; if (!P["swNames"].IsObj) P["swNames"] = JV.Obj(); P["swNames"][n.ToString()] = "スイッチ" + n + " (あたらしい)"; dirty = true;
-            ShowNotification(new GUIContent($"スイッチ {n} を つくりました (名前は 設定タブで)")); return n;
+            if (n > max) P["swN"] = n; if (!P["swNames"].IsObj) P["swNames"] = JV.Obj(); P["swNames"][n.ToString()] = "スイッチ" + n + " (新規)"; dirty = true;
+            ShowNotification(new GUIContent($"スイッチ {n} を作成しました (名前は設定タブで)")); return n;
         }
         int NewVar()
         {
             if (!P["varNames"].IsObj) P["varNames"] = JV.Obj();
             int n = 1, max = GameData.VarN(P); while (n <= max && P["varNames"][n.ToString()].S != "") n++;
-            if (n > max) P["varN"] = n; P["varNames"][n.ToString()] = "変数" + n + " (あたらしい)"; dirty = true;
-            ShowNotification(new GUIContent($"変数 {n} を つくりました")); return n;
+            if (n > max) P["varN"] = n; P["varNames"][n.ToString()] = "変数" + n + " (新規)"; dirty = true;
+            ShowNotification(new GUIContent($"変数 {n} を作成しました")); return n;
         }
         /// <summary>スイッチ・変数の 名前を その場で かえる 欄</summary>
         void NameEdit(string tbl, int n)
@@ -123,7 +123,7 @@ namespace RPGAtelier.Tools
         {
             var r = new List<(JV, string)> { (0, none) };
             int n = Math.Max(50, GameData.SwN(P)); for (int i = 1; i <= n; i++) r.Add((i, $"{i}: {P["swNames"][i.ToString()].Or("スイッチ" + i)}"));
-            r.Add((-1, "＋ あたらしい スイッチを つくる")); return r;
+            r.Add((-1, "＋ 新しいスイッチを作成")); return r;
         }
         void IntF(string label, JV o, string k, int min = int.MinValue, int max = int.MaxValue)
         {
@@ -201,11 +201,11 @@ namespace RPGAtelier.Tools
             EditorGUI.DrawRect(r, new Color(0.15f, 0.15f, 0.18f));
             var t = G.Icon(o["icon"].S); if (t != null) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit);
             string nm = "なし"; foreach (var (k, n) in GameData.ICONS) if (k == o["icon"].S) nm = n;
-            if (GUILayout.Button(nm + " (えらぶ)", GUILayout.Height(32)))
+            if (GUILayout.Button(nm + " (選択)", GUILayout.Height(32)))
             {
                 var g = G; var items = new List<PickWindow.Item> { new PickWindow.Item { label = "なし", value = "" } };
                 foreach (var (k, n) in GameData.ICONS) { var kk = k; items.Add(new PickWindow.Item { label = n, value = kk, tex = () => g.Icon(kk) }); }
-                PickWindow.Open("アイコンを えらぶ", items, o["icon"].S, v => Set(o, "icon", v), null, 64);
+                PickWindow.Open("アイコンを選択", items, o["icon"].S, v => Set(o, "icon", v), null, 64);
             }
             EditorGUILayout.EndHorizontal();
         }
@@ -214,8 +214,8 @@ namespace RPGAtelier.Tools
         {
             var g = G; var items = new List<PickWindow.Item>();
             foreach (var x in L("mons").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "モンスター (イラスト)", tex = () => g.PC(nm + "_b") }); }
-            for (int i = 0; i < EnemyArt.Keys.Length; i++) { var k = EnemyArt.Keys[i]; var tmp = JV.Obj(); tmp["art"] = k; tmp["col"] = e["col"].Or("#4ab0e0"); items.Add(new PickWindow.Item { label = EnemyArt.Names[i], value = k, group = "ドット絵 (いろ を かえられる)", tex = () => g.Enemy(tmp) }); }
-            PickWindow.Open("敵の 見た目", items, e["art"].S, v => Set(e, "art", v), null, 88);
+            for (int i = 0; i < EnemyArt.Keys.Length; i++) { var k = EnemyArt.Keys[i]; var tmp = JV.Obj(); tmp["art"] = k; tmp["col"] = e["col"].Or("#4ab0e0"); items.Add(new PickWindow.Item { label = EnemyArt.Names[i], value = k, group = "ドット絵 (色を変更できる)", tex = () => g.Enemy(tmp) }); }
+            PickWindow.Open("敵のグラフィック", items, e["art"].S, v => Set(e, "art", v), null, 88);
         }
         static string ArtName(string art)
         {
@@ -241,7 +241,7 @@ namespace RPGAtelier.Tools
         }
         static string SprName(string spr)
         {
-            if (string.IsNullOrEmpty(spr) || spr == "none") return "なし (見えない)";
+            if (string.IsNullOrEmpty(spr) || spr == "none") return "なし (透明)";
             if (spr.StartsWith("pc:") && spr.IndexOf('#') > 0) { var nm0 = SprName(spr.Substring(0, spr.IndexOf('#'))); int.TryParse(spr.Substring(spr.IndexOf('#') + 1), out var ei); var en = L("ex"); return ei > 0 && ei < en.Count ? nm0 + " (" + en[ei].S + ")" : nm0; }
             foreach (var g in new[] { "chars", "objs" }) foreach (var x in L(g).Items) if (x[0].S == spr) return x[1].S;
             if (spr.StartsWith("pc:")) foreach (var g in new[] { "pcChars", "pcFace", "mons" }) foreach (var x in L(g).Items) if ("pc:" + x[0].S == spr) return x[1].S;
@@ -259,14 +259,14 @@ namespace RPGAtelier.Tools
         {
             var g = G; var items = new List<PickWindow.Item>();
             var pcUV = new Rect(96f / 288, 1 - 128f / 512, 96f / 288, 128f / 512); var dotUV = new Rect(0, 1 - 16f / 64, 0.5f, 16f / 64);
-            items.Add(new PickWindow.Item { label = "なし (見えない)", value = "none", group = "" });
-            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; items.Add(new PickWindow.Item { label = key, value = v, group = "自分の絵", tex = () => g.Sprite(v), uv = dotUV }); }
-            foreach (var x in L("pcChars").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストの キャラ", tex = () => g.PC(nm), uv = pcUV }); }
+            items.Add(new PickWindow.Item { label = "なし (透明)", value = "none", group = "" });
+            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; items.Add(new PickWindow.Item { label = key, value = v, group = "オリジナル画像", tex = () => g.Sprite(v), uv = dotUV }); }
+            foreach (var x in L("pcChars").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストのキャラ", tex = () => g.PC(nm), uv = pcUV }); }
             foreach (var x in L("monw").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "モンスター", tex = () => g.PC(nm), uv = pcUV }); }
-            foreach (var x in L("chars").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "ドットの キャラ", tex = () => g.Sprite(v), uv = dotUV }); }
-            foreach (var x in L("objs").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "もの", tex = () => g.Sprite(v), uv = dotUV }); }
-            PickWindow.Open("見た目を えらぶ", items, o[k].S, v => Set(o, k, v),
-                new List<(string, Action)> { ("＋ 写真から作る…", () => Do(() => { var key = AddImage("s"); if (key != null) o[k] = "img:" + key; })) }, 72);
+            foreach (var x in L("chars").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "ドットのキャラ", tex = () => g.Sprite(v), uv = dotUV }); }
+            foreach (var x in L("objs").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "オブジェクト", tex = () => g.Sprite(v), uv = dotUV }); }
+            PickWindow.Open("グラフィックを選択", items, o[k].S, v => Set(o, k, v),
+                new List<(string, Action)> { ("＋ 写真から作成…", () => Do(() => { var key = AddImage("s"); if (key != null) o[k] = "img:" + key; })) }, 72);
         }
         /// <summary>顔 (auto: "" = 自動 を出す)</summary>
         void FaceField(string label, JV o, string k, bool auto, int ex = 0)
@@ -274,7 +274,7 @@ namespace RPGAtelier.Tools
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.PrefixLabel(label);
             FacePreview(o[k].S, ex, 48);
-            string cur = o[k].S, nm = cur == "" ? (auto ? "(自動)" : "(なし)") : cur == "-" ? "(なし)" : cur.StartsWith("pc:") ? SprName(cur) : "自分の絵 " + cur;
+            string cur = o[k].S, nm = cur == "" ? (auto ? "(自動)" : "(なし)") : cur == "-" ? "(なし)" : cur.StartsWith("pc:") ? SprName(cur) : "オリジナル画像 " + cur;
             if (GUILayout.Button(nm + " ▾", GUILayout.Height(22))) OpenFacePicker(o, k, auto);
             EditorGUILayout.EndHorizontal();
         }
@@ -284,20 +284,20 @@ namespace RPGAtelier.Tools
             var items = new List<PickWindow.Item>();
             if (auto) { items.Add(new PickWindow.Item { label = "(自動)", value = "", group = "" }); items.Add(new PickWindow.Item { label = "(なし)", value = "-", group = "" }); }
             else items.Add(new PickWindow.Item { label = "(なし)", value = "", group = "" });
-            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var kk = key; items.Add(new PickWindow.Item { label = key, value = key, group = "自分の絵", tex = () => g.Face(kk, 0) }); }
-            foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストの キャラ", tex = () => g.Face(v, 0) }); }
+            foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var kk = key; items.Add(new PickWindow.Item { label = key, value = key, group = "オリジナル画像", tex = () => g.Face(kk, 0) }); }
+            foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストのキャラ", tex = () => g.Face(v, 0) }); }
             // 会話の 顔: イラストの キャラを えらぶと、表情の 絵が 出て そこから えらべる (Web版と おなじ)
             void PickEx(string v)
             {
                 var names = L("ex").Items.Select(x => x.S).ToList(); var key = v.Substring(3);
                 var idx = Enumerable.Range(0, names.Count).Where(i => i == 0 || g.PC(key + "_e" + i) != null).ToList();
                 if (idx.Count <= 1) { Set(o, k, v); return; }
-                var ex = idx.Select(i => new PickWindow.Item { label = names[i], value = i.ToString(), group = SprName(v) + " の 表情", tex = () => g.Face(v, i) }).ToList();
-                if (auto) PickWindow.Open("表情を えらぶ", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
-                else PickWindow.Open("表情を えらぶ", ex, "0", e => Do(() => { int ei = int.Parse(e); o[k] = ei > 0 ? v + "#" + ei : v; dirty = true; }));
+                var ex = idx.Select(i => new PickWindow.Item { label = names[i], value = i.ToString(), group = SprName(v) + " の表情", tex = () => g.Face(v, i) }).ToList();
+                if (auto) PickWindow.Open("表情を選択", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
+                else PickWindow.Open("表情を選択", ex, "0", e => Do(() => { int ei = int.Parse(e); o[k] = ei > 0 ? v + "#" + ei : v; dirty = true; }));
             }
-            PickWindow.Open("顔を えらぶ", items, cur, v => { if (v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
-                new List<(string, Action)> { ("＋ 画像ファイルから 追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
+            PickWindow.Open("顔を選択", items, cur, v => { if (v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
+                new List<(string, Action)> { ("＋ 画像ファイルから追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
         }
         /// <summary>表情を 顔の絵で えらぶ</summary>
         void ExField(string label, JV c, string k)
@@ -363,8 +363,8 @@ namespace RPGAtelier.Tools
             switch (c["c"].S)
             {
                 case "choice": return c["opts"].Items.Select(o => $"「{o.S}」のとき").ToList();
-                case "if": return new List<string> { "そうなら", "ちがうなら" };
-                case "loop": return new List<string> { "くりかえす 中身" };
+                case "if": return new List<string> { "条件を満たすとき", "それ以外のとき" };
+                case "loop": return new List<string> { "くり返す内容" };
             }
             return new List<string>();
         }
@@ -384,7 +384,7 @@ namespace RPGAtelier.Tools
                 switch (t)
                 {
                     case "item": s = NameOf(P["items"], v.S); break;
-                    case "actor": s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S); break;
+                    case "actor": s = v.S == "" ? "全員" : NameOf(P["actors"], v.S); break;
                     case "member": s = v.S.StartsWith("@") ? NameOf(P["enemies"], v.S.Substring(1)) : NameOf(P["actors"], v.S); break;
                     case "var": s = "変数" + v.I + (P["varNames"][v.S].B ? ":" + P["varNames"][v.S].S : ""); break;
                     case "sw": s = "スイッチ" + v.I + (P["swNames"][v.S].B ? ":" + P["swNames"][v.S].S : ""); break;
@@ -392,7 +392,7 @@ namespace RPGAtelier.Tools
                     case "sel": case "fxsel": case "bbgsel": case "bgmsel":
                         s = v.S; if (f["opts"].IsArr) foreach (var o in f["opts"].Items) if (o[0].S == v.S) s = o[1].S;
                         if (k == "common") s = NameOf(P["commons"], v.S);
-                        if (f["opts"].S == "DYN" && f["k"].S == "a") s = v.S == "" ? "みんな" : NameOf(P["actors"], v.S);
+                        if (f["opts"].S == "DYN" && f["k"].S == "a") s = v.S == "" ? "全員" : NameOf(P["actors"], v.S);
                         if (f["opts"].S == "DYN" && f["k"].S == "cls") s = v.S == "" ? "職業なし" : NameOf(P["classes"], v.S); break;
                     case "area": case "text": s = Short(v.S, 20); break;
                     default: s = v.IsArr || v.IsObj ? null : v.S; break;
@@ -449,7 +449,7 @@ namespace RPGAtelier.Tools
                 }
             }
             EditorGUILayout.BeginHorizontal(); GUILayout.Space(depth * 16);
-            if (GUILayout.Button(depth > 0 ? "＋ ここに コマンド" : "＋ コマンドを 追加", EditorStyles.miniButton, GUILayout.Width(150))) CmdMenu(list);
+            if (GUILayout.Button(depth > 0 ? "＋ ここにコマンドを追加" : "＋ コマンドを追加", EditorStyles.miniButton, GUILayout.Width(150))) CmdMenu(list);
             EditorGUILayout.EndHorizontal();
         }
         /// <summary>移動ルートの 入力 (ボタンで 1歩ずつ 足す)</summary>
@@ -467,8 +467,8 @@ namespace RPGAtelier.Tools
             }
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("1つ けす", GUILayout.Width(80)) && arr.Count > 0) Do(() => arr.RemoveAt(arr.Count - 1));
-            if (GUILayout.Button("ぜんぶ けす", GUILayout.Width(80))) Do(() => c[k] = JV.Arr());
+            if (GUILayout.Button("1つ削除", GUILayout.Width(80)) && arr.Count > 0) Do(() => arr.RemoveAt(arr.Count - 1));
+            if (GUILayout.Button("すべて消去", GUILayout.Width(80))) Do(() => c[k] = JV.Arr());
             EditorGUILayout.EndHorizontal();
         }
         void CmdMenu(JV list)
@@ -516,19 +516,19 @@ namespace RPGAtelier.Tools
                     case "text": TextF(l, c, k); break;
                     case "area":
                         TextF(l, c, k, true);
-                        if (f["ic"].I == 1 && GUILayout.Button("🖼 アイコンを 入れる (おわりに たす)", GUILayout.Width(220)))
+                        if (f["ic"].I == 1 && GUILayout.Button("🖼 アイコンを挿入 (末尾に追加)", GUILayout.Width(220)))
                         {
                             var g = G; var cc = c; var kk = k; var items = new List<PickWindow.Item>();
                             foreach (var (ik, n) in GameData.ICONS) { var ik2 = ik; items.Add(new PickWindow.Item { label = n, value = ik2, tex = () => g.Icon(ik2) }); }
-                            PickWindow.Open("アイコンを 入れる", items, "", v => { if (!string.IsNullOrEmpty(v)) Set(cc, kk, cc[kk].S + "{アイコン:" + v + "}"); }, null, 64);
+                            PickWindow.Open("アイコンを挿入", items, "", v => { if (!string.IsNullOrEmpty(v)) Set(cc, kk, cc[kk].S + "{アイコン:" + v + "}"); }, null, 64);
                         }
                         break;
                     case "num": IntF(l, c, k, f["min"].IsNull ? int.MinValue : f["min"].I, f["max"].IsNull ? int.MaxValue : f["max"].I); break;
                     case "bool": BoolF(l, c, k); break;
                     case "var": PopupJV(l, c, k, VarList()); break;
-                    case "sw": SwPopup(l, c, k, ("(えらぶ)")); break;
+                    case "sw": SwPopup(l, c, k, ("(選択)")); break;
                     case "item": PopupJV(l, c, k, IdList("items")); break;
-                    case "actor": PopupJV(l, c, k, IdList("actors", "(えらばない)")); break;
+                    case "actor": PopupJV(l, c, k, IdList("actors", "(未選択)")); break;
                     case "member":
                         {
                             var ml = IdList("actors"); foreach (var e in P["enemies"].Items) ml.Add(("@" + e["id"].S, "モンスター: " + (e["jn"].S != "" ? e["jn"].S : e["name"].S)));
@@ -538,8 +538,8 @@ namespace RPGAtelier.Tools
                     case "itemsM": MultiF(l, c, k, "items"); break;
                     case "itemn": ItemNField(l, c, k, "", 10, 999); break;
                     case "checks":
-                        if (k == "rs") ChecksF(l, c, k, P["reqs"].Items.Select(r => (r["id"].S, r["name"].S)).ToList(), "「データ」→「📜 依頼」で 依頼を つくると えらべます");
-                        if (k == "ids") ChecksF(l, c, k, P["recipes"].Items.Select(r => (r["id"].S, r["name"].S != "" ? r["name"].S : NameOf(P["items"], r["out"].S))).ToList(), "「データ」→「合成」で レシピを つくると えらべます");
+                        if (k == "rs") ChecksF(l, c, k, P["reqs"].Items.Select(r => (r["id"].S, r["name"].S)).ToList(), "「データ」→「📜 依頼」で依頼を作成すると選択できます");
+                        if (k == "ids") ChecksF(l, c, k, P["recipes"].Items.Select(r => (r["id"].S, r["name"].S != "" ? r["name"].S : NameOf(P["items"], r["out"].S))).ToList(), "「データ」→「合成」でレシピを作成すると選択できます");
                         break;
                     case "msgFace": FaceField(l, c, k, true, c["ex"].I); break;
                     case "face": FaceField(l, c, k, false); break;
@@ -554,7 +554,7 @@ namespace RPGAtelier.Tools
                         if (f["opts"].S == "DYN")
                         {
                             if (k == "id") PopupJV(l, c, k, IdList("commons"));
-                            else if (k == "a") { var o0 = new List<(JV, string)> { ("", "みんな") }; foreach (var a0 in P["actors"].Items) o0.Add((a0["id"].S, a0["name"].S)); PopupJV(l, c, k, o0); }
+                            else if (k == "a") { var o0 = new List<(JV, string)> { ("", "全員") }; foreach (var a0 in P["actors"].Items) o0.Add((a0["id"].S, a0["name"].S)); PopupJV(l, c, k, o0); }
                             else if (k == "cls") PopupJV(l, c, k, ClsOpts());
                             else if (k == "tocls") { var oc = new List<(JV, string)> { ("", "そのまま") }; foreach (var x in P["classes"].Items) oc.Add((x["id"].S, x["name"].S)); PopupJV(l, c, k, oc); }
                             else if (k == "who")
@@ -579,7 +579,7 @@ namespace RPGAtelier.Tools
                                 if (arr.Count > 1 && GUILayout.Button("✕", GUILayout.Width(24))) Do(() => { arr.RemoveAt(ii); if (c["br"].IsArr) c["br"].RemoveAt(ii); });
                                 EditorGUILayout.EndHorizontal();
                             }
-                            if (arr.Count < 6) { EditorGUILayout.BeginHorizontal(); GUILayout.Space(16); if (GUILayout.Button("＋ せんたくしを ふやす", GUILayout.Width(160))) Do(() => { arr.Add("あたらしい せんたくし"); if (!c["br"].IsArr) c["br"] = JV.Arr(); c["br"].Add(JV.Arr()); }); EditorGUILayout.EndHorizontal(); }
+                            if (arr.Count < 6) { EditorGUILayout.BeginHorizontal(); GUILayout.Space(16); if (GUILayout.Button("＋ 選択肢を追加", GUILayout.Width(160))) Do(() => { arr.Add("新しい選択肢"); if (!c["br"].IsArr) c["br"] = JV.Arr(); c["br"].Add(JV.Arr()); }); EditorGUILayout.EndHorizontal(); }
                             break;
                         }
                     case "pos":
@@ -587,7 +587,7 @@ namespace RPGAtelier.Tools
                             PopupJV("マップ", c, "map", IdList("maps"));
                             EditorGUILayout.BeginHorizontal();
                             IntF("X", c, "x", 0); IntF("Y", c, "y", 0);
-                            if (GUILayout.Button("🎯 マップで えらぶ", GUILayout.Width(130))) Do(() => StartPick(c));
+                            if (GUILayout.Button("🎯 マップで指定", GUILayout.Width(130))) Do(() => StartPick(c));
                             EditorGUILayout.EndHorizontal();
                             break;
                         }

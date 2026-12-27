@@ -40,16 +40,16 @@ namespace RPGAtelier.Tools
             }
             if (t != null) bbgTex[k] = t; return t;
         }
-        static string OptName(IList<(JV v, string n)> opts, string k) { foreach (var o in opts) if (o.v.S == k) return o.n.Replace("🖼 ", ""); return k == "" ? "(えらんでね)" : k; }
+        static string OptName(IList<(JV v, string n)> opts, string k) { foreach (var o in opts) if (o.v.S == k) return o.n.Replace("🖼 ", ""); return k == "" ? "(選択してください)" : k; }
 
         /// <summary>背景を 見本の 絵で えらぶ 欄</summary>
         void BbgField(string label, JV o, string k, IList<(JV v, string n)> opts)
         {
             EditorGUILayout.BeginHorizontal(); EditorGUILayout.PrefixLabel(label);
             var r = GUILayoutUtility.GetRect(112, 63, GUILayout.Width(112), GUILayout.Height(63)); string cur = o[k].S;
-            var tx = BbgTex(cur); if (tx != null) GUI.DrawTexture(r, tx, ScaleMode.ScaleAndCrop); else { EditorGUI.DrawRect(r, new Color(0.23f, 0.25f, 0.33f)); GUI.Label(r, "マップの 設定", new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } }); }
+            var tx = BbgTex(cur); if (tx != null) GUI.DrawTexture(r, tx, ScaleMode.ScaleAndCrop); else { EditorGUI.DrawRect(r, new Color(0.23f, 0.25f, 0.33f)); GUI.Label(r, "マップの設定", new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } }); }
             EditorGUILayout.BeginVertical(); GUILayout.Space(8); EditorGUILayout.LabelField(OptName(opts, cur), EditorStyles.boldLabel);
-            if (GUILayout.Button("えらぶ…", GUILayout.Width(90))) BbgPickWindow.Open(opts, cur, v => Do(() => { o[k] = v; dirty = true; }));
+            if (GUILayout.Button("選択…", GUILayout.Width(90))) BbgPickWindow.Open(opts, cur, v => Do(() => { o[k] = v; dirty = true; }));
             EditorGUILayout.EndVertical(); EditorGUILayout.EndHorizontal();
         }
         /// <summary>BGMを ▶ で きいて えらぶ 欄 (def: 「いつもの」の ときに ながす 曲)</summary>
@@ -70,7 +70,7 @@ namespace RPGAtelier.Tools
         IList<(JV v, string n)> opts; string cur; Action<string> done; Vector2 sc;
         public static void Open(IList<(JV v, string n)> opts, string cur, Action<string> done)
         {
-            var w = CreateInstance<BbgPickWindow>(); w.titleContent = new GUIContent("🖼 背景を えらぶ"); w.opts = opts; w.cur = cur; w.done = done;
+            var w = CreateInstance<BbgPickWindow>(); w.titleContent = new GUIContent("🖼 背景を選択"); w.opts = opts; w.cur = cur; w.done = done;
             w.minSize = new Vector2(420, 360); w.ShowUtility();
         }
         void OnGUI()
@@ -111,10 +111,10 @@ namespace RPGAtelier.Tools
                 clip = AudioClip.Create("bgm_" + song, d.Length, 1, sr, false); clip.hideFlags = HideFlags.HideAndDontSave; clip.SetData(d, 0);
                 var p = M("PlayPreviewClip", typeof(AudioClip), typeof(int), typeof(bool));
                 if (p != null) p.Invoke(null, new object[] { clip, 0, true });
-                else { var p2 = M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool)); if (p2 != null) p2.Invoke(null, new object[] { clip, 0, true }); else { Debug.LogWarning("RPGスタジオ: この Unity では エディタで 曲を ながせません"); return; } }
+                else { var p2 = M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool)); if (p2 != null) p2.Invoke(null, new object[] { clip, 0, true }); else { Debug.LogWarning("RPGスタジオ: この Unity ではエディタで曲を再生できません"); return; } }
                 Playing = song;
             }
-            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 曲を ながせません: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 曲を再生できません: " + ex.Message); }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
         /// <summary>エフェクトの 見本の 効果音を 1かい ならす</summary>
@@ -129,7 +129,7 @@ namespace RPGAtelier.Tools
                 var p = M("PlayPreviewClip", typeof(AudioClip), typeof(int), typeof(bool)) ?? M("PlayClip", typeof(AudioClip), typeof(int), typeof(bool));
                 p?.Invoke(null, new object[] { clip, 0, false });
             }
-            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 効果音を ならせません: " + ex.Message); }
+            catch (Exception ex) { Debug.LogWarning("RPGスタジオ: 効果音を再生できません: " + ex.Message); }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
         public static void Stop()

@@ -10,7 +10,7 @@ namespace RPGAtelier.Tools
     public partial class AtelierWindow
     {
         bool showFind; int findKind; string findQ = "", findTo = ""; int findSel = 1, findToSel = 1; Vector2 scF;
-        static readonly string[] FIND_K = { "ことば", "スイッチ", "変数", "アイテム" };
+        static readonly string[] FIND_K = { "言葉", "スイッチ", "変数", "アイテム" };
         static readonly (string k, string t)[] COND_F = { ("sw", "sw"), ("sw2", "sw"), ("v", "var"), ("item", "item") };
 
         class Hit { public JV map, ev, ce, o, c; public int pi; public string k, t, s; public bool cond; }
@@ -86,42 +86,42 @@ namespace RPGAtelier.Tools
         /// <summary>スイッチ・変数の 一覧 (Web 版 svListSheet と おなじ): 番号ごとに かえる 所と しらべる 所を かぞえる</summary>
         void SvListView()
         {
-            svlKind = GUILayout.Toolbar(svlKind - 1, new[] { "🔘 スイッチ", "🔢 変数" }) + 1; string t = svlKind == 1 ? "sw" : "var", w = svlKind == 1 ? "スイッチ" : "変数", setW = svlKind == 1 ? "ON/OFF に する" : "かえる";
+            svlKind = GUILayout.Toolbar(svlKind - 1, new[] { "🔘 スイッチ", "🔢 変数" }) + 1; string t = svlKind == 1 ? "sw" : "var", w = svlKind == 1 ? "スイッチ" : "変数", setW = svlKind == 1 ? "ON/OFFにする" : "変更する";
             var U = new SortedDictionary<int, int[]>();
             EachField(x => { if (x.t != t) return; int n = x.o[x.k].I; if (n <= 0) return; if (!U.TryGetValue(n, out var u)) U[n] = u = new int[2]; if (x.cond || (x.c != null && x.c["c"].S == "if")) u[1]++; else if (x.c != null && (x.c["c"].S == "sw" || x.c["c"].S == "var")) u[0]++; else u[1]++; });
             var tbl = P[svlKind == 1 ? "swNames" : "varNames"]; foreach (var kp in tbl.Pairs) if (int.TryParse(kp.Key, out var n) && n > 0 && kp.Value.S != "" && !U.ContainsKey(n)) U[n] = new int[2];
-            EditorGUILayout.LabelField($"名前を クリックすると、つかっている 場所が 見られます。⚠ は「{setW} 所が ない」か「しらべる 所が ない」{w}です。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField($"名前をクリックすると、使用箇所を確認できます。⚠ は「{setW} 箇所がない」または「参照する箇所がない」{w}です。", EditorStyles.wordWrappedMiniLabel);
             scF = EditorGUILayout.BeginScrollView(scF, GUILayout.ExpandHeight(true));
-            if (U.Count == 0) EditorGUILayout.LabelField($"まだ {w}を つかっていません。");
+            if (U.Count == 0) EditorGUILayout.LabelField($"まだ {w}を使っていません。");
             foreach (var kv in U)
             {
-                int n = kv.Key; var u = kv.Value; string warn = u[0] == 0 && u[1] == 0 ? "どこでも つかっていません" : u[0] == 0 ? $"{setW} 所が ありません" : u[1] == 0 ? "しらべる 所が ありません" : "";
-                if (GUILayout.Button($"{n}: {tbl[n.ToString()].Or(w + n)}\n{setW} {u[0]}か所・しらべる {u[1]}か所" + (warn != "" ? "   ⚠ " + warn : ""), new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 34, wordWrap = true }))
+                int n = kv.Key; var u = kv.Value; string warn = u[0] == 0 && u[1] == 0 ? "どこにも使われていません" : u[0] == 0 ? $"{setW} 箇所がありません" : u[1] == 0 ? "参照する箇所がありません" : "";
+                if (GUILayout.Button($"{n}: {tbl[n.ToString()].Or(w + n)}\n{setW} {u[0]}か所・参照 {u[1]}か所" + (warn != "" ? "   ⚠ " + warn : ""), new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 34, wordWrap = true }))
                 { int nn = n; Do(() => { svList = false; findKind = svlKind; findSel = findToSel = nn; }); }
             }
             EditorGUILayout.EndScrollView();
         }
         void FindView()
         {
-            if (GUILayout.Button(svList ? "← さがす・置きかえ に もどる" : "📋 スイッチ・変数の 一覧")) { svList = !svList; GUIUtility.keyboardControl = 0; }
+            if (GUILayout.Button(svList ? "← 検索・置換に戻る" : "📋 スイッチ・変数の一覧")) { svList = !svList; GUIUtility.keyboardControl = 0; }
             if (svList) { SvListView(); return; }
             int nk = GUILayout.SelectionGrid(findKind, FIND_K2, 4); if (nk != findKind) { findKind = nk; findSel = findToSel = kind0(nk); }
             int kind0(int k) => k >= 3 ? 0 : 1;
             string[] Names()
             {
-                if (findKind >= 3) return P[FIND_TBL[findKind]].Items.Select(i => i["name"].Or("(なまえ なし)")).ToArray();
+                if (findKind >= 3) return P[FIND_TBL[findKind]].Items.Select(i => i["name"].Or("(名前なし)")).ToArray();
                 var tbl = P[findKind == 1 ? "swNames" : "varNames"]; string w = findKind == 1 ? "スイッチ" : "変数";
                 return Enumerable.Range(0, 51).Select(i => i == 0 ? "-" : $"{i}: {tbl[i.ToString()].Or(w + i)}").ToArray();
             }
-            if (findKind == 0) findQ = EditorGUILayout.TextField("さがす ことば", findQ);
-            else findSel = EditorGUILayout.Popup("さがす", findSel, Names());
+            if (findKind == 0) findQ = EditorGUILayout.TextField("検索する言葉", findQ);
+            else findSel = EditorGUILayout.Popup("検索", findSel, Names());
             var hits = FindHits(findKind, FindQ);
-            EditorGUILayout.LabelField(findKind == 0 && findQ == "" ? "ことばを 入れてね" : $"{hits.Count}こ 見つかりました (クリックで その イベントを ひらく)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(findKind == 0 && findQ == "" ? "言葉を入力してください" : $"{hits.Count}件見つかりました (クリックでそのイベントを開く)", EditorStyles.miniLabel);
             scF = EditorGUILayout.BeginScrollView(scF, GUILayout.ExpandHeight(true));
             foreach (var x in hits)
             {
                 string where = x.ce != null ? $"コモン「{x.ce["name"].S}」" : $"{x.map["name"].S} ({x.ev["x"].I}, {x.ev["y"].I}) {x.ev["name"].Or("イベント")}・ページ{x.pi + 1}";
-                string what = x.cond ? "ページの 条件" : Defs["cmds"][x.c["c"].S]["n"].Or(x.c["c"].S) + (x.s != null ? "：" + x.s.Replace("\n", " ") : "");
+                string what = x.cond ? "ページの条件" : Defs["cmds"][x.c["c"].S]["n"].Or(x.c["c"].S) + (x.s != null ? "：" + x.s.Replace("\n", " ") : "");
                 if (what.Length > 60) what = what.Substring(0, 60) + "…";
                 if (GUILayout.Button(where + "\n" + what, new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 34, wordWrap = true }) && x.ce == null)
                 {
@@ -129,19 +129,19 @@ namespace RPGAtelier.Tools
                 }
             }
             EditorGUILayout.EndScrollView();
-            if (findKind >= 3 && findKind <= 6) { var D = DataRefs(FindQ); if (D.Count > 0) { EditorGUILayout.LabelField("データで つかっている ところ", EditorStyles.boldLabel); foreach (var d in D) EditorGUILayout.LabelField("・" + d, EditorStyles.miniLabel); } }
+            if (findKind >= 3 && findKind <= 6) { var D = DataRefs(FindQ); if (D.Count > 0) { EditorGUILayout.LabelField("データ内の使用箇所", EditorStyles.boldLabel); foreach (var d in D) EditorGUILayout.LabelField("・" + d, EditorStyles.miniLabel); } }
             if (hits.Count == 0 || findKind >= 4) return;
-            EditorGUILayout.LabelField("まとめて 置きかえ", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("一括置換", EditorStyles.boldLabel);
             EditorGUILayout.BeginHorizontal();
             if (findKind == 0) findTo = EditorGUILayout.TextField(findTo); else findToSel = EditorGUILayout.Popup(findToSel, Names());
-            if (GUILayout.Button($"{hits.Count}こ ぜんぶ 置きかえ", GUILayout.Width(150)))
+            if (GUILayout.Button($"{hits.Count}件をすべて置換", GUILayout.Width(150)))
             {
                 string q = FindQ, to = FindTo;
-                if (q == to) ShowNotification(new GUIContent("おなじ ものには 置きかえられません"));
-                else if (EditorUtility.DisplayDialog("RPGスタジオ", $"{hits.Count}か所 ぜんぶ 置きかえますか？", "置きかえる", "やめる"))
+                if (q == to) ShowNotification(new GUIContent("同じ言葉には置換できません"));
+                else if (EditorUtility.DisplayDialog("RPGスタジオ", $"{hits.Count}か所をすべて置換しますか？", "置換する", "キャンセル"))
                     Do(() =>
                     {
-                        Backup("before", "まとめて置きかえ"); Pushundo(); int n = FindReplace(findKind, q, to); ShowNotification(new GUIContent($"{n}か所 置きかえました"));
+                        Backup("before", "一括置換"); Pushundo(); int n = FindReplace(findKind, q, to); ShowNotification(new GUIContent($"{n}か所を置換しました"));
                         if (findKind == 0) findQ = to; else findSel = findToSel;
                     });
             }
