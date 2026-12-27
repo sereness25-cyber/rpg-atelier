@@ -920,13 +920,36 @@ const ENG = (() => {
   };
 
   /* ---------- お店・宿屋 ---------- */
+  // ショップ: この 装備を つけたら どう かわるか (仲間ごと)。つけられない 人は 「×」
+  const eqCmp = (m, it) => {
+    const S = slotsM(m), E = eqOf(m), fit = S.map((s, i) => i).filter(i => slotFits(m, S[i].t, it)); if (!fit.length) return null;
+    if (!canEquip(P, { cats: catsOf(m), wts: wtsOf(m) }, m.a, it)) return { no: true };
+    if (fit.some(i => E[i] === it.id)) return { now: true };
+    const i = fit.find(q => !E[q]) ?? fit[0], m2 = { ...m, eq: [...E] }; m2.eq[i] = it.id; const a = stat(m), b = stat(m2);
+    return { d: TR_ST.map(k => [k, b[k] - a[k]]).filter(([, v]) => v) };
+  };
+  const shopPanel = (c, it, x, y, w) => {
+    if (!it || !['weapon', 'armor', 'shield', 'acc'].includes(it.kind) && !st.party.some(m => slotsM(m).some(s => slotFits(m, s.t, it)))) return;
+    const R = st.party.map(m => [m, eqCmp(m, it)]).filter(([, r]) => r); if (!R.length) return;
+    const lh = Math.min(20, Math.max(14, (H - y - 34) / R.length)), h = R.length * lh + 8; winBox(c, x, y, w, h);
+    R.forEach(([m, r], i) => { const s = stat(m), yy = y + 5 + i * lh;
+      const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P), fs = lh >= 18 ? 12 : 10;
+      if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, x + 4, yy, fs, fs); c.restore(); } else drawSprite(c, s.spr, x + 2, yy - 2, 0, 0, P);
+      tx(c, s.name, x + 6 + fs, yy + 1, r.no ? '#7a7f99' : '#ffffff', 8);
+      const y2 = lh >= 18 ? yy + 10 : yy + 1, x2 = lh >= 18 ? x + 6 + fs : x + w - 6, al = lh >= 18 ? 'left' : 'right';
+      if (r.no) tx(c, '× 装備できない', x2, y2, '#7a7f99', 8, al);
+      else if (r.now) tx(c, 'E 装備中', x2, y2, '#ffe680', 8, al);
+      else if (!r.d.length) tx(c, '= かわらない', x2, y2, '#a8b0d8', 8, al);
+      else { const t = r.d.slice(0, 3).map(([k, v]) => `${k === 'hp' || k === 'mp' ? TM(k) : TS1(k)}${v > 0 ? '▲' : '▼'}${Math.abs(v)}`).join(' '); tx(c, t, x2, y2, r.d.some(([, v]) => v > 0) ? '#8cff9a' : '#ff8c8c', 8, al); }
+    });
+  };
   const shop = async ids => {
     const gw = goldWin(); UI.push(gw);
     try {
       await message('いらっしゃい！ なんの ごようですか？');
       for (;;) {
         const k = await choose(['かう', 'うる', 'やめる'], { x: 4, y: 4 }); if (k < 0 || k === 2) break;
-        if (k === 0) { for (;;) { const L = ids.map(IT).filter(Boolean).map(it => ({ id: it.id, ic: it.icon, t: it.name, r: it.price + TM('gold'), h: it.desc + (st.items[it.id] ? `(もっている:${st.items[it.id]})` : '') })); const i = await choose(L, { x: 4, y: 28, w: 200, help: true, title: 'なにを かいますか？' }); if (i < 0) break; const it = IT(L[i].id); if (st.gold < it.price) { AU.se('buzz'); await message('お金が たりないようです。'); continue; } if (!(await askYN(`${it.name}は ${it.price}ゴールドです。かいますか？`))) continue; st.gold -= it.price; st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message('まいど ありがとう！'); } }
+        if (k === 0) { for (;;) { const L = ids.map(IT).filter(Boolean).map(it => ({ id: it.id, ic: it.icon, t: it.name, r: it.price + TM('gold'), h: it.desc + (st.items[it.id] ? `(もっている:${st.items[it.id]})` : '') })); const hasEq = L.some(q => { const it = IT(q.id); return st.party.some(m => eqCmp(m, it)); }), lw = hasEq ? (cx.font = FONT(10), Math.min(200, W - 92, Math.max(120, ...L.map(q => mw(q.t) + mw(q.r) + 16 + 26 + (q.ic ? 13 : 0))))) : 200; const i = await choose(L, { x: 4, y: 28, w: lw, help: true, title: 'なにを かいますか？', panel: hasEq ? (c, j, px) => shopPanel(c, IT(L[j] && L[j].id), px, 28, W - px - 4) : null }); if (i < 0) break; const it = IT(L[i].id); if (st.gold < it.price) { AU.se('buzz'); await message('お金が たりないようです。'); continue; } if (!(await askYN(`${it.name}は ${it.price}ゴールドです。かいますか？`))) continue; st.gold -= it.price; st.items[it.id] = (st.items[it.id] || 0) + 1; AU.se('item'); await message('まいど ありがとう！'); } }
         if (k === 1) { for (;;) { const L = itemList(it => it.kind !== 'key').map(x => ({ ...x, r: Math.floor(IT(x.id).price / 2) + TM('gold') })); if (!L.length) { await message('うれるものを もっていないようです。'); break; } const i = await choose(L, { x: 4, y: 28, w: 200, help: true, title: 'なにを うりますか？' }); if (i < 0) break; const it = IT(L[i].id), pr = Math.floor(it.price / 2); if (!(await askYN(`${it.name}なら ${pr}ゴールドで かいとります。`))) continue; st.items[it.id]--; st.gold += pr; AU.se('item'); } }
       }
       await message('また どうぞ！');

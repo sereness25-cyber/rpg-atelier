@@ -367,6 +367,38 @@ namespace RPGAtelier
             }
             finally { foreach (var q in hid) UI.Insert(Math.Min(q.i, UI.Count), q.u); }
         }
+        // ショップ: この 装備を つけたら どう かわるか (仲間ごと。engine.js の eqCmp / shopPanel と 同じ)
+        static readonly string[] CMP_ST = { "hp", "mp", "atk", "def", "spd", "mat", "mdf" };
+        static int StV(Stat s, string k) => k switch { "hp" => s.hp, "mp" => s.mp, "atk" => s.atk, "def" => s.def, "spd" => s.spd, "mat" => s.mat, _ => s.mdf };
+        class Cmp { public bool no, now; public List<(string k, int v)> d = new List<(string, int)>(); }
+        Cmp EqCmp(JV m, JV it)
+        {
+            if (it == null) return null; var S = SlotsM(m); var E = EqOf(m);
+            var fit = Enumerable.Range(0, S.Count).Where(i => SlotFits(m, S[i].t, it)).ToList(); if (fit.Count == 0) return null;
+            if (!GameData.CanEquip(CatsOf(m), m["a"].S, it)) return new Cmp { no = true };
+            if (fit.Any(i => i < E.Count && E[i].S == it["id"].S)) return new Cmp { now = true };
+            int slot = fit.FirstOrDefault(q => q >= E.Count || E[q].S == ""); if (!fit.Contains(slot)) slot = fit[0];
+            var m2 = m.Clone(); var E2 = EqOf(m2); while (E2.Count <= slot) E2.Add(""); E2[slot] = it["id"].S;
+            Stat a = StatOf(m), b = StatOf(m2); var r = new Cmp(); foreach (var k in CMP_ST) { int v = StV(b, k) - StV(a, k); if (v != 0) r.d.Add((k, v)); }
+            return r;
+        }
+        void ShopPanel(JV it, float x, float y, float w)
+        {
+            if (it == null) return; var R = Party.Select(m => (m, r: EqCmp(m, it))).Where(q => q.r != null).ToList(); if (R.Count == 0) return;
+            float lh = Math.Min(20, Math.Max(14, (H - y - 34) / R.Count)), h = R.Count * lh + 8; Gfx.Box(x, y, w, h);
+            for (int i = 0; i < R.Count; i++)
+            {
+                var (m, r) = R[i]; var s = StatOf(m); float yy = y + 5 + i * lh, fs = lh >= 18 ? 12 : 10;
+                var fi = s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
+                if (fi != null) Gfx.Img(fi, x + 4, yy, fs, fs, 1, false); else G.DrawSprite(s.spr, x + 2, yy - 2, 0, 0);
+                Tx(s.name, x + 6 + fs, yy + 1, r.no ? "#7a7f99" : "#ffffff", 8);
+                bool two = lh >= 18; float y2 = two ? yy + 10 : yy + 1, x2 = two ? x + 6 + fs : x + w - 6; int al = two ? 0 : 2;
+                if (r.no) Tx("× 装備できない", x2, y2, "#7a7f99", 8, al);
+                else if (r.now) Tx("E 装備中", x2, y2, "#ffe680", 8, al);
+                else if (r.d.Count == 0) Tx("= かわらない", x2, y2, "#a8b0d8", 8, al);
+                else Tx(string.Join(" ", r.d.Take(3).Select(q => $"{(q.k == "hp" || q.k == "mp" ? TM(q.k) : TS1(q.k))}{(q.v > 0 ? "▲" : "▼")}{Math.Abs(q.v)}")), x2, y2, r.d.Any(q => q.v > 0) ? "#8cff9a" : "#ff8c8c", 8, al);
+            }
+        }
         // なかまの 酒場 (engine.js の tavern と おなじ)
         async Task Tavern()
         {
@@ -1081,7 +1113,9 @@ namespace RPGAtelier
                         for (;;)
                         {
                             var L = ids.Select(IT).Where(x => x != null).Select(it => new CI { id = it["id"].S, ic = it["icon"].S, t = it["name"].S, r = it["price"].I + TM("gold"), h = it["desc"].S + (st["items"][it["id"].S].I > 0 ? $"(もっている:{st["items"][it["id"].S].I})" : "") }).ToList();
-                            int i = await Choose(L, new CO { x = 4, y = 28, w = 200, help = true, title = "なにを かいますか？" }); if (i < 0) break;
+                            bool hasEq = L.Any(q => Party.Any(m => EqCmp(m, IT(q.id)) != null));
+                            float lw = hasEq ? Math.Min(200, Math.Min(W - 92, Math.Max(120, L.Max(q => Mw(q.t, 10) + Mw(q.r, 10) + 16 + 26 + (string.IsNullOrEmpty(q.ic) ? 0 : 13))))) : 200;
+                            int i = await Choose(L, new CO { x = 4, y = 28, w = lw, help = true, title = "なにを かいますか？", panel = hasEq ? (j, px) => { if (j >= 0 && j < L.Count) ShopPanel(IT(L[j].id), px, 28, W - px - 4); } : (Action<int, float>)null }); if (i < 0) break;
                             var it2 = IT(L[i].id); int price = it2["price"].I;
                             if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです。"); continue; }
                             if (!await AskYN($"{it2["name"].S}は {price}ゴールドです。かいますか？")) continue;
