@@ -161,9 +161,10 @@ namespace RPGAtelier.Tools
         }
 
         // ================= マップ自動生成 =================
-        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (部屋と通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と草原"), ("snow", "❄ 雪原"), ("beach", "🏖 砂浜と海"), ("town", "🏘 町"), ("city", "🏙 現代の町"), ("house", "🛏 家の中"), ("shopin", "🏪 お店の中"), ("innin", "🛌 宿屋の中"), ("school", "🏫 学校の中"), ("castle", "👑 お城の中") };
+        static readonly (string k, string n)[] MAPGEN = { ("dungeon", "🏰 ダンジョン (部屋と通路)"), ("cave", "🕳 洞くつ"), ("field", "🌳 森と草原"), ("snow", "❄ 雪原"), ("beach", "🏖 砂浜と海"), ("town", "🏘 町"), ("city", "🏙 現代の町"), ("house", "🛏 家の中"), ("shopin", "🏪 お店の中"), ("innin", "🛌 宿屋の中"), ("tavernin", "🍺 酒場の中"), ("school", "🏫 学校の中"), ("castle", "👑 お城の中") };
         JV GenEv(string key, int x, int y, string name = null)
         {
+            if (key == "tavern") { var tv = L("templates").Items.First(t => t[0].S == "tavern")[2].Clone(); tv["id"] = Uid(); tv["x"] = x; tv["y"] = y; if (name != null) tv["name"] = name; return tv; }
             string ek = key == "stairs" ? "door" : key == "npc" ? "talk" : key;
             var tmp = JV.Obj(); tmp["pages"] = JV.Arr(); var o = EzDef(ek, tmp);
             if (key == "stairs") o["look"] = "o:stairs_down"; if (key == "door") o["look"] = "none";
@@ -400,7 +401,7 @@ namespace RPGAtelier.Tools
                 for (int x = 2; x < w - 2; x++) L0[I(x, ry)] = ST; for (int y = 2; y < h; y++) { L0[I(rx, y)] = ST; if (rx + 1 < w) L0[I(rx + 1, y)] = ST; }
                 for (int y = ry - 3; y <= ry + 3; y++) for (int x = rx - 3; x <= rx + 4; x++) if (Inb(x, y) && Math.Min(Math.Min(x, y), Math.Min(w - 1 - x, h - 1 - y)) >= 2) L0[I(x, y)] = PZ;
                 start = (rx, h - 2);
-                var K = new List<string> { "h_shop", "h_inn" }; K.AddRange(new[] { "h_red", "h_green", "h_bake", "h_tavern", "h_smith", "h_church", "h_red", "h_green", "h_bake", "h_red" }.OrderBy(_ => R()));
+                var K = new List<string> { "h_shop", "h_inn", "h_tavern" }; K.AddRange(new[] { "h_red", "h_green", "h_bake", "h_smith", "h_church", "h_red", "h_green", "h_bake", "h_red" }.OrderBy(_ => R()));
                 var houses = new List<(string k, int x, int y, int dx, int dy)>(); int want = Math.Max(3, w * h / 70);
                 foreach (var k in K)
                 {
@@ -419,7 +420,9 @@ namespace RPGAtelier.Tools
                     for (int c = end; c >= 0 && prev.ContainsKey(c); c = prev[c]) { if (!Road(L0[c])) L0[c] = 3; if (prev[c] == -1) break; }
                 }
                 foreach (var hs in houses) { var gn = P["_tgrp"][hs.k]; AddEv("door", hs.dx, hs.dy, (gn.IsObj ? gn["n"].S : "いえ") + "の入口 (行き先未設定)"); ToRoad(hs.dx, hs.dy + 1); }
-                foreach (var hs in houses) { if (hs.k == "h_shop" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("shop", hs.dx + 2, hs.dy + 1); if (hs.k == "h_inn" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("inn", hs.dx + 2, hs.dy + 1); }
+                foreach (var hs in houses) { if (hs.k == "h_shop" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("shop", hs.dx + 2, hs.dy + 1); if (hs.k == "h_inn" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("inn", hs.dx + 2, hs.dy + 1); if (hs.k == "h_tavern" && Walk(hs.dx + 2, hs.dy + 1)) AddSafe("tavern", hs.dx + 2, hs.dy + 1, "酒場の人"); }
+                // 酒場が建たない小さな町では、広場に酒場の人を置く (預けた仲間と入れ替えられるように)
+                if (!evs.Any(e => e["name"].S == "酒場の人")) for (int t = 0; t < 60; t++) { int x = Ri(rx - 3, rx + 4), y = Ri(ry - 3, ry + 3); if (Inb(x, y) && L0[I(x, y)] == PZ && Walk(x, y) && Math.Abs(x - rx) > 1 && AddSafe("tavern", x, y, "酒場の人") != null) break; }
                 int npc = 0; for (int t = 0; t < 60 && npc < 3; t++) { int x = Ri(2, w - 3), y = ry; if (Walk(x, y) && Math.Abs(x - rx) > 3 && AddSafe("npc", x, y) != null) npc++; }
                 if (Walk(rx - 1, h - 3)) AddEv("sign", rx - 1, h - 3);
                 // かざり: 広場に ふんすい・ベンチ・像、道ぞいに がいとう、家の まわりに 花だん・たる・ポスト、木
@@ -453,6 +456,8 @@ namespace RPGAtelier.Tools
                 }
                 if (doors.Count > 0 && Walk(doors[0].Item1 + 1, doors[0].Item2 + 1)) AddSafe("shop", doors[0].Item1 + 1, doors[0].Item2 + 1);
                 if (doors.Count > 1 && Walk(doors[1].Item1 + 1, doors[1].Item2 + 1)) AddSafe("inn", doors[1].Item1 + 1, doors[1].Item2 + 1);
+                if (doors.Count > 2 && Walk(doors[2].Item1 + 1, doors[2].Item2 + 1)) AddSafe("tavern", doors[2].Item1 + 1, doors[2].Item2 + 1, "酒場の人");
+                if (!evs.Any(e => e["name"].S == "酒場の人")) for (int t = 0; t < 80; t++) { int x = Ri(1, w - 2), y = Ri(1, h - 2); if (L0[I(x, y)] == SW && Walk(x, y) && AddSafe("tavern", x, y, "酒場の人") != null) break; }
                 for (int t = 0, n = 0; t < 80 && n < 4; t++) { int x = Ri(1, w - 2), y = Ri(1, h - 2); if (L0[I(x, y)] == SW && Walk(x, y) && AddSafe("npc", x, y) != null) n++; }
                 // かざり: 公園に 木・ふんすい・ベンチ、歩道に がいとう・ポスト
                 foreach (var n in parks)
@@ -463,7 +468,7 @@ namespace RPGAtelier.Tools
                 }
                 for (int i = 0; i < w * h; i++) { int x = i % w, y = i / w; if (L0[i] != SW || L1[i] != 0) continue; if (x % 5 == 0 && y % 6 == 2) TryPut("lamp", x, y, v => v == SW); else if (R() < 0.01) Try1(136, x, y); }
             }
-            else if (type == "house" || type == "shopin" || type == "innin" || type == "school" || type == "castle")
+            else if (type == "house" || type == "shopin" || type == "innin" || type == "tavernin" || type == "school" || type == "castle")
             {
                 int WL = type == "castle" ? 477 : 476; for (int i = 0; i < w * h; i++) L0[i] = WL; m["bgm"] = type == "castle" ? "castle" : type == "shopin" ? "shop" : type == "school" ? "town" : "village"; m["bbg"] = type == "castle" ? "castle" : "field";
                 int ex = w >> 1; L0[I(ex, h - 1)] = type == "castle" ? 482 : 478;
@@ -514,7 +519,7 @@ namespace RPGAtelier.Tools
                 }
                 else
                 {
-                    var rs = Rooms(WL, type == "shopin" ? new[] { 478, 479 } : type == "innin" ? new[] { 479, 483, 479 } : new[] { 478, 478, 479, 483, 480 }, 1, 2, w - 2, h - 2);
+                    var rs = Rooms(WL, type == "shopin" || type == "tavernin" ? new[] { 478, 479 } : type == "innin" ? new[] { 479, 483, 479 } : new[] { 478, 478, 479, 483, 480 }, 1, 2, w - 2, h - 2);
                     start = (ex, h - 2); if (!Walk(ex, h - 2)) L0[I(ex, h - 2)] = 478; AddEv("door", ex, h - 1, "出口 (行き先未設定)");
                     Connect(rs, WL);
                     if (type == "innin")
@@ -542,6 +547,20 @@ namespace RPGAtelier.Tools
                             if (!ReachOk()) for (int x = r.x; x < r.x + r.w; x++) if (L1[I(x, cy)] == 34) { L1[I(x, cy)] = 0; break; }
                         }
                         foreach (var q in rs.Where(q => !q.Equals(r))) Furnish(q, new[] { 32, 33, 412, 413, 35 }, new[] { 32, 33 });
+                    }
+                    else if (type == "tavernin")
+                    {   // いちばん大きい部屋にカウンターと酒場の人、テーブルと仲間になりそうな旅人 (editor.js と同じ)
+                        var r = rs.OrderByDescending(q => q.w * q.h).First(); int cy = r.y + Math.Min(2, r.h - 2);
+                        if (r.h >= 4)
+                        {
+                            for (int x = r.x; x < r.x + r.w; x++) if (x != r.x + r.w - 1) L1[I(x, cy)] = 34; int sx = r.x + (r.w >> 1); if (Walk(sx, cy + 1)) AddSafe("tavern", sx, cy + 1, "酒場の人");
+                            for (int x = r.x; x < r.x + r.w; x++) if (R() < 0.7) Try1(Pick(new[] { 412, 412, 35, 33 }), x, r.y);
+                            if (!ReachOk()) for (int x = r.x; x < r.x + r.w; x++) if (L1[I(x, cy)] == 34) { L1[I(x, cy)] = 0; break; }
+                        }
+                        if (!evs.Any(e => e["name"].S == "酒場の人")) for (int t = 0; t < 60; t++) { var q = Pick(rs); int x = Ri(q.x, q.x + q.w - 1), y = Ri(q.y, q.y + q.h - 1); if (Walk(x, y) && !(x == start.Item1 && y == start.Item2) && AddSafe("tavern", x, y, "酒場の人") != null) break; }
+                        for (int y = cy + 3; y < r.y + r.h - 1; y += 2) for (int x = r.x + 1; x < r.x + r.w - 1; x += 3) Try1(34, x, y);
+                        for (int t = 0, n = 0; t < 30 && n < 2; t++) { int x = Ri(r.x, r.x + r.w - 1), y = Ri(cy + 2, r.y + r.h - 1); if (Walk(x, y) && !(x == start.Item1 && y == start.Item2) && AddSafe("npc", x, y, "旅の戦士") != null) n++; }
+                        foreach (var q in rs.Where(q => !q.Equals(r))) Furnish(q, new[] { 412, 413, 33 }, new[] { 412, 413 });
                     }
                     else
                     {

@@ -974,7 +974,7 @@ namespace RPGAtelier
         class ResRow { public JV m; public int lv0; public double f0, f1; public string up = ""; public bool dead; }
         async Task Victory()
         {
-            AU.BGM("victory"); B.text = "";
+            AU.BGM(P["winBgm"].S != "" ? P["winBgm"].S : "victory"); B.text = "";
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
             int exp = (int)Round(B.en.Sum(b => b.e["exp"].I + b.px) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I + b.pg) * up("goldUp"));

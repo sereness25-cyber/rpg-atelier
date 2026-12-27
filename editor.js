@@ -1394,8 +1394,8 @@ const Editor = {
     if (P.title.img) $$('button', ib)[1].onclick = () => { delete P.images[P.title.img]; P.title.img = ''; Editor.save(); Editor.settings(); };
     // 戦闘の 曲: ふつうの 戦闘と ボス戦 (マップの 設定や イベントで きめた 曲が あれば そちらが さき)
     box.append(h('<div class="sgrp">🎵 戦闘BGM</div>'));
-    box.append(Form(P, [{ k: 'bbgm', t: 'bgmsel', def: 'battle', l: '通常戦闘', opts: [['', '戦闘 (初期設定の曲)'], ...BGMS] }, { k: 'bossBgm', t: 'bgmsel', def: 'boss', l: 'ボス戦', opts: [['', 'ボス (初期設定の曲)'], ...BGMS] }], P, k => { if (!P[k]) delete P[k]; Editor.save(); }));
-    box.append(h('<p class="note">マップの設定で戦闘BGMを指定したマップでは、そちらが流れます。</p>'));
+    box.append(Form(P, [{ k: 'bbgm', t: 'bgmsel', def: 'battle', l: '通常戦闘', opts: [['', '戦闘 (初期設定の曲)'], ...BGMS] }, { k: 'bossBgm', t: 'bgmsel', def: 'boss', l: 'ボス戦', opts: [['', 'ボス (初期設定の曲)'], ...BGMS] }, { k: 'winBgm', t: 'bgmsel', def: 'victory', l: '勝利のファンファーレ', opts: [['', '勝利のファンファーレ (初期設定)'], ['none', '鳴らさない'], ...BGMS.filter(b => b[0] !== 'victory')] }], P, k => { if (!P[k]) delete P[k]; Editor.save(); }));
+    box.append(h('<p class="note">マップの設定で戦闘BGMを指定したマップでは、そちらが流れます。勝利のファンファーレは、戦闘に勝ったときに流れる曲です。</p>'));
 
     box.append(h('<div class="sgrp">📲 アプリのアイコン <small>(ホーム画面に追加したときの画像)</small></div>'));
     { const ai = { f: (P.appIcon || {}).f || '', bg: (P.appIcon || {}).bg || '#4a6cd4' }, pv = h('<div class="aicon"></div>');
@@ -1507,7 +1507,7 @@ const simSheet = (P, bt0, ename) => {
 };
 
 // マップの 自動生成: 通れる 道や へやの ある マップを つくる (そのあと 自分で 手なおし できる)
-const MAPGEN = [['dungeon', '🏰 ダンジョン (部屋と通路)'], ['cave', '🕳 洞くつ'], ['field', '🌳 森と草原'], ['snow', '❄ 雪原'], ['beach', '🏖 砂浜と海'], ['town', '🏘 町'], ['city', '🏙 現代の町'], ['house', '🛏 家の中'], ['shopin', '🏪 お店の中'], ['innin', '🛌 宿屋の中'], ['school', '🏫 学校の中'], ['castle', '👑 お城の中']];
+const MAPGEN = [['dungeon', '🏰 ダンジョン (部屋と通路)'], ['cave', '🕳 洞くつ'], ['field', '🌳 森と草原'], ['snow', '❄ 雪原'], ['beach', '🏖 砂浜と海'], ['town', '🏘 町'], ['city', '🏙 現代の町'], ['house', '🛏 家の中'], ['shopin', '🏪 お店の中'], ['innin', '🛌 宿屋の中'], ['tavernin', '🍺 酒場の中'], ['school', '🏫 学校の中'], ['castle', '👑 お城の中']];
 const genMap = (P, type, w, h, seed) => {
   let s = (seed >>> 0) || 1; const R = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
@@ -1636,11 +1636,13 @@ const genMap = (P, type, w, h, seed) => {
     for (let x = 2; x < w - 2; x++) L0[I(x, ry)] = ST; for (let y = 2; y < h; y++) { L0[I(rx, y)] = ST; L0[I(rx + 1, y)] = ST; }
     for (let y = ry - 3; y <= ry + 3; y++) for (let x = rx - 3; x <= rx + 4; x++) if (inb(x, y) && Math.min(x, y, w - 1 - x, h - 1 - y) >= 2) L0[I(x, y)] = PZ;
     start = [rx, h - 2];
-    const houses = [], K = ['h_shop', 'h_inn', ...['h_red', 'h_green', 'h_bake', 'h_tavern', 'h_smith', 'h_church', 'h_red', 'h_green', 'h_bake', 'h_red'].sort(() => R() - 0.5)], want = Math.max(3, Math.floor(w * h / 70));
+    const houses = [], K = ['h_shop', 'h_inn', 'h_tavern', ...['h_red', 'h_green', 'h_bake', 'h_smith', 'h_church', 'h_red', 'h_green', 'h_bake', 'h_red'].sort(() => R() - 0.5)], want = Math.max(3, Math.floor(w * h / 70));
     for (const k of K) { if (houses.length >= want) break; for (let t = 0; t < 120; t++) { const x = ri(2, w - 6), y = ri(2, h - 7); if (!fits(k, x, y, OKG, 1) || !OKG(L0[I(x + 1, y + 5)])) continue; const g = GR(k); g.forEach((r, gy) => r.forEach((id, gx) => { if (id) L1[I(x + gx, y + gy)] = id; })); houses.push({ k, x, y, dx: x + 1, dy: y + 3 }); break; } }
     const toRoad = (sx, sy) => { if (!inb(sx, sy)) return; const prev = new Map([[I(sx, sy), -1]]), q = [I(sx, sy)]; let end = -1; for (let k = 0; k < q.length; k++) { const c = q[k], x = c % w, y = Math.floor(c / w); if (road(L0[c])) { end = c; break; } for (const [dx, dy] of D4) { const nx = x + dx, ny = y + dy, j = I(nx, ny); if (inb(nx, ny) && !prev.has(j) && (L0[j] === 1 || road(L0[j])) && !L1[j]) { prev.set(j, c); q.push(j); } } } for (let c = end; c >= 0; c = prev.get(c)) { if (!road(L0[c])) L0[c] = 3; if (prev.get(c) === -1) break; } };
     houses.forEach(hs => { addEv('door', hs.dx, hs.dy, { name: (TGRP[hs.k] ? TGRP[hs.k].n : 'いえ') + 'の入口 (行き先未設定)' }); toRoad(hs.dx, hs.dy + 1); });
-    houses.forEach(hs => { if (hs.k === 'h_shop' && walk(hs.dx + 2, hs.dy + 1)) addSafe('shop', hs.dx + 2, hs.dy + 1); if (hs.k === 'h_inn' && walk(hs.dx + 2, hs.dy + 1)) addSafe('inn', hs.dx + 2, hs.dy + 1); });
+    houses.forEach(hs => { if (hs.k === 'h_shop' && walk(hs.dx + 2, hs.dy + 1)) addSafe('shop', hs.dx + 2, hs.dy + 1); if (hs.k === 'h_inn' && walk(hs.dx + 2, hs.dy + 1)) addSafe('inn', hs.dx + 2, hs.dy + 1); if (hs.k === 'h_tavern' && walk(hs.dx + 2, hs.dy + 1)) addSafe('tavern', hs.dx + 2, hs.dy + 1, { name: '酒場の人' }); });
+    // 酒場が建たない小さな町では、広場に酒場の人を置く (預けた仲間と入れ替えられるように)
+    if (!m.events.some(e => e.name === '酒場の人')) for (let t = 0; t < 60; t++) { const x = ri(rx - 3, rx + 4), y = ri(ry - 3, ry + 3); if (inb(x, y) && L0[I(x, y)] === PZ && walk(x, y) && Math.abs(x - rx) > 1 && addSafe('tavern', x, y, { name: '酒場の人' })) break; }
     const npcs = []; for (let t = 0; t < 60 && npcs.length < 3; t++) { const x = ri(2, w - 3), y = ry; if (walk(x, y) && Math.abs(x - rx) > 3) { const e = addSafe('npc', x, y); if (e) npcs.push(e); } }
     if (walk(rx - 1, h - 3)) addEv('sign', rx - 1, h - 3, { pages: [pg({ spr: 'o:sign', cmds: [{ c: 'msg', name: '', text: 'ようこそ！' }] })] });
     // かざり: 広場に ふんすい・ベンチ・像、道ぞいに がいとう、家の まわりに 花だん・たる・ポスト、木
@@ -1666,12 +1668,13 @@ const genMap = (P, type, w, h, seed) => {
       for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x; x < b.x + b.w; x++) if ((x - b.x) % 2 === 1 && (y - b.y) % 2 === 1) L1[I(x, y)] = 40;
       const dx = b.x + (b.w >> 1), dy = b.y + b.h - 1; L1[I(dx, dy)] = 0; addEv('door', dx, dy, { name: 'ビルの入口 (行き先未設定)' }); b.door = [dx, dy];
     });
-    const bl = blocks.filter(b => b.door); if (bl[0] && walk(bl[0].door[0] + 1, bl[0].door[1] + 1)) addSafe('shop', bl[0].door[0] + 1, bl[0].door[1] + 1); if (bl[1] && walk(bl[1].door[0] + 1, bl[1].door[1] + 1)) addSafe('inn', bl[1].door[0] + 1, bl[1].door[1] + 1);
+    const bl = blocks.filter(b => b.door); if (bl[0] && walk(bl[0].door[0] + 1, bl[0].door[1] + 1)) addSafe('shop', bl[0].door[0] + 1, bl[0].door[1] + 1); if (bl[1] && walk(bl[1].door[0] + 1, bl[1].door[1] + 1)) addSafe('inn', bl[1].door[0] + 1, bl[1].door[1] + 1); if (bl[2] && walk(bl[2].door[0] + 1, bl[2].door[1] + 1)) addSafe('tavern', bl[2].door[0] + 1, bl[2].door[1] + 1, { name: '酒場の人' });
+    if (!m.events.some(e => e.name === '酒場の人')) for (let t = 0; t < 80; t++) { const x = ri(1, w - 2), y = ri(1, h - 2); if (L0[I(x, y)] === SW && walk(x, y) && addSafe('tavern', x, y, { name: '酒場の人' })) break; }
     for (let t = 0, n = 0; t < 80 && n < 4; t++) { const x = ri(1, w - 2), y = ri(1, h - 2); if (L0[I(x, y)] === SW && walk(x, y) && addSafe('npc', x, y)) n++; }
     // かざり: 公園に 木・ふんすい・ベンチ、歩道に がいとう・ポスト
     blocks.filter(b => parks.has(b) && !b.door).forEach(b => { tryPut('fountain', b.x + (b.w >> 1) - 1, b.y + (b.h >> 1) - 1, v => v === 470); for (let t = 0; t < 12; t++) tryPut(pick(['tree_oak', 'tree_sakura', 'tree_apple']), ri(b.x, b.x + b.w - 2), ri(b.y, b.y + b.h - 2), v => v === 470, 0); for (let t = 0; t < 6; t++) tryPut('bench', ri(b.x, b.x + b.w - 2), ri(b.y, b.y + b.h - 1), v => v === 470); });
     for (let i = 0; i < w * h; i++) { const x = i % w, y = Math.floor(i / w); if (L0[i] !== SW || L1[i]) continue; if (x % 5 === 0 && y % 6 === 2) tryPut('lamp', x, y, v => v === SW); else if (R() < 0.01) try1(136, x, y); }
-  } else if (['house', 'shopin', 'innin', 'school', 'castle'].includes(type)) {
+  } else if (['house', 'shopin', 'innin', 'tavernin', 'school', 'castle'].includes(type)) {
     const WL = type === 'castle' ? 477 : 476; L0.fill(WL); m.bgm = type === 'castle' ? 'castle' : type === 'shopin' ? 'shop' : type === 'school' ? 'town' : 'village'; m.bbg = type === 'castle' ? 'castle' : 'field';
     const ex = w >> 1; L0[I(ex, h - 1)] = type === 'castle' ? 482 : 478;
     let hall = null;
@@ -1706,7 +1709,7 @@ const genMap = (P, type, w, h, seed) => {
       if (lib) for (let t = 0; t < 20; t++) { const x = ri(lib.x, lib.x + lib.w - 1), y = ri(lib.y, lib.y + lib.h - 1); if (walk(x, y) && addSafe('chest', x, y)) break; }
       for (let x = 2; x < w - 2; x += 5) try1(pick([404, 33]), x, hy);
     } else {
-      const rs = rooms(WL, type === 'shopin' ? [478, 479] : type === 'innin' ? [479, 483, 479] : [478, 478, 479, 483, 480], 1, 2, w - 2, h - 2);
+      const rs = rooms(WL, type === 'shopin' || type === 'tavernin' ? [478, 479] : type === 'innin' ? [479, 483, 479] : [478, 478, 479, 483, 480], 1, 2, w - 2, h - 2);
       start = [ex, h - 2]; if (!walk(ex, h - 2)) { L0[I(ex, h - 2)] = 478; } addEv('door', ex, h - 1, { name: '出口 (行き先未設定)' });
       connect(rs, WL);
       if (type === 'innin') {   // いちばん 大きい へやが ロビー (うけつけ)、ほかは ベッドの ある 客室
@@ -1720,6 +1723,13 @@ const genMap = (P, type, w, h, seed) => {
         const r = rs.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0], cy = r.y + Math.min(2, r.h - 2);
         if (r.h >= 4) { for (let x = r.x; x < r.x + r.w; x++) if (x !== r.x + r.w - 1) L1[I(x, cy)] = 34; const sx = r.x + (r.w >> 1); if (walk(sx, cy + 1)) addSafe('shop', sx, cy + 1, { name: 'お店の人' }); for (let x = r.x; x < r.x + r.w; x++) if (R() < 0.6) try1(pick([35, 35, 32, 33]), x, r.y); if (!reachOk()) for (let x = r.x; x < r.x + r.w; x++) if (L1[I(x, cy)] === 34) { L1[I(x, cy)] = 0; break; } }
         rs.filter(q => q !== r).forEach(q => furnish(q, [32, 33, 412, 413, 35], [32, 33]));
+      } else if (type === 'tavernin') {   // いちばん大きい部屋にカウンターと酒場の人、テーブルと仲間になりそうな旅人
+        const r = rs.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0], cy = r.y + Math.min(2, r.h - 2);
+        if (r.h >= 4) { for (let x = r.x; x < r.x + r.w; x++) if (x !== r.x + r.w - 1) L1[I(x, cy)] = 34; const sx = r.x + (r.w >> 1); if (walk(sx, cy + 1)) addSafe('tavern', sx, cy + 1, { name: '酒場の人' }); for (let x = r.x; x < r.x + r.w; x++) if (R() < 0.7) try1(pick([412, 412, 35, 33]), x, r.y); if (!reachOk()) for (let x = r.x; x < r.x + r.w; x++) if (L1[I(x, cy)] === 34) { L1[I(x, cy)] = 0; break; } }
+        if (!m.events.some(e => e.name === '酒場の人')) for (let t = 0; t < 60; t++) { const q = pick(rs), x = ri(q.x, q.x + q.w - 1), y = ri(q.y, q.y + q.h - 1); if (walk(x, y) && !(x === start[0] && y === start[1]) && addSafe('tavern', x, y, { name: '酒場の人' })) break; }
+        for (let y = cy + 3; y < r.y + r.h - 1; y += 2) for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) try1(34, x, y);
+        for (let t = 0, n = 0; t < 30 && n < 2; t++) { const x = ri(r.x, r.x + r.w - 1), y = ri(cy + 2, r.y + r.h - 1); if (walk(x, y) && !(x === start[0] && y === start[1]) && addSafe('npc', x, y, { name: '旅の戦士' })) n++; }
+        rs.filter(q => q !== r).forEach(q => furnish(q, [412, 413, 33], [412, 413]));
       } else {
         rs.forEach((r, n) => furnish(r, r.f === 480 ? [34, 33, 32] : r.f === 483 ? [36, 35, 33] : [36, 35, 34, 33], [32, 33, 404]));
         if (rs.length > 1) { const r = rs[rs.length - 1]; for (let t = 0; t < 20; t++) { const x = ri(r.x, r.x + r.w - 1), y = ri(r.y, r.y + r.h - 1); if (walk(x, y) && addSafe('chest', x, y)) break; } }

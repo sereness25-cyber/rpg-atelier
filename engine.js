@@ -1418,7 +1418,7 @@ const ENG = (() => {
   // 勝ったとき: けいけんち・お金・おとした アイテムを くばり、リザルト画面に まとめて 出す (P.noResult で むかしの メッセージ)
   const expFrac = m => { if (m.lv >= 99) return 1; const a = expFor(m.lv, m), b = expFor(m.lv + 1, m); return Math.max(0, Math.min(1, (m.exp - a) / Math.max(1, b - a))); };
   const victory = async () => {
-    AU.bgm('victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
+    AU.bgm(P.winBgm || 'victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
     const exp = Math.round(B.en.reduce((a, b) => a + (b.e.exp || 0) + (b.px || 0), 0) * up('expUp')), gold = Math.round(B.en.reduce((a, b) => a + (b.e.gold || 0) + (b.pg || 0), 0) * up('goldUp'));
     st.gold += gold;

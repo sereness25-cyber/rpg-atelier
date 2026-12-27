@@ -847,7 +847,8 @@ namespace RPGAtelier.Tools
                 EditorGUILayout.LabelField("🎵 戦闘BGM", EditorStyles.boldLabel);
                 { var bo = new List<(JV, string)> { ("", "戦闘 (初期設定の曲)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("通常戦闘", P, "bbgm", bo, "battle"); }
                 { var bo = new List<(JV, string)> { ("", "ボス (初期設定の曲)") }; bo.AddRange(Pairs(L("bgms"))); BgmField("ボス戦", P, "bossBgm", bo, "boss"); }
-                EditorGUILayout.HelpBox("マップの設定で戦闘BGMを指定したマップでは、そちらが流れます。", MessageType.None);
+                { var bo = new List<(JV, string)> { ("", "勝利のファンファーレ (初期設定)"), ("none", "鳴らさない") }; bo.AddRange(Pairs(L("bgms")).Where(b => b.Item1.S != "victory")); BgmField("勝利のファンファーレ", P, "winBgm", bo, "victory"); }
+                EditorGUILayout.HelpBox("マップの設定で戦闘BGMを指定したマップでは、そちらが流れます。勝利のファンファーレは、戦闘に勝ったときに流れる曲です。", MessageType.None);
                 TextF("ファイル名 (一覧用)", P, "name");
                 EditorGUILayout.LabelField("ゲーム開始", EditorStyles.boldLabel);
                 var s = P["start"];
