@@ -122,7 +122,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .cbtn { background: var(--bg3); border: 1px solid var(--line); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; font-size: 13px; font-weight: 700; gap: 2px; }
 .cbtn span { font-size: 24px; }
-.cmds { display: grid; gap: 4px; }
+.cmds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.cfoot { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; width: 100%; }
 .crow { display: flex; align-items: center; gap: 8px; background: var(--bg3); border-radius: 10px; padding: 6px 4px 6px 8px; margin-left: calc(var(--d) * 16px); cursor: pointer; border-left: 3px solid var(--pri); }
 .ci { font-size: 18px; }
 .ct { flex: 1; min-width: 0; display: flex; flex-direction: column; }

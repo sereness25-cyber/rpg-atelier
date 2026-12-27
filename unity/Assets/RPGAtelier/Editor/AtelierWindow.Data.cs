@@ -132,6 +132,7 @@ namespace RPGAtelier.Tools
             {
                 EditorGUILayout.LabelField("装備欄", EditorStyles.boldLabel);
                 ChecksF("このキャラのカテゴリ (女性・剣士 など。装備制限に使用)", a, "cats", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」でカテゴリを作成すると選択できます");
+                ChecksF("装備できる武器タイプ (未選択なら、どの武器タイプも装備できます)", a, "wts", WtOpts(), "武器タイプがまだありません"); WtypeAdder(a, "wts", true);
                 BoolF("このキャラだけ装備欄を変更する (チェックなしなら共通の装備欄)", a, "slotOn");
                 if (a["slotOn"].B) SlotsField(a, "slots");
                 BoolF("⚔ 二刀流 (盾の欄にも武器を装備できる。2つ持つと攻撃が2回に)", a, "dual");
@@ -145,6 +146,26 @@ namespace RPGAtelier.Tools
         }
 
         // いくつでも えらべる チェック (id の 配列)
+        // 武器タイプを その場で 作る (装備・キャラ・職業の 画面から。editor.js の addWtype と 同じ)
+        string wtNew = "";
+        List<(string id, string name)> WtOpts() => P["wtypes"].Items.Select(w => (w["id"].S, w["name"].S)).ToList();
+        void WtypeAdder(JV o, string k, bool multi)
+        {
+            EditorGUILayout.BeginHorizontal(); wtNew = EditorGUILayout.TextField("新しい武器タイプ", wtNew);
+            if (GUILayout.Button("＋ 作成", GUILayout.Width(70)) && wtNew.Trim() != "")
+            {
+                var nm = wtNew.Trim(); wtNew = ""; GUI.FocusControl(null);
+                Do(() =>
+                {
+                    if (!P["wtypes"].IsArr) P["wtypes"] = JV.Arr();
+                    var ex = P["wtypes"].Items.FirstOrDefault(w => w["name"].S == nm); string id;
+                    if (ex != null) id = ex["id"].S; else { id = "wt" + Uid(); var q = JV.Obj(); q["id"] = id; q["name"] = nm; P["wtypes"].Add(q); }
+                    if (multi) { if (!o[k].IsArr) o[k] = JV.Arr(); if (!o[k].Items.Any(x => x.S == id)) o[k].Add(id); } else o[k] = id;
+                    dirty = true;
+                });
+            }
+            EditorGUILayout.EndHorizontal();
+        }
         void ChecksF(string label, JV o, string k, List<(string id, string name)> opts, string empty)
         {
             EditorGUILayout.LabelField(label, EditorStyles.miniBoldLabel);
@@ -300,7 +321,7 @@ namespace RPGAtelier.Tools
                     }
                     if (btEqOpen.Contains(i) && ci >= 0)
                     {   // そうび (その なかまが そうびできる ものだけ)
-                        var ac = acts[ci]; var cl = P["classes"].Items.FirstOrDefault(c => c["id"].S == ac["cls"].S); var cats = JV.Obj(); var ca = JV.Arr(); foreach (var c in ac["cats"].Items) ca.Add(c.S); if (cl != null) foreach (var c in cl["cats"].Items) ca.Add(c.S); cats["cats"] = ca;
+                        var ac = acts[ci]; var cl = P["classes"].Items.FirstOrDefault(c => c["id"].S == ac["cls"].S); var cats = JV.Obj(); var ca = JV.Arr(); foreach (var c in ac["cats"].Items) ca.Add(c.S); if (cl != null) foreach (var c in cl["cats"].Items) ca.Add(c.S); cats["cats"] = ca; var cw = JV.Arr(); foreach (var c in ac["wts"].Items) cw.Add(c.S); if (cl != null) foreach (var c in cl["wts"].Items) cw.Add(c.S); cats["wts"] = cw;
                         var S = GameData.Slots(P, ac); EditorGUI.indentLevel++;
                         for (int j = 0; j < S.Count; j++)
                         {
@@ -482,7 +503,7 @@ namespace RPGAtelier.Tools
                     ChecksF("装備できるカテゴリ (未選択なら誰でも)", o, "ecat", P["ecats"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "「設定」でカテゴリ (女性・剣士 など) を作成すると選択できます");
                     ChecksF("キャラ専用 (選んだキャラはカテゴリに関係なく装備できる)", o, "onlyA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), "");
                 }
-                if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("武器タイプ (スキルの条件に使用)", o, "wtype", wo); }
+                if (eq) { var wo = new List<(JV, string)> { ("", "なし") }; foreach (var w in P["wtypes"].Items) wo.Add((w["id"].S, w["name"].S)); PopupJV("武器タイプ (剣・弓・杖 など。キャラ・職業の「装備できる武器タイプ」とスキルの条件に使用)", o, "wtype", wo); WtypeAdder(o, "wtype", false); }
                 if (eq) BoolF("💀 呪われている (装備すると外せない。イベントの「呪いを解く」で解除)", o, "curse");
             }
             if (tb == 2)
@@ -628,6 +649,7 @@ namespace RPGAtelier.Tools
             if (tb == 3)
             {
                 ChecksF("この職業のカテゴリ (キャラのカテゴリに追加されます)", o, "cats", CatOpts(), "「設定」→「装備」でカテゴリを作成すると選択できます");
+                ChecksF("装備できる武器タイプ (キャラの設定に追加されます。キャラと職業の両方が未選択なら、どれでも装備できます)", o, "wts", WtOpts(), "武器タイプがまだありません"); WtypeAdder(o, "wts", true);
                 BoolF("⚔ 二刀流 (この職業は武器を2つ持てる)", o, "dual");
             }
             if (tb == 4)
@@ -783,7 +805,7 @@ namespace RPGAtelier.Tools
                 var ec = P[key][i]; int ii = i; EditorGUILayout.BeginHorizontal(); var nn = EditorGUILayout.TextField(ec["name"].S, GUILayout.MaxWidth(300)); if (nn != ec["name"].S) Set(ec, "name", nn);
                 if (GUILayout.Button("✕", GUILayout.Width(24)) && EditorUtility.DisplayDialog("RPGスタジオ", $"「{ec["name"].S}」を削除しますか？", "削除", "キャンセル"))
                 {
-                    var cid = ec["id"].S; Do(() => { P[key].RemoveAt(ii); foreach (var k0 in new[] { "enemies", "items", "skills", "actors", "classes", "sets" }) foreach (var o2 in P[k0].Items) foreach (var r in refs) if (o2[r].S == cid) o2[r] = ""; dirty = true; });
+                    var cid = ec["id"].S; Do(() => { P[key].RemoveAt(ii); foreach (var k0 in new[] { "enemies", "items", "skills", "actors", "classes", "sets" }) foreach (var o2 in P[k0].Items) foreach (var r in refs) if (o2[r].S == cid) o2[r] = ""; if (key == "wtypes") foreach (var k0 in new[] { "actors", "classes", "skills" }) foreach (var o2 in P[k0].Items) foreach (var ak in new[] { "wts", "needW" }) if (o2[ak].IsArr) { var keep = JV.Arr(); foreach (var x in o2[ak].Items) if (x.S != cid) keep.Add(x.S); o2[ak] = keep; } dirty = true; });
                 }
                 EditorGUILayout.EndHorizontal();
             }
@@ -892,7 +914,7 @@ namespace RPGAtelier.Tools
                 }
                 if (GUILayout.Button("＋ カテゴリを作成 (例: 女性・剣士)", GUILayout.Width(300))) Do(() => { var q = JV.Obj(); q["id"] = "ec" + Uid(); q["name"] = "新しいカテゴリ"; P["ecats"].Add(q); dirty = true; });
                 NameListF("敵の種族 (ドラゴン・アンデッド など)。装備やスキルの「特攻」で、その種族に強くできます", "races", "rc", "＋ 種族を作成", new[] { "race", "slay" });
-                NameListF("武器タイプ (剣・弓・杖 など)。装備に設定して、スキルの「この武器タイプのときだけ」に使います", "wtypes", "wt", "＋ 武器タイプを作成", new[] { "wtype" });
+                NameListF("武器タイプ (剣・弓・杖 など)。装備に設定し、キャラ・職業の「装備できる武器タイプ」やスキルの「この武器タイプのときだけ」に使います", "wtypes", "wt", "＋ 武器タイプを作成", new[] { "wtype" });
                 NameListF("オリジナルの属性 (炎・氷・雷 のほかに)", "els", "el", "＋ 属性を作成", new[] { "el", "weak", "res", "nul", "elw", "elr" });
                 EditorGUILayout.LabelField("共通の装備欄 (並び順・数)", EditorStyles.miniBoldLabel);
                 SlotsField(P, "slots");

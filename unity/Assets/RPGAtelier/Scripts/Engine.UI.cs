@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RPGAtelier
 {
     public class CI { public string t = "", r, h, id, ic; public bool dis; }
-    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; }
+    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; }
 
     public partial class RpgEngine
     {
@@ -132,6 +132,7 @@ namespace RPGAtelier
                 if (off > 0) Tx("▲", x0 + w / 2, y0 - 2, "#ffffff", 7, 1);
                 if (off + rows < nr) Tx("▼", x0 + w / 2, y0 + h - 7, "#ffffff", 7, 1);
                 if (o.help && sel >= 0 && sel < its.Count && !string.IsNullOrEmpty(its[sel].h)) { Gfx.Box(4, H - 26, W - 8, 22); Tx(its[sel].h, 12, H - 20, "#ffffff", 9); }
+                if (o.panel != null) o.panel(sel, x0 + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
             };
             // タッチ: どの 行を さわったか (-2 = まどの そと)
             u.hit = (px, py) => { if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 4) / RH), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };
@@ -317,6 +318,24 @@ namespace RPGAtelier
                 AU.SE("ok");
             }
         }
+        // なかまの 能力を 小さな まどに 出す (酒場で えらぶ とき。engine.js の memPanel と 同じ)
+        void MemPanel(JV m, float x, float y, float w)
+        {
+            if (m == null) return; var s = StatOf(m); var cl = ClsOf(m);
+            var R = new List<(string, string)> { (TM("lv"), m["lv"].I.ToString()) }; if (cl != null) R.Add(("職業", cl["name"].S));
+            R.AddRange(new[] { (TM("hp"), $"{m["hp"].I} / {s.hp}"), (TM("mp"), $"{m["mp"].I} / {s.mp}"), (TM("atk"), s.atk.ToString()), (TM("def"), s.def.ToString()), (TM("mat"), s.mat.ToString()), (TM("mdf"), s.mdf.ToString()), (TM("spd"), s.spd.ToString()) });
+            float lh = 10, h = 30 + R.Count * lh; Gfx.Box(x, y, w, h);
+            var fi = s.mon != null ? G.Enemy(s.mon) : G.Face(s.face != "" ? s.face : (s.spr.StartsWith("pc:") ? s.spr : ""), 0);
+            if (fi != null) { Gfx.Img(fi, x + 6, y + 4, 20, 20, 1, false); Gfx.Frame(x + 6, y + 4, 20, 20, WHITE, 1); } else G.DrawSprite(s.spr, x + 8, y + 6, 0, 0);
+            Tx(s.name, x + 30, y + 10, "#ffe680", 10);
+            for (int i = 0; i < R.Count; i++) { Tx(R[i].Item1, x + 8, y + 30 + i * lh, "#a8b0d8", 8); Tx(R[i].Item2, x + w - 8, y + 30 + i * lh, "#ffffff", 8, 2); }
+        }
+        // なかまを えらぶ リスト + 右に 能力
+        async Task<int> PickWithStat(List<JV> L, string title)
+        {
+            float lw = Math.Max(84, Math.Min(124, (L.Count == 0 ? 0 : L.Max(m => Mw(StatOf(m).name, 10))) + 26));
+            return await Choose(L.Select(m => new CI { t = StatOf(m).name }).ToList(), new CO { x = 8, y = 30, w = lw, title = title, panel = (i, px) => { if (i >= 0 && i < L.Count) MemPanel(L[i], px, 30, W - px - 6); } });
+        }
         // なかまの 酒場 (engine.js の tavern と おなじ)
         async Task Tavern()
         {
@@ -330,13 +349,13 @@ namespace RPGAtelier
                     {
                         if (Res.Count == 0) { await Message("あずけている なかまは いない。"); continue; }
                         if (Party.Count >= PMax) { await Message("パーティが いっぱいです。\nさきに だれかを あずけてね。"); continue; }
-                        int i = await Choose(Res.Select(m => new CI { t = StatOf(m).name, r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれを くわえる？" }); if (i < 0) continue;
+                        RmUI(pw); int i = await PickWithStat(Res, "だれを くわえる？"); UI.Add(pw); if (i < 0) continue;
                         var m0 = Res[i]; st["reserve"].RemoveAt(i); st["party"].Add(m0); AU.SE("lvup"); await Message($"{StatOf(m0).name}が パーティに くわわった！");
                     }
                     else
                     {
                         if (Party.Count <= 1 || Res.Count >= RMax) { await Message("これいじょう あずけられない。"); continue; }
-                        int i = await Choose(Party.Select(m => new CI { t = StatOf(m).name, r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれを あずける？" }); if (i < 0) continue;
+                        RmUI(pw); int i = await PickWithStat(Party, "だれを あずける？"); UI.Add(pw); if (i < 0) continue;
                         var m0 = Party[i]; st["party"].RemoveAt(i); Res.Add(m0); AU.SE("ok"); await Message($"{StatOf(m0).name}を 酒場に あずけた。");
                     }
                 }

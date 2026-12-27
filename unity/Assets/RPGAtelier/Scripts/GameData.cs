@@ -383,6 +383,8 @@ namespace RPGAtelier
         public static bool CanEquip(JV a, string aid, JV it)
         {
             if (it == null) return false; var oa = it["onlyA"].Items.Select(x => x.S).ToList(); var oc = it["ecat"].Items.Select(x => x.S).ToList();
+            // 武器タイプ: キャラ・職業で 決めて いれば、それ以外の 武器タイプは 装備できない (data.js の canEquip と 同じ)
+            if (it["wtype"].S != "" && a != null && a["wts"].Count > 0 && !a["wts"].Items.Any(x => x.S == it["wtype"].S) && !oa.Contains(aid)) return false;
             if (oa.Count == 0 && oc.Count == 0) return true; if (oa.Contains(aid)) return true;
             return a != null && a["cats"].Items.Any(c => oc.Contains(c.S));
         }

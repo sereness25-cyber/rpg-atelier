@@ -36,7 +36,7 @@ namespace RPGAtelier
         /// <summary>そうびしている あいだの 職業 (装備の cls が さき)</summary>
         string ClsId(JV m) { foreach (var e in m["eq"].Items) { var it = e.S != "" ? IT(e.S) : null; if (it != null && it["cls"].S != "" && P["classes"].Items.Any(c => c["id"].S == it["cls"].S)) return it["cls"].S; } return m["cls"].S; }
         JV ClsOf(JV m) { var id = ClsId(m); return id == "" ? null : P["classes"].Items.FirstOrDefault(c => c["id"].S == id); }
-        JV CatsOf(JV m) { var r = JV.Arr(); var a = A(m["a"].S); if (a != null) foreach (var c in a["cats"].Items) r.Add(c); var cl = ClsOf(m); if (cl != null) foreach (var c in cl["cats"].Items) r.Add(c); var o = JV.Obj(); o["cats"] = r; return o; }
+        JV CatsOf(JV m) { var r = JV.Arr(); var a = A(m["a"].S); if (a != null) foreach (var c in a["cats"].Items) r.Add(c); var cl = ClsOf(m); if (cl != null) foreach (var c in cl["cats"].Items) r.Add(c); var o = JV.Obj(); o["cats"] = r; var w = JV.Arr(); if (a != null) foreach (var c in a["wts"].Items) w.Add(c); if (cl != null) foreach (var c in cl["wts"].Items) w.Add(c); o["wts"] = w; return o; }
         static JV TrOf(JV o, string name) { var t = JV.Obj(); t["name"] = name; foreach (var k in GameData.TRK) if (o[k].B) t[k] = o[k]; return t; }
         // へんしん・かくせい (戦闘の あいだ)
         class Form { public JV sk; public int t; }

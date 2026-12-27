@@ -86,6 +86,7 @@ const ENG = (() => {
     return m.eq; };
   const CL = id => ((P.classes || []).find(c => c.id === id)), clsOf = m => CL(clsId(m));
   const catsOf = m => [...((A(m.a) || {}).cats || []), ...((clsOf(m) || {}).cats || [])];
+  const wtsOf = m => [...((A(m.a) || {}).wts || []), ...((clsOf(m) || {}).wts || [])];
   const trOf = (o, name) => { const t = { name }; TRK.forEach(k => { if (o[k]) t[k] = o[k]; }); return t; };
   const gearOf = m => eqOf(m).map(IT).filter(x => isEquip(P, x));
   // ぶきの しゅるいが いる わざ (needW): その しゅるいの 装備を して いるときだけ
@@ -428,7 +429,7 @@ const ENG = (() => {
       for (const m of L) { const b0 = stat(m);
         if (c.undo) delete m.aw;
         else { m.aw = { ...(m.aw || {}) }; if (c.name) m.aw.name = c.name; if (c.face) m.aw.face = c.face; if (c.spr && c.spr !== 'none') m.aw.spr = c.spr;
-          if (c.tocls) { m.cls = c.tocls; eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); }
+          if (c.tocls) { m.cls = c.tocls; eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m), wts: wtsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); }
           m.bn = m.bn || {}; ['hp', 'mp', 'atk', 'def', 'spd', 'mat', 'mdf'].forEach(k => { if (c[k]) m.bn[k] = (m.bn[k] | 0) + (c[k] | 0); });
           (c.sks || []).forEach(id => { if (!(m.xsk || []).includes(id)) m.xsk = [...(m.xsk || []), id]; }); }
         const s = stat(m); if (c.heal) { m.hp = s.hp; m.mp = s.mp; } else { m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(s.hp, m.hp + Math.max(0, s.hp - b0.hp))); m.mp = Math.min(s.mp, m.mp + Math.max(0, s.mp - b0.mp)); }
@@ -436,7 +437,7 @@ const ENG = (() => {
         if (c.show !== false && inP.has(m)) { flashA = 1; AU.se('lvup'); await sleep(450); const t = c.text || (c.undo ? '{まえの名前}は もとの すがたに もどった。' : b0.name === s.name ? '{名前}は 覚醒した！' : '{まえの名前}は {名前}に 覚醒した！'); await message(t.replace(/\{まえの名前\}/g, b0.name).replace(/\{名前\}/g, s.name)); }
       } refresh(); },
     job: async c => { const L = [...st.party, ...RES()].filter(m => !c.a || m.a === c.a); for (const m of L) { m.cls = c.cls || ''; if (c.reset) { m.lv = 1; m.exp = expFor(1, m); }
-        eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); const s = stat(m); m.hp = Math.min(m.hp, s.hp); m.mp = Math.min(m.mp, s.mp); } refresh(); },
+        eqOf(m).forEach((id, i) => { const it = IT(id); if (it && !it.curse && !canEquip(P, { cats: catsOf(m), wts: wtsOf(m) }, m.a, it)) { st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; } }); const s = stat(m); m.hp = Math.min(m.hp, s.hp); m.mp = Math.min(m.mp, s.mp); } refresh(); },
     uncurse: async c => { let n = 0; for (const m of [...st.party, ...RES()].filter(m => !c.a || m.a === c.a)) eqOf(m).forEach((id, i) => { const it = IT(id); if (it && it.curse) { if (!c.lose) st.items[id] = (st.items[id] || 0) + 1; m.eq[i] = ''; n++; } }); if (n) AU.se('heal'); },
     leave: async c => { const ri = RES().findIndex(m => m.a === c.a); if (ri >= 0) { const n = stat(RES()[ri]).name; RES().splice(ri, 1); return message(`${n}が パーティから はなれた`); } const i = st.party.findIndex(m => m.a === c.a); if (i > 0 || (i === 0 && st.party.length > 1)) { const n = stat(st.party[i]).name; st.party.splice(i, 1); await message(`${n}が パーティから はなれた`); } },
     heal: async () => { [...st.party, ...RES()].forEach(m => { const s = stat(m); m.hp = s.hp; m.mp = s.mp; }); AU.se('heal'); flashA = 0.5; },
@@ -519,6 +520,7 @@ const ENG = (() => {
       for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const idx = (u.off + r) * cols + q, it = its[idx]; if (!it) break; const yy = y + 5 + r * RH + PADY, xx = x + q * cw; if (u.fl && idx === u.sel && performance.now() - u.fl < 260) { c.fillStyle = 'rgba(255,230,120,0.35)'; c.fillRect(xx + 3, y + 4 + r * RH, cw - 2, RH); } const col = it.dis ? '#7a7f99' : '#ffffff'; const im = io && iconImg(it.ic, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.globalAlpha = it.dis ? 0.5 : 1; c.drawImage(im, xx + 15, yy - 1, 11, 11); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; } tx(c, it.t, xx + 16 + io, yy, col, FS); if (it.r) tx(c, it.r, xx + cw - 6, yy, col, FS, 'right'); if (idx === u.sel && (Math.floor(t * 3) % 3 || o.still)) tx(c, '▶', xx + 5, yy, '#ffffff', 9); }
       const nr = Math.ceil(its.length / cols); if (u.off > 0) tx(c, '▲', x + w / 2, y - 2, '#ffffff', 7, 'center'); if (u.off + rows < nr) tx(c, '▼', x + w / 2, y + h - 7, '#ffffff', 7, 'center');
       if (o.help && its[u.sel] && its[u.sel].h) { winBox(c, 4, H - 26, W - 8, 22); tx(c, its[u.sel].h, 12, H - 20, '#ffffff', 9); }
+      if (o.panel) o.panel(c, u.sel, x + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
     };
     // タッチ: どの 行を さわったか (-2 = まどの そと)
     u.hit = (px, py) => { if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
@@ -573,6 +575,18 @@ const ENG = (() => {
       const at = i => i < np ? [st.party, i] : [R, i - np], [la, ia] = at(a), [lb, ib] = at(b); [la[ia], lb[ib]] = [lb[ib], la[ia]]; AU.se('ok');
     }
   };
+  // なかまの 能力を 小さな まどに 出す (酒場で えらぶ とき)
+  const memPanel = (c, m, x, y, w) => {
+    if (!m) return; const s = stat(m), cl = clsOf(m);
+    const R = [[TM('lv'), m.lv], ...(cl ? [['職業', cl.name]] : []), [TM('hp'), `${m.hp} / ${s.hp}`], [TM('mp'), `${m.mp} / ${s.mp}`], [TM('atk'), s.atk], [TM('def'), s.def], [TM('mat'), s.mat], [TM('mdf'), s.mdf], [TM('spd'), s.spd]];
+    const lh = 10, h = 30 + R.length * lh; winBox(c, x, y, w, h);
+    const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P);
+    if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, x + 6, y + 4, 20, 20); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(x + 6, y + 4, 20, 20); } else drawSprite(c, s.spr, x + 8, y + 6, 0, 0, P);
+    tx(c, s.name, x + 30, y + 10, '#ffe680', 10);
+    R.forEach(([a, b], i) => { tx(c, a, x + 8, y + 30 + i * lh, '#a8b0d8', 8); tx(c, String(b), x + w - 8, y + 30 + i * lh, '#ffffff', 8, 'right'); });
+  };
+  // なかまを えらぶ リスト + 右に 能力
+  const pickWithStat = async (L, title) => { cx.font = FONT(10); const lw = Math.max(84, Math.min(124, Math.max(...L.map(m => mw(stat(m).name))) + 26)); return choose(L.map(m => ({ t: stat(m).name })), { x: 8, y: 30, w: lw, title, panel: (c, i, px) => memPanel(c, L[i], px, 30, W - px - 6) }); };
   // なかまの 酒場: あずけた なかま (st.reserve) を くわえる / あずける
   const tavern = async () => {
     const pw = partyWin(); UI.push(pw);
@@ -582,11 +596,11 @@ const ENG = (() => {
         if (k === 0) {
           if (!RES().length) { await message('あずけている なかまは いない。'); continue; }
           if (st.party.length >= PMAX(P)) { await message('パーティが いっぱいです。\nさきに だれかを あずけてね。'); continue; }
-          const i = await choose(RES().map(m => ({ t: stat(m).name, r: `L${m.lv}` })), { x: 12, y: 30, w: 216, title: 'だれを くわえる？' }); if (i < 0) continue;
+          rmUI(pw); const i = await pickWithStat(RES(), 'だれを くわえる？'); UI.push(pw); if (i < 0) continue;
           const m = RES().splice(i, 1)[0]; st.party.push(m); AU.se('lvup'); await message(`${stat(m).name}が パーティに くわわった！`);
         } else {
           if (st.party.length <= 1 || RES().length >= RMAX(P)) { await message('これいじょう あずけられない。'); continue; }
-          const i = await choose(st.party.map(m => ({ t: stat(m).name, r: `L${m.lv}` })), { x: 12, y: 30, w: 216, title: 'だれを あずける？' }); if (i < 0) continue;
+          rmUI(pw); const i = await pickWithStat(st.party, 'だれを あずける？'); UI.push(pw); if (i < 0) continue;
           const m = st.party.splice(i, 1)[0]; RES().push(m); AU.se('ok'); await message(`${stat(m).name}を 酒場に あずけた。`);
         }
       }
@@ -870,7 +884,7 @@ const ENG = (() => {
           AU.se('heal'); await message(`${stat(m).name}は ${s.name}を となえた！`); }
         if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const S = slotsM(m), E = eqOf(m), s0 = stat(m);
           const sl = await choose(S.map((x, i) => ({ t: x.n || '?', r: IT(E[i]) ? IT(E[i]).name : 'なし' })), { x: 4, y: 24, w: 170, title: s0.name + ` ${TM('atk')}${s0.atk} ${TM('def')}${s0.def}`, rows: Math.min(8, S.length) }); if (sl < 0) break;
-          const kind = S[sl].t, L = [{ id: '', t: 'はずす' }, ...itemList(it => slotFits(m, kind, it)).map(x => canEquip(P, { cats: catsOf(m) }, m.a, IT(x.id)) ? x : { ...x, dis: true, h: `${s0.name}は そうびできない` + (IT(x.id).desc ? '　' + IT(x.id).desc : '') })]; if (IT(E[sl]) && IT(E[sl]).curse) { AU.se('buzz'); await message(`${IT(E[sl]).name}は のろわれていて はずせない！`); continue; }
+          const kind = S[sl].t, L = [{ id: '', t: 'はずす' }, ...itemList(it => slotFits(m, kind, it)).map(x => canEquip(P, { cats: catsOf(m), wts: wtsOf(m) }, m.a, IT(x.id)) ? x : { ...x, dis: true, h: `${s0.name}は そうびできない` + (IT(x.id).desc ? '　' + IT(x.id).desc : '') })]; if (IT(E[sl]) && IT(E[sl]).curse) { AU.se('buzz'); await message(`${IT(E[sl]).name}は のろわれていて はずせない！`); continue; }
           const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue;
           if (E[sl]) st.items[E[sl]] = (st.items[E[sl]] || 0) + 1; E[sl] = L[j].id; if (L[j].id) st.items[L[j].id]--; if (IT(L[j].id) && IT(L[j].id).curse) { AU.se('buzz'); await message(`${s0.name}は ${IT(L[j].id).name}に のろわれてしまった！`); } else AU.se('item'); } }
         if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `${TM('lv')} ${m.lv}`, 140, 26); [[TM('hp'), `${m.hp} / ${s.hp}`], [TM('mp'), `${m.mp} / ${s.mp}`], [TM('atk'), s.atk], [TM('def'), s.def], [TM('mat'), s.mat], [TM('mdf'), s.mdf], [TM('spd'), s.spd], ...slotsM(m).map((x, i) => [x.n || '?', IT(eqOf(m)[i]) ? IT(eqOf(m)[i]).name : 'なし']), ...(clsOf(m) ? [['職業', clsOf(m).name]] : []), ...(spAny() ? [['SP', String(spOf(m))]] : []), ...passOf(m).map(x => ['パッシブ', x.name]), [`つぎの${TM('lv')}まで`, nx]].forEach(([a, b], i, R) => { const lh = Math.min(8.8, (H - 66 - 34) / R.length), fs = lh < 8 ? 7 : 9; tx(c, a, 30, 44 + i * lh, '#a8b0d8', fs); tx(c, String(b), W - 30, 44 + i * lh, '#ffffff', fs, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
