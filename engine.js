@@ -559,13 +559,18 @@ const ENG = (() => {
 
   /* ---------- メニュー ---------- */
   // ならびかえ: パーティの 2人を えらんで いれかえる
+  // ならびかえ: パーティの じゅんばんを かえる。あずけている なかま (酒場) とも いれかえ・くわえる・あずける が できる
   const orderMenu = async () => {
     for (;;) {
-      if (st.party.length < 2) { await message('ならびかえる なかまが いない。'); return; }
-      const lab = (m, i) => ({ t: `${i + 1}. ${stat(m).name}`, r: `L${m.lv}` });
-      const a = await choose(st.party.map(lab), { x: 12, y: 30, w: 216, title: 'ならびかえ: 1人めを えらぶ' }); if (a < 0) return;
-      const b = await choose(st.party.map((m, i) => ({ ...lab(m, i), t: (i === a ? '★ ' : '') + lab(m, i).t })), { x: 12, y: 30, w: 216, title: 'だれと いれかえる？' }); if (b < 0 || b === a) continue;
-      [st.party[a], st.party[b]] = [st.party[b], st.party[a]]; AU.se('ok');
+      const R = RES(), all = [...st.party, ...R], np = st.party.length;
+      if (all.length < 2) { await message('ならびかえる なかまが いない。'); return; }
+      const lab = (m, i) => i < np ? { t: `${i + 1}. ${stat(m).name}`, r: `L${m.lv}` } : { t: `　${stat(m).name}`, r: `ひかえ L${m.lv}` };
+      const a = await choose(all.map(lab), { x: 12, y: 30, w: 216, rows: 8, title: R.length ? 'ならびかえ: 1人めを えらぶ (「ひかえ」は あずけている なかま)' : 'ならびかえ: 1人めを えらぶ' }); if (a < 0) return;
+      const ex = a >= np ? (np < PMAX(P) ? 'パーティに くわえる' : '') : (np > 1 && R.length < RMAX(P) ? 'ひかえに まわす' : '');
+      const L2 = all.map((m, i) => ({ ...lab(m, i), t: (i === a ? '★ ' : '') + lab(m, i).t }));
+      const b = await choose(ex ? [...L2, { t: '➜ ' + ex }] : L2, { x: 12, y: 30, w: 216, rows: 8, title: 'だれと いれかえる？' }); if (b < 0 || b === a) continue;
+      if (b === all.length) { if (a >= np) st.party.push(R.splice(a - np, 1)[0]); else R.push(st.party.splice(a, 1)[0]); AU.se('ok'); continue; }
+      const at = i => i < np ? [st.party, i] : [R, i - np], [la, ia] = at(a), [lb, ib] = at(b); [la[ia], lb[ib]] = [lb[ib], la[ia]]; AU.se('ok');
     }
   };
   // なかまの 酒場: あずけた なかま (st.reserve) を くわえる / あずける

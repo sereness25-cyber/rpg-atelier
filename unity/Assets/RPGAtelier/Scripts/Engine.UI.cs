@@ -298,15 +298,23 @@ namespace RPGAtelier
             }
             return r;
         }
-        // ならびかえ (engine.js の orderMenu と おなじ): パーティの 2人を いれかえる
+        // ならびかえ (engine.js の orderMenu と おなじ): パーティの じゅんばんを かえる。あずけている なかまとも いれかえ・くわえる・あずける
         async Task OrderMenu()
         {
             for (;;)
             {
-                if (Party.Count < 2) { await Message("ならびかえる なかまが いない。"); return; }
-                int a = await Choose(Party.Select((m, i) => new CI { t = $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "ならびかえ: 1人めを えらぶ" }); if (a < 0) return;
-                int b = await Choose(Party.Select((m, i) => new CI { t = (i == a ? "★ " : "") + $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" }).ToList(), new CO { x = 12, y = 30, w = 216, title = "だれと いれかえる？" }); if (b < 0 || b == a) continue;
-                var t0 = Party[a]; Party[a] = Party[b]; Party[b] = t0; AU.SE("ok");
+                var R = Res; int np = Party.Count; var all = Party.Concat(R).ToList();
+                if (all.Count < 2) { await Message("ならびかえる なかまが いない。"); return; }
+                CI Lab(int i, bool star) { var m = all[i]; return i < np ? new CI { t = (star ? "★ " : "") + $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" } : new CI { t = (star ? "★ " : "") + $"　{StatOf(m).name}", r = $"ひかえ L{m["lv"].I}" }; }
+                int a = await Choose(Enumerable.Range(0, all.Count).Select(i => Lab(i, false)).ToList(), new CO { x = 12, y = 30, w = 216, rows = 8, title = R.Count > 0 ? "ならびかえ: 1人めを えらぶ (「ひかえ」は あずけている なかま)" : "ならびかえ: 1人めを えらぶ" }); if (a < 0) return;
+                string ex = a >= np ? (np < PMax ? "パーティに くわえる" : "") : (np > 1 && R.Count < RMax ? "ひかえに まわす" : "");
+                var L2 = Enumerable.Range(0, all.Count).Select(i => Lab(i, i == a)).ToList(); if (ex != "") L2.Add(new CI { t = "➜ " + ex });
+                int b = await Choose(L2, new CO { x = 12, y = 30, w = 216, rows = 8, title = "だれと いれかえる？" }); if (b < 0 || b == a) continue;
+                if (b == all.Count) { if (a >= np) { var m0 = R[a - np]; st["reserve"].RemoveAt(a - np); st["party"].Add(m0); } else { var m0 = Party[a]; st["party"].RemoveAt(a); st["reserve"].Add(m0); } AU.SE("ok"); continue; }
+                var ma = all[a]; var mb = all[b];
+                if (a < np) Party[a] = mb; else R[a - np] = mb;
+                if (b < np) Party[b] = ma; else R[b - np] = ma;
+                AU.SE("ok");
             }
         }
         // なかまの 酒場 (engine.js の tavern と おなじ)
