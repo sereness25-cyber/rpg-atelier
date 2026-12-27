@@ -1145,7 +1145,7 @@ namespace RPGAtelier
                         {
                             var L = ItemList(it => it["kind"].S != "key"); foreach (var x in L) x.r = (IT(x.id)["price"].I / 2) + TM("gold");
                             if (L.Count == 0) { await Message("うれるものを もっていないようです。"); break; }
-                            int i = await Choose(L, new CO { x = 4, y = 28, w = 200, help = true, title = "なにを うりますか？" }); if (i < 0) break;
+                            int i = await Choose(L, new CO { x = 4, y = 28, w = 200, resv = 74, title = "なにを うりますか？", panelB = (q, pb) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
                             var it2 = IT(L[i].id); int pr = it2["price"].I / 2;
                             if (!await AskYN($"{it2["name"].S}なら {pr}ゴールドで かいとります。")) continue;
                             st["items"][it2["id"].S] = st["items"][it2["id"].S].I - 1; st["gold"] = st["gold"].I + pr; AU.SE("item");
