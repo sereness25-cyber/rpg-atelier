@@ -205,7 +205,7 @@ namespace RPGAtelier
         (float w, float x0) PwLay(int n, bool top) { if (top && n == 1) { float w1 = Math.Min(W - 8f, 150); return (w1, (W - w1) / 2); } return ((W - 8f) / Math.Max(1, n), 4); }
         UIEl PartyWin(bool top)
         {
-            var o = new UIEl();
+            var o = new UIEl { pw = true };
             o.draw = () =>
             {
                 if (top && B != null && SIDE) { DrawSideStat(o.hi); return; }
@@ -307,11 +307,12 @@ namespace RPGAtelier
             {
                 var R = Res; int np = Party.Count; var all = Party.Concat(R).ToList();
                 if (all.Count < 2) { await Message("ならびかえる なかまが いない。"); return; }
-                CI Lab(int i, bool star) { var m = all[i]; return i < np ? new CI { t = (star ? "★ " : "") + $"{i + 1}. {StatOf(m).name}", r = $"L{m["lv"].I}" } : new CI { t = (star ? "★ " : "") + $"　{StatOf(m).name}", r = $"ひかえ L{m["lv"].I}" }; }
-                int a = await Choose(Enumerable.Range(0, all.Count).Select(i => Lab(i, false)).ToList(), new CO { x = 12, y = 30, w = 216, rows = 8, title = R.Count > 0 ? "ならびかえ: 1人めを えらぶ (「ひかえ」は あずけている なかま)" : "ならびかえ: 1人めを えらぶ" }); if (a < 0) return;
+                // 右に 能力・装備・技 (左右 / タップで きりかえ)。「控」は あずけている なかま
+                string Lab(int i, bool star) { var m = all[i]; return (star ? "★" : "") + (i < np ? $"{i + 1}. {StatOf(m).name}" : $"控 {StatOf(m).name}"); }
+                int a = await PickWithStat(all, R.Count > 0 ? "ならびかえ: 1人め (控 = ひかえ)" : "ならびかえ: 1人めを えらぶ", Enumerable.Range(0, all.Count).Select(i => Lab(i, false)).ToList()); if (a < 0) return;
                 string ex = a >= np ? (np < PMax ? "パーティに くわえる" : "") : (np > 1 && R.Count < RMax ? "ひかえに まわす" : "");
-                var L2 = Enumerable.Range(0, all.Count).Select(i => Lab(i, i == a)).ToList(); if (ex != "") L2.Add(new CI { t = "➜ " + ex });
-                int b = await Choose(L2, new CO { x = 12, y = 30, w = 216, rows = 8, title = "だれと いれかえる？" }); if (b < 0 || b == a) continue;
+                var L2 = Enumerable.Range(0, all.Count).Select(i => Lab(i, i == a)).ToList();
+                int b = await PickWithStat(all, "だれと いれかえる？", L2, ex != "" ? new List<string> { "➜ " + ex } : null, a); if (b < 0 || b == a) continue;
                 if (b == all.Count) { if (a >= np) { var m0 = R[a - np]; st["reserve"].RemoveAt(a - np); st["party"].Add(m0); } else { var m0 = Party[a]; st["party"].RemoveAt(a); st["reserve"].Add(m0); } AU.SE("ok"); continue; }
                 var ma = all[a]; var mb = all[b];
                 if (a < np) Party[a] = mb; else R[a - np] = mb;
@@ -323,7 +324,7 @@ namespace RPGAtelier
         static readonly string[] PANEL_PG = { "能力", "装備", "技" };
         float MemPanel(JV m, float x, float y, float w, int pg)
         {
-            if (m == null) return 0; var s = StatOf(m); var cl = ClsOf(m); float lh = 10; const int ROWS = 11; int cols = 1;
+            if (m == null) return 0; var s = StatOf(m); var cl = ClsOf(m); float lh = 10; int ROWS = Math.Max(8, Math.Min(11, (int)Math.Floor((H - y - 6 - 42) / lh))), cols = 1;
             var R = new List<(string a, string b)>();
             if (pg == 1) { var S = SlotsM(m); var E = EqOf(m); for (int q = 0; q < S.Count; q++) { var gi = q < E.Count ? IT(E[q].S) : null; R.Add((S[q].n != "" ? S[q].n : "?", gi != null ? gi["name"].S : "なし")); } }
             else if (pg == 2) { var K = SkillsOf(m); foreach (var k in K) R.Add((k["name"].S, k["mp"].I > 0 ? $"{k["mp"].I}{TM("mp")}" : "")); if (R.Count == 0) R.Add(("おぼえた 技は ない", "")); if (R.Count > ROWS) { cols = 2; R = R.Select(r => (r.a, "")).ToList(); } }
@@ -346,16 +347,25 @@ namespace RPGAtelier
             return h;
         }
         // なかまを えらぶ リスト + 右に 能力 (左右で 装備・技に きりかえ)
-        async Task<int> PickWithStat(List<JV> L, string title)
+        // labels: リストの 文字 (なければ 名前) / extra: 下に 足す 項目 / sel0: はじめの カーソル
+        int panelPg;
+        async Task<int> PickWithStat(List<JV> L, string title, List<string> labels = null, List<string> extra = null, int sel0 = 0)
         {
-            float lw = Math.Max(84, Math.Min(124, (L.Count == 0 ? 0 : L.Max(m => Mw(StatOf(m).name, 10))) + 26)); int pg = 0; float bx = 0, by = 0, bw = 0, bh = 0;
-            return await Choose(L.Select(m => new CI { t = StatOf(m).name }).ToList(), new CO
+            var its = (labels ?? L.Select(m => StatOf(m).name).ToList()).Concat(extra ?? new List<string>()).ToList();
+            float lw = Math.Max(84, Math.Min(130, (its.Count == 0 ? 0 : its.Max(t0 => Mw(t0, 10))) + 26)); int pg = panelPg; float bx = 0, by = 0, bw = 0, bh = 0;
+            // 下の 仲間の まどは 重なるので、えらぶ あいだ かくす
+            var hid = UI.Select((u, i) => (u, i)).Where(q => q.u.pw).ToList(); foreach (var q in hid) RmUI(q.u);
+            try
             {
-                x = 8, y = 30, w = lw, title = title,
-                panel = (i, px) => { if (i < 0 || i >= L.Count) return; bw = W - px - 6; bx = px; by = 30; bh = MemPanel(L[i], px, 30, bw, pg); },
+            return await Choose(its.Select(t0 => new CI { t = t0 }).ToList(), new CO
+            {
+                x = 8, y = 30, w = lw, title = title, sel = sel0,
+                panel = (i, px) => { if (i < 0 || i >= L.Count) { bh = 0; return; } bw = W - px - 6; bx = px; by = 30; bh = MemPanel(L[i], px, 30, bw, pg); },
                 panelHit = (qx, qy) => bh > 0 && qx >= bx && qx <= bx + bw && qy >= by && qy <= by + bh,
-                onLR = d => { pg = (pg + d + PANEL_PG.Length) % PANEL_PG.Length; }
+                onLR = d => { pg = panelPg = (pg + d + PANEL_PG.Length) % PANEL_PG.Length; }
             });
+            }
+            finally { foreach (var q in hid) UI.Insert(Math.Min(q.i, UI.Count), q.u); }
         }
         // なかまの 酒場 (engine.js の tavern と おなじ)
         async Task Tavern()

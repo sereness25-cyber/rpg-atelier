@@ -555,7 +555,7 @@ const ENG = (() => {
   const goldWin = () => ({ draw: c => { winBox(c, W - 84, 4, 80, 20); tx(c, `${st.gold} ${TM('gold')}`, W - 12, 9, '#ffe680', 10, 'right'); } });
   // 戦闘の 仲間の まど: 1人の ときは せまくして まんなかに おく。ひろい ときは 顔も のせる
   const pwLay = (n, top) => top && n === 1 ? { w: Math.min(W - 8, 150), x0: (W - Math.min(W - 8, 150)) / 2 } : { w: (W - 8) / Math.max(1, n), x0: 4 };
-  const partyWin = (top) => { const o = { hi: -1 }; o.draw = c => { if (top && B && SIDE()) return drawSideStat(c, o.hi); const n = st.party.length, { w, x0 } = pwLay(n, top), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), xb = x0 + i * w;
+  const partyWin = (top) => { const o = { hi: -1, pw: 1 }; o.draw = c => { if (top && B && SIDE()) return drawSideStat(c, o.hi); const n = st.party.length, { w, x0 } = pwLay(n, top), y0 = top ? 4 : H - 46, hh = top ? 38 : 42, lh = top ? 11 : 12; st.party.forEach((m, i) => { const s = stat(m), xb = x0 + i * w;
     const fi = top ? (s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P)) : null, fbg = !!fi && w < 50, fw = !fi ? 0 : fbg || w >= 96 ? hh - 8 : w >= 70 ? 24 : 18, sh = fi && !fbg ? fw + 3 : 0, x = xb + sh, wf = w - sh; winBox(c, xb, y0, w - 2, hh); if (i === o.hi) { c.strokeStyle = '#ffe680'; c.lineWidth = 1.5; rr(c, xb + 1, y0 + 1, w - 4, hh - 2, 2); c.stroke(); } if (fi && fbg) { c.save(); c.imageSmoothingEnabled = true; c.globalAlpha = m.hp <= 0 ? 0.15 : 0.35; c.drawImage(fi, xb + w - 5 - fw, y0 + 4, fw, fw); c.restore(); } else if (fi) { c.save(); c.imageSmoothingEnabled = true; if (m.hp <= 0) c.globalAlpha = 0.4; c.drawImage(fi, xb + 4, y0 + 4, fw, fw); c.restore(); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.strokeRect(xb + 4, y0 + 4, fw, fw); } const dead = m.hp <= 0, nar = n > 4; c.save(); c.beginPath(); c.rect(x + 2, y0, wf - 6, hh); c.clip(); tx(c, s.name, x + 5, y0 + 4, dead ? '#ff7a7a' : '#ffffff', nar ? 8 : 9); c.restore(); tx(c, `${TM('hp')}${m.hp}`, x + 5, y0 + 4 + lh, dead ? '#ff7a7a' : m.hp < s.hp / 4 ? '#ffd23a' : '#ffffff', 9); tx(c, `${TM('mp')}${m.mp}`, x + 5, y0 + 4 + lh * 2, '#ffffff', 9); if (!nar && wf >= 48) tx(c, `${TS1('lv')}${m.lv}`, x + wf - 7, y0 + 4, '#a8b0d8', 8, 'right'); if (m.hp > 0) { const L = B ? stIcons(m) : m.ail ? [allAils(P).find(z => z[0] === m.ail.k)].filter(Boolean) : []; if (L.length) drawIcons(c, L, x + wf - 6, y0 + 3 + lh * 2, 'right'); } const bo = B && B.bf && B.bf.get(m); if (bo && m.hp > 0) { let bx2 = x + wf - 7; for (const k of ['spd', 'mdf', 'mat', 'def', 'atk']) if (bo[k]) { const up = bo[k].n > 0, t2 = TS1(k) + (up ? '↑' : '↓'); tx(c, t2, bx2, y0 + 4 + lh, up ? '#ff9a7a' : '#7ab0ff', 8, 'right'); bx2 -= 17; } } }); }; return o; };
 
   const pickMember = async (title, o = {}) => { const i = await choose(st.party.map(m => { const s = stat(m); return { t: s.name, r: `${TM('hp')}${m.hp}/${s.hp}`, dis: o.alive && m.hp <= 0 }; }), { title, x: 4, y: 24, sel: o.sel }); return i; };
@@ -567,11 +567,12 @@ const ENG = (() => {
     for (;;) {
       const R = RES(), all = [...st.party, ...R], np = st.party.length;
       if (all.length < 2) { await message('ならびかえる なかまが いない。'); return; }
-      const lab = (m, i) => i < np ? { t: `${i + 1}. ${stat(m).name}`, r: `L${m.lv}` } : { t: `　${stat(m).name}`, r: `ひかえ L${m.lv}` };
-      const a = await choose(all.map(lab), { x: 12, y: 30, w: 216, rows: 8, title: R.length ? 'ならびかえ: 1人めを えらぶ (「ひかえ」は あずけている なかま)' : 'ならびかえ: 1人めを えらぶ' }); if (a < 0) return;
+      // 右に 能力・装備・技 (左右 / タップで きりかえ)。「控」は あずけている なかま
+      const lab = (m, i) => i < np ? `${i + 1}. ${stat(m).name}` : `控 ${stat(m).name}`;
+      const a = await pickWithStat(all, R.length ? 'ならびかえ: 1人め (控 = ひかえ)' : 'ならびかえ: 1人めを えらぶ', { labels: all.map(lab) }); if (a < 0) return;
       const ex = a >= np ? (np < PMAX(P) ? 'パーティに くわえる' : '') : (np > 1 && R.length < RMAX(P) ? 'ひかえに まわす' : '');
-      const L2 = all.map((m, i) => ({ ...lab(m, i), t: (i === a ? '★ ' : '') + lab(m, i).t }));
-      const b = await choose(ex ? [...L2, { t: '➜ ' + ex }] : L2, { x: 12, y: 30, w: 216, rows: 8, title: 'だれと いれかえる？' }); if (b < 0 || b === a) continue;
+      const L2 = all.map((m, i) => (i === a ? '★' : '') + lab(m, i));
+      const b = await pickWithStat(all, 'だれと いれかえる？', { labels: L2, extra: ex ? ['➜ ' + ex] : [], sel: a }); if (b < 0 || b === a) continue;
       if (b === all.length) { if (a >= np) st.party.push(R.splice(a - np, 1)[0]); else R.push(st.party.splice(a, 1)[0]); AU.se('ok'); continue; }
       const at = i => i < np ? [st.party, i] : [R, i - np], [la, ia] = at(a), [lb, ib] = at(b); [la[ia], lb[ib]] = [lb[ib], la[ia]]; AU.se('ok');
     }
@@ -579,7 +580,7 @@ const ENG = (() => {
   // なかまの 能力・装備・おぼえた 技を 小さな まどに 出す (酒場で えらぶ とき。左右 / タップで ページを かえる)
   const PANEL_PG = ['能力', '装備', '技'];
   const memPanel = (c, m, x, y, w, pg = 0) => {
-    if (!m) return; const s = stat(m), cl = clsOf(m), lh = 10, ROWS = 11;
+    if (!m) return; const s = stat(m), cl = clsOf(m), lh = 10, ROWS = Math.max(8, Math.min(11, Math.floor((H - y - 6 - 42) / lh)));
     let R, cols = 1;
     if (pg === 1) { const E = eqOf(m); R = slotsM(m).map((sl, i) => [sl.n || '?', IT(E[i]) ? IT(E[i]).name : 'なし']); }
     else if (pg === 2) { const K = skillsOf(m); R = K.length ? K.map(k => [k.name, k.mp ? `${k.mp}${TM('mp')}` : '']) : [['おぼえた 技は ない', '']]; if (R.length > ROWS) { cols = 2; R = R.map(r => [r[0], '']); } }
@@ -597,12 +598,18 @@ const ENG = (() => {
     return h;
   };
   // なかまを えらぶ リスト + 右に 能力 (左右で 装備・技に きりかえ)
-  const pickWithStat = async (L, title) => {
-    cx.font = FONT(10); const lw = Math.max(84, Math.min(124, Math.max(...L.map(m => mw(stat(m).name))) + 26)); let pg = 0, box = null;
-    return choose(L.map(m => ({ t: stat(m).name })), { x: 8, y: 30, w: lw, title,
-      panel: (c, i, px) => { const pw = W - px - 6, ph = memPanel(c, L[i], px, 30, pw, pg); box = [px, 30, pw, ph]; },
+  // o.labels: リストの 文字 (なければ 名前) / o.extra: 下に 足す 項目 / o.sel: はじめの カーソル
+  let panelPg = 0;
+  const pickWithStat = async (L, title, o = {}) => {
+    const lab = o.labels || L.map(m => stat(m).name), its = [...lab, ...(o.extra || [])];
+    cx.font = FONT(10); const lw = Math.max(84, Math.min(130, Math.max(...its.map(t => mw(t))) + 26)); let pg = panelPg, box = null;
+    // 下の 仲間の まどは 重なるので、えらぶ あいだ かくす
+    const hid = UI.map((u, i) => [u, i]).filter(([u]) => u.pw); hid.forEach(([u]) => rmUI(u));
+    try { return await choose(its.map(t => ({ t })), { x: 8, y: 30, w: lw, title, sel: o.sel,
+      panel: (c, i, px) => { if (!L[i]) { box = null; return; } const pw = W - px - 6, ph = memPanel(c, L[i], px, 30, pw, pg); box = [px, 30, pw, ph]; },
       panelHit: (qx, qy) => box && qx >= box[0] && qx <= box[0] + box[2] && qy >= box[1] && qy <= box[1] + box[3],
-      onLR: d => { pg = (pg + d + PANEL_PG.length) % PANEL_PG.length; } });
+      onLR: d => { pg = panelPg = (pg + d + PANEL_PG.length) % PANEL_PG.length; } }); }
+    finally { hid.forEach(([u, i]) => UI.splice(Math.min(i, UI.length), 0, u)); }
   };
   // なかまの 酒場: あずけた なかま (st.reserve) を くわえる / あずける
   const tavern = async () => {
