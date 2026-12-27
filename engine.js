@@ -507,7 +507,7 @@ const ENG = (() => {
     // たて長の 画面では 行を 高く・文字を 大きく (指で さわりやすく)
     const RH = H > H0 ? 18 : 13, FS = H > H0 ? 11 : 10, PADY = (RH - 13) / 2;
     // たて長の 画面では、上から ひらく リストの 行を ふやして 一度に たくさん 見せる
-    let mr = base; if (H > H0 && !o.up && Math.ceil(its.length / cols) > base) { const y0 = o.y != null ? o.y : 4; mr = Math.max(base, Math.min(24, Math.floor((H - y0 - (o.help ? 32 : 8) - 10) / RH))); }
+    let mr = base; if (H > H0 && !o.up && Math.ceil(its.length / cols) > base) { const y0 = o.y != null ? o.y : 4; mr = Math.max(base, Math.min(24, Math.floor((H - y0 - (o.help ? 32 : 8) - (o.resv | 0) - 10) / RH))); }
     const rows = Math.min(Math.ceil(its.length / cols), mr);
     const u = { type: 'choose', sel: Math.min(o.sel || 0, its.length - 1), off: 0 };
     cx.font = FONT(FS); const io = its.some(x => x.ic) ? 13 : 0, w = Math.min(W - 8, o.w || Math.max(...its.map(x => mw(x.t) + (x.r ? mw(x.r) + 16 : 0))) + 26 + io), h = rows * RH + 10;
@@ -520,7 +520,7 @@ const ENG = (() => {
       for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const idx = (u.off + r) * cols + q, it = its[idx]; if (!it) break; const yy = y + 5 + r * RH + PADY, xx = x + q * cw; if (u.fl && idx === u.sel && performance.now() - u.fl < 260) { c.fillStyle = 'rgba(255,230,120,0.35)'; c.fillRect(xx + 3, y + 4 + r * RH, cw - 2, RH); } const col = it.dis ? '#7a7f99' : '#ffffff'; const im = io && iconImg(it.ic, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.globalAlpha = it.dis ? 0.5 : 1; c.drawImage(im, xx + 15, yy - 1, 11, 11); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; } tx(c, it.t, xx + 16 + io, yy, col, FS); if (it.r) tx(c, it.r, xx + cw - 6, yy, col, FS, 'right'); if (idx === u.sel && (Math.floor(t * 3) % 3 || o.still)) tx(c, '▶', xx + 5, yy, '#ffffff', 9); }
       const nr = Math.ceil(its.length / cols); if (u.off > 0) tx(c, '▲', x + w / 2, y - 2, '#ffffff', 7, 'center'); if (u.off + rows < nr) tx(c, '▼', x + w / 2, y + h - 7, '#ffffff', 7, 'center');
       if (o.help && its[u.sel] && its[u.sel].h) { winBox(c, 4, H - 26, W - 8, 22); tx(c, its[u.sel].h, 12, H - 20, '#ffffff', 9); }
-      if (o.panel) o.panel(c, u.sel, x + w + 4, y);   // えらんで いる ものの くわしい 情報 (リストの 右に)
+      if (o.panel) o.panel(c, u.sel, x + w + 4, y, y + h);   // y = リストの 上 / y + h = リストの 下   // えらんで いる ものの くわしい 情報 (リストの 右に)
     };
     // タッチ: どの 行を さわったか (-2 = まどの そと)
     u.hit = (px, py) => { if (o.panelHit && o.panelHit(px, py)) return -3; if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
@@ -894,10 +894,10 @@ const ENG = (() => {
         if (k0 === 7) { await recMenu(); if (warpFlag) { warpFlag = false; break; } continue; }
         const k = k0 > 7 ? k0 - 4 : k0;
         if (k < 0) break;
-        if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, help: true, rows: 6 }); if (i < 0) break; await useItem(L[i].id); if (warpFlag) break; } if (warpFlag) { warpFlag = false; break; } }
+        if (k === 0) { for (;;) { const L = itemList(); if (!L.length) { await message('どうぐを もっていない。'); break; } const i = await choose(L, { x: 4, y: 4, w: 170, rows: 6, resv: 74, panel: (c, q, px, py, pb) => L[q] && itInfo(c, IT(L[q].id), 4, pb, Math.min(W - 8, 236), true) }); if (i < 0) break; await useItem(L[i].id); if (warpFlag) break; } if (warpFlag) { warpFlag = false; break; } }
         if (k === 1) { const mi = await pickMember('だれの わざ？'); if (mi < 0) continue; const m = st.party[mi], L = skillsOf(m), lc = spCands(m).length ? 1 : 0; if (!L.length && !lc) { await message('つかえる わざが ない。'); continue; }
           const FK = ['heal', 'healall', 'revive', 'mpheal', 'cure'];
-          const j0 = await choose([...(lc ? [{ t: '📘 わざを おぼえる', r: spOf(m) + 'SP', h: 'スキルポイントで あたらしい わざを おぼえる' }] : []), ...L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !FK.includes(s.kind) || !canUse(m, s) || m.hp <= 0, h: whyNot(m, s) }))], { x: 4, y: 4, w: 170, help: true }); if (j0 < 0) continue; if (lc && j0 === 0) { await learnMenu(m); continue; } const s = L[j0 - lc];
+          const j0 = await choose([...(lc ? [{ t: '📘 わざを おぼえる', r: spOf(m) + 'SP', h: 'スキルポイントで あたらしい わざを おぼえる' }] : []), ...L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !FK.includes(s.kind) || !canUse(m, s) || m.hp <= 0 }))], { x: 4, y: 4, w: 170, help: true, resv: 74, panel: (c, q, px, py, pb) => { const s = L[q - lc]; if (s) skInfo(c, m, s, 4, pb, Math.min(W - 8, 236), true); } }); if (j0 < 0) continue; if (lc && j0 === 0) { await learnMenu(m); continue; } const s = L[j0 - lc];
           const tg = s.kind === 'healall' || s.allP ? 0 : s.self ? st.party.indexOf(m) : await pickMember(`${s.name}を だれに？`, { alive: s.kind !== 'revive' }); if (tg < 0) continue;
           m.mp -= mpCost(m, s); if (s.hpc) m.hp = Math.max(1, m.hp - s.hpc);
           for (const x of s.kind === 'healall' ? st.party.filter(x => x.hp > 0) : s.allP ? st.party.filter(x => s.kind === 'revive' ? x.hp <= 0 : x.hp > 0) : [st.party[tg]]) { const xs = stat(x), v = skVal(s, m, x);
@@ -1112,20 +1112,22 @@ const ENG = (() => {
   // 戦闘の わざ・どうぐ: えらんで いる ものの 効果を リストの 上に 出す
   const SKK_N = { atk: '敵1体', all: '敵全体', heal: '仲間1人 回復', healall: '仲間全員 回復', cure: '状態異常を なおす', revive: '仲間1人 蘇生', mpheal: '仲間1人 MP回復', buff: '仲間1人', buffall: '仲間全員', debuff: '敵1体', debuffall: '敵全体', trans: '変身', steal: '敵1体から 盗む', summon: '召喚' };
   const SCP_N = { one: '単体', all: '全体', self: '自分', rand: 'ランダム1体' };
-  const ITK_N = { heal: 'HP回復', mp: 'MP回復', revive: '蘇生', cure: '状態異常を なおす' };
-  const infoBox = (c, x, y, w, head, right, line2, desc) => {
-    const h = desc ? 40 : 28, yy = y - h - 2; winBox(c, x, yy, w, h);
+  const ITK_N = { heal: 'HP回復', mp: 'MP回復', revive: '蘇生', cure: '状態異常を なおす', warp: 'ワープ', learn: 'わざを おぼえる', weapon: '武器', armor: '防具', shield: '盾', acc: 'アクセサリー', key: '大事なもの' };
+  // down: リストの 下に 出す (マップの メニュー)。ふつうは リストの 上
+  const infoBox = (c, x, y, w, head, right, line2, desc, down) => {
+    const h = desc ? 40 : 28, yy = down ? y + 2 : y - h - 2; winBox(c, x, yy, w, h);
     tx(c, head, x + 8, yy + 5, '#ffe680', 9); if (right) tx(c, right, x + w - 8, yy + 5, '#a8b0d8', 8, 'right');
     tx(c, line2, x + 8, yy + 17, '#8cd8ff', 8); if (desc) tx(c, desc, x + 8, yy + 28, '#ffffff', 8);
   };
-  const skInfo = (c, m, s, x, y, w) => { if (!s) return;
+  const skInfo = (c, m, s, x, y, w, down) => { if (!s) return;
     const el = elOf(s), elN = el ? (allEls(P).find(q => q[0] === el) || [0, el])[1] : '', bs = s.bst ? (s.bn < 0 || /debuff/.test(s.kind) ? `${TM(s.bst)}ダウン` : `${TM(s.bst)}アップ`) : '';
     const L2 = [SKK_N[s.kind] || '', s.scope && SCP_N[s.scope] ? SCP_N[s.scope] : '', s.power ? `威力 ${s.power}` : '', (s.hits | 0) > 1 ? `${s.hits}回` : '', elN, s.kind === 'buff' || s.kind === 'buffall' || /debuff/.test(s.kind) ? bs : ''].filter(Boolean).join(' ・ ');
     const cost = [mpCost(m, s) ? `${mpCost(m, s)}${TM('mp')}` : '', s.hpc ? `HP${s.hpc}` : ''].filter(Boolean).join(' ');
-    infoBox(c, x, y, w, s.name, cost ? `消費 ${cost}` : '', L2, canUse(m, s) ? s.desc || '' : whyNot(m, s)); };
-  const itInfo = (c, it, x, y, w) => { if (!it) return;
-    const v = it.val | 0, L2 = [it.iscope === 'all' ? '仲間全員' : '仲間1人', it.kind === 'heal' && v ? `HP ${v} 回復` : it.kind === 'mp' && v ? `MP ${v} 回復` : ITK_N[it.kind] || ''].filter(Boolean).join(' ・ ');
-    infoBox(c, x, y, w, it.name, `のこり ${st.items[it.id] || 0}`, L2, it.desc || ''); };
+    infoBox(c, x, y, w, s.name, cost ? `消費 ${cost}` : '', L2, canUse(m, s) ? s.desc || '' : whyNot(m, s), down); };
+  const itInfo = (c, it, x, y, w, down) => { if (!it) return;
+    const v = it.val | 0, use = ['heal', 'mp', 'revive', 'cure'].includes(it.kind), eqk = ['weapon', 'armor', 'shield', 'acc'].includes(it.kind);
+    const L2 = [use ? (it.iscope === 'all' ? '仲間全員' : '仲間1人') : '', it.kind === 'heal' && v ? `HP ${v} 回復` : it.kind === 'mp' && v ? `MP ${v} 回復` : ITK_N[it.kind] || '', eqk && v ? `${TM(it.st || (it.kind === 'weapon' ? 'atk' : it.kind === 'acc' ? 'spd' : 'def'))}+${v}` : '', it.wtype ? ((P.wtypes || []).find(q => q.id === it.wtype) || {}).name || '' : ''].filter(Boolean).join(' ・ ');
+    infoBox(c, x, y, w, it.name, `のこり ${st.items[it.id] || 0}`, L2, it.desc || '', down); };
   const pickEnemy = async () => {
     const al = () => B.en.map((b, i) => (b.hp > 0 ? i : -1)).filter(i => i >= 0); let L = al(); B.sel = L[0];
     try { for (;;) { const k = await key(); L = al(); let p = L.indexOf(B.sel); if (k === 'left' || k === 'up') { B.sel = L[(p + L.length - 1) % L.length]; AU.se('cursor'); } if (k === 'right' || k === 'down') { B.sel = L[(p + 1) % L.length]; AU.se('cursor'); } if (k === 'a') { AU.se('ok'); return B.sel; } if (k === 'b') { AU.se('cancel'); return -1; } } } finally { B.sel = -1; }

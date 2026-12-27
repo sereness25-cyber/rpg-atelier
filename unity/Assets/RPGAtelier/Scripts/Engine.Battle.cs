@@ -304,27 +304,31 @@ namespace RPGAtelier
         // 戦闘の わざ・どうぐ: えらんで いる ものの 効果を リストの 上に 出す (engine.js の skInfo / itInfo と 同じ)
         static readonly Dictionary<string, string> SKK_N = new Dictionary<string, string> { ["atk"] = "敵1体", ["all"] = "敵全体", ["heal"] = "仲間1人 回復", ["healall"] = "仲間全員 回復", ["cure"] = "状態異常を なおす", ["revive"] = "仲間1人 蘇生", ["mpheal"] = "仲間1人 MP回復", ["buff"] = "仲間1人", ["buffall"] = "仲間全員", ["debuff"] = "敵1体", ["debuffall"] = "敵全体", ["trans"] = "変身", ["steal"] = "敵1体から 盗む", ["summon"] = "召喚" };
         static readonly Dictionary<string, string> SCP_N = new Dictionary<string, string> { ["one"] = "単体", ["all"] = "全体", ["self"] = "自分", ["rand"] = "ランダム1体" };
-        void InfoBox(float x, float y, float w, string head, string right, string line2, string desc)
+        void InfoBox(float x, float y, float w, string head, string right, string line2, string desc, bool down = false)
         {
-            float h = desc != "" ? 40 : 28, yy = y - h - 2; Gfx.Box(x, yy, w, h);
+            float h = desc != "" ? 40 : 28, yy = down ? y + 2 : y - h - 2; Gfx.Box(x, yy, w, h);
             Tx(head, x + 8, yy + 5, "#ffe680", 9); if (right != "") Tx(right, x + w - 8, yy + 5, "#a8b0d8", 8, 2);
             Tx(line2, x + 8, yy + 17, "#8cd8ff", 8); if (desc != "") Tx(desc, x + 8, yy + 28, "#ffffff", 8);
         }
-        void SkInfo(JV m, JV s, float x, float y, float w)
+        void SkInfo(JV m, JV s, float x, float y, float w, bool down = false)
         {
             if (s == null) return; string el = ElOf(s), kind = s["kind"].S, elN = "";
             if (el != "") { var ELs = new[] { ("fire", "ほのお"), ("ice", "こおり"), ("thunder", "いなずま") }.Concat(P["els"].Items.Select(x0 => (x0["id"].S, x0["name"].S))); elN = ELs.Where(q => q.Item1 == el).Select(q => q.Item2).FirstOrDefault() ?? el; }
             bool bd = kind.StartsWith("buff") || kind.StartsWith("debuff"); string bst = s["bst"].S, bs = bst != "" ? $"{TM(bst)}{(s["bn"].I < 0 || kind.StartsWith("debuff") ? "ダウン" : "アップ")}" : "";
             var L2 = new List<string> { SKK_N.TryGetValue(kind, out var kn) ? kn : "", SCP_N.TryGetValue(s["scope"].S, out var sc) ? sc : "", s["power"].I != 0 ? $"威力 {s["power"].I}" : "", s["hits"].I > 1 ? $"{s["hits"].I}回" : "", elN, bd ? bs : "" };
             int mc = MpCost(m, s); var cost = string.Join(" ", new[] { mc > 0 ? $"{mc}{TM("mp")}" : "", s["hpc"].I > 0 ? $"HP{s["hpc"].I}" : "" }.Where(q => q != ""));
-            InfoBox(x, y, w, s["name"].S, cost != "" ? $"消費 {cost}" : "", string.Join(" ・ ", L2.Where(q => q != "")), CanUse(m, s) ? s["desc"].S : WhyNot(m, s));
+            InfoBox(x, y, w, s["name"].S, cost != "" ? $"消費 {cost}" : "", string.Join(" ・ ", L2.Where(q => q != "")), CanUse(m, s) ? s["desc"].S : WhyNot(m, s), down);
         }
-        void ItInfo(JV it, float x, float y, float w)
+        static readonly Dictionary<string, string> ITK_N = new Dictionary<string, string> { ["heal"] = "HP回復", ["mp"] = "MP回復", ["revive"] = "蘇生", ["cure"] = "状態異常を なおす", ["warp"] = "ワープ", ["learn"] = "わざを おぼえる", ["weapon"] = "武器", ["armor"] = "防具", ["shield"] = "盾", ["acc"] = "アクセサリー", ["key"] = "大事なもの" };
+        void ItInfo(JV it, float x, float y, float w, bool down = false)
         {
             if (it == null) return; string k = it["kind"].S; int v = it["val"].I;
-            string eff = k == "heal" && v != 0 ? $"HP {v} 回復" : k == "mp" && v != 0 ? $"MP {v} 回復" : k == "heal" ? "HP回復" : k == "mp" ? "MP回復" : k == "revive" ? "蘇生" : k == "cure" ? "状態異常を なおす" : "";
-            var L2 = string.Join(" ・ ", new[] { it["iscope"].S == "all" ? "仲間全員" : "仲間1人", eff }.Where(q => q != ""));
-            InfoBox(x, y, w, it["name"].S, $"のこり {st["items"][it["id"].S].I}", L2, it["desc"].S);
+            bool use = k == "heal" || k == "mp" || k == "revive" || k == "cure", eqk = k == "weapon" || k == "armor" || k == "shield" || k == "acc";
+            string eff = k == "heal" && v != 0 ? $"HP {v} 回復" : k == "mp" && v != 0 ? $"MP {v} 回復" : ITK_N.TryGetValue(k, out var kn) ? kn : "";
+            string stk = it["st"].S != "" ? it["st"].S : k == "weapon" ? "atk" : k == "acc" ? "spd" : "def";
+            string wt = it["wtype"].S != "" ? (P["wtypes"].Items.FirstOrDefault(q => q["id"].S == it["wtype"].S)?["name"].S ?? "") : "";
+            var L2 = string.Join(" ・ ", new[] { use ? (it["iscope"].S == "all" ? "仲間全員" : "仲間1人") : "", eff, eqk && v != 0 ? $"{TM(stk)}+{v}" : "", wt }.Where(q => q != ""));
+            InfoBox(x, y, w, it["name"].S, $"のこり {st["items"][it["id"].S].I}", L2, it["desc"].S, down);
         }
         static string ElOf(JV sk) { string e = sk["el"].S; if (e == "none") return ""; if (e != "") return e; string f = FxOf(sk); return f.StartsWith("x:") ? FxEl(f.Substring(2)) : f == "fire" || f == "ice" || f == "thunder" ? f : ""; }
         // 絵の エフェクト (data.js の FX_AUTO / fxEl / fxSE と おなじ)
