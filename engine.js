@@ -909,7 +909,7 @@ const ENG = (() => {
         if (k === 2) { const mi = await pickMember('だれの そうび？'); if (mi < 0) continue; const m = st.party[mi]; for (;;) { const S = slotsM(m), E = eqOf(m), s0 = stat(m);
           const sl = await choose(S.map((x, i) => ({ t: x.n || '?', r: IT(E[i]) ? IT(E[i]).name : 'なし' })), { x: 4, y: 24, w: 170, title: s0.name + ` ${TM('atk')}${s0.atk} ${TM('def')}${s0.def}`, rows: Math.min(8, S.length) }); if (sl < 0) break;
           const kind = S[sl].t, L = [{ id: '', t: 'はずす' }, ...itemList(it => slotFits(m, kind, it)).map(x => canEquip(P, { cats: catsOf(m), wts: wtsOf(m) }, m.a, IT(x.id)) ? x : { ...x, dis: true, h: `${s0.name}は そうびできない` + (IT(x.id).desc ? '　' + IT(x.id).desc : '') })]; if (IT(E[sl]) && IT(E[sl]).curse) { AU.se('buzz'); await message(`${IT(E[sl]).name}は のろわれていて はずせない！`); continue; }
-          const j = await choose(L, { x: 4, y: 24, w: 170, help: true }); if (j < 0) continue;
+          const ew = Math.min(170, W - 96), j = await choose(L, { x: 4, y: 24, w: ew, help: true, sel: Math.max(0, L.findIndex(q => q.id && q.id === E[sl])), panel: (c, q, px) => L[q] && eqPanel(c, m, sl, L[q].id, px, 24, W - px - 4, L[q].dis) }); if (j < 0) continue;
           if (E[sl]) st.items[E[sl]] = (st.items[E[sl]] || 0) + 1; E[sl] = L[j].id; if (L[j].id) st.items[L[j].id]--; if (IT(L[j].id) && IT(L[j].id).curse) { AU.se('buzz'); await message(`${s0.name}は ${IT(L[j].id).name}に のろわれてしまった！`); } else AU.se('item'); } }
         if (k === 3) { const mi = await pickMember('だれの つよさ？'); if (mi < 0) continue; const m = st.party[mi], s = stat(m), nx = expFor(m.lv + 1, m) - m.exp; const u = { draw: c => { winBox(c, 20, 14, W - 40, H - 66); const fi = s.mon ? enemyCv(s.mon, P) : faceImg(s.face || (s.spr && s.spr.startsWith('pc:') ? s.spr : ''), P); if (fi) { c.save(); c.imageSmoothingEnabled = true; c.drawImage(fi, 28, 18, 26, 26); c.restore(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.strokeRect(28, 18, 26, 26); } else drawSprite(c, s.spr, 33, 23, 0, Math.floor(t * 2), P); tx(c, s.name, 60, 26, '#ffe680', 11); tx(c, `${TM('lv')} ${m.lv}`, 140, 26); [[TM('hp'), `${m.hp} / ${s.hp}`], [TM('mp'), `${m.mp} / ${s.mp}`], [TM('atk'), s.atk], [TM('def'), s.def], [TM('mat'), s.mat], [TM('mdf'), s.mdf], [TM('spd'), s.spd], ...slotsM(m).map((x, i) => [x.n || '?', IT(eqOf(m)[i]) ? IT(eqOf(m)[i]).name : 'なし']), ...(clsOf(m) ? [['職業', clsOf(m).name]] : []), ...(spAny() ? [['SP', String(spOf(m))]] : []), ...passOf(m).map(x => ['パッシブ', x.name]), [`つぎの${TM('lv')}まで`, nx]].forEach(([a, b], i, R) => { const lh = Math.min(8.8, (H - 66 - 34) / R.length), fs = lh < 8 ? 7 : 9; tx(c, a, 30, 44 + i * lh, '#a8b0d8', fs); tx(c, String(b), W - 30, 44 + i * lh, '#ffffff', fs, 'right'); }); } }; UI.push(u); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('cancel'); }
         if (k === 4) { await saveMenu(); }
@@ -942,6 +942,15 @@ const ENG = (() => {
       else if (!r.d.length) tx(c, '= かわらない', x2, y2, '#a8b0d8', 8, al);
       else { const t = r.d.slice(0, 3).map(([k, v]) => `${k === 'hp' || k === 'mp' ? TM(k) : TS1(k)}${v > 0 ? '▲' : '▼'}${Math.abs(v)}`).join(' '); tx(c, t, x2, y2, r.d.some(([, v]) => v > 0) ? '#8cff9a' : '#ff8c8c', 8, al); }
     });
+  };
+  // そうび画面: えらんで いる 装備に かえたら 能力が どう なるか (いま → あと)
+  const eqPanel = (c, m, sl, id, x, y, w, no) => {
+    const E = eqOf(m), m2 = { ...m, eq: [...E] }; m2.eq[sl] = id; const a = stat(m), b = stat(m2), lh = 11, ks = ['atk', 'def', 'mat', 'mdf', 'spd', 'hp', 'mp'];
+    const h = 8 + 13 + ks.length * lh; winBox(c, x, y, w, h);
+    tx(c, no ? '× 装備できない' : E[sl] === id ? 'E 装備中' : 'そうびすると', x + 6, y + 5, no ? '#7a7f99' : '#ffe680', 8);
+    ks.forEach((k, i) => { const yy = y + 18 + i * lh, d = b[k] - a[k], col = no || !d ? '#ffffff' : d > 0 ? '#8cff9a' : '#ff8c8c';
+      tx(c, k === 'hp' || k === 'mp' ? TM(k) : TS1(k), x + 6, yy, '#a8b0d8', 8); tx(c, String(a[k]), x + w - 34, yy, '#ffffff', 8, 'right');
+      if (!no) { tx(c, '→', x + w - 30, yy, '#a8b0d8', 8); tx(c, String(b[k]), x + w - 6, yy, col, 8, 'right'); } });
   };
   const shop = async ids => {
     const gw = goldWin(); UI.push(gw);

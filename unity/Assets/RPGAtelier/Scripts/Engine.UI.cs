@@ -367,6 +367,20 @@ namespace RPGAtelier
             }
             finally { foreach (var q in hid) UI.Insert(Math.Min(q.i, UI.Count), q.u); }
         }
+        // そうび画面: えらんで いる 装備に かえたら 能力が どう なるか (いま → あと。engine.js の eqPanel と 同じ)
+        void EqPanel(JV m, int sl, string id, float x, float y, float w, bool no)
+        {
+            var E = EqOf(m); var m2 = m.Clone(); var E2 = EqOf(m2); while (E2.Count <= sl) E2.Add(""); E2[sl] = id ?? "";
+            Stat a = StatOf(m), b = StatOf(m2); float lh = 11; string[] ks = { "atk", "def", "mat", "mdf", "spd", "hp", "mp" };
+            float h = 8 + 13 + ks.Length * lh; Gfx.Box(x, y, w, h);
+            Tx(no ? "× 装備できない" : (sl < E.Count && E[sl].S == (id ?? "")) ? "E 装備中" : "そうびすると", x + 6, y + 5, no ? "#7a7f99" : "#ffe680", 8);
+            for (int i = 0; i < ks.Length; i++)
+            {
+                string k = ks[i]; float yy = y + 18 + i * lh; int va = StV(a, k), vb = StV(b, k), d = vb - va; string col = no || d == 0 ? "#ffffff" : d > 0 ? "#8cff9a" : "#ff8c8c";
+                Tx(k == "hp" || k == "mp" ? TM(k) : TS1(k), x + 6, yy, "#a8b0d8", 8); Tx(va.ToString(), x + w - 34, yy, "#ffffff", 8, 2);
+                if (!no) { Tx("→", x + w - 30, yy, "#a8b0d8", 8); Tx(vb.ToString(), x + w - 6, yy, col, 8, 2); }
+            }
+        }
         // ショップ: この 装備を つけたら どう かわるか (仲間ごと。engine.js の eqCmp / shopPanel と 同じ)
         static readonly string[] CMP_ST = { "hp", "mp", "atk", "def", "spd", "mat", "mdf" };
         static int StV(Stat s, string k) => k switch { "hp" => s.hp, "mp" => s.mp, "atk" => s.atk, "def" => s.def, "spd" => s.spd, "mat" => s.mat, _ => s.mdf };
@@ -1060,7 +1074,8 @@ namespace RPGAtelier
                             var L = new List<CI> { new CI { id = "", t = "はずす" } };
                             foreach (var ci in ItemList(it => SlotFits(m, kind, it))) { if (!GameData.CanEquip(CatsOf(m), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }
                             var cur = IT(E[sl].S); if (cur != null && cur["curse"].B) { AU.SE("buzz"); await Message($"{cur["name"].S}は のろわれていて はずせない！"); continue; }
-                            int j = await Choose(L, new CO { x = 4, y = 24, w = 170, help = true }); if (j < 0) continue;
+                            float ew = Math.Min(170, W - 96); int s0i = Math.Max(0, L.FindIndex(q => q.id != "" && q.id == E[sl].S));
+                            int j = await Choose(L, new CO { x = 4, y = 24, w = ew, help = true, sel = s0i, panel = (q, px) => { if (q >= 0 && q < L.Count) EqPanel(m, sl, L[q].id, px, 24, W - px - 4, L[q].dis); } }); if (j < 0) continue;
                             if (E[sl].S != "") st["items"][E[sl].S] = st["items"][E[sl].S].I + 1;
                             E[sl] = L[j].id; if (L[j].id != "") st["items"][L[j].id] = st["items"][L[j].id].I - 1;
                             var ni = IT(L[j].id); if (ni != null && ni["curse"].B) { AU.SE("buzz"); await Message($"{s.name}は {ni["name"].S}に のろわれてしまった！"); } else AU.SE("item");
