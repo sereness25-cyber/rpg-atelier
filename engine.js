@@ -520,7 +520,7 @@ const ENG = (() => {
       for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const idx = (u.off + r) * cols + q, it = its[idx]; if (!it) break; const yy = y + 5 + r * RH + PADY, xx = x + q * cw; if (u.fl && idx === u.sel && performance.now() - u.fl < 260) { c.fillStyle = 'rgba(255,230,120,0.35)'; c.fillRect(xx + 3, y + 4 + r * RH, cw - 2, RH); } const col = it.dis ? '#7a7f99' : '#ffffff'; const im = io && iconImg(it.ic, P); if (im) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.globalAlpha = it.dis ? 0.5 : 1; c.drawImage(im, xx + 15, yy - 1, 11, 11); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; } tx(c, it.t, xx + 16 + io, yy, col, FS); if (it.r) tx(c, it.r, xx + cw - 6, yy, col, FS, 'right'); if (idx === u.sel && (Math.floor(t * 3) % 3 || o.still)) tx(c, '▶', xx + 5, yy, '#ffffff', 9); }
       const nr = Math.ceil(its.length / cols); if (u.off > 0) tx(c, '▲', x + w / 2, y - 2, '#ffffff', 7, 'center'); if (u.off + rows < nr) tx(c, '▼', x + w / 2, y + h - 7, '#ffffff', 7, 'center');
       if (o.help && its[u.sel] && its[u.sel].h) { winBox(c, 4, H - 26, W - 8, 22); tx(c, its[u.sel].h, 12, H - 20, '#ffffff', 9); }
-      if (o.panel) o.panel(c, u.sel, x + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
+      if (o.panel) o.panel(c, u.sel, x + w + 4, y);   // えらんで いる ものの くわしい 情報 (リストの 右に)
     };
     // タッチ: どの 行を さわったか (-2 = まどの そと)
     u.hit = (px, py) => { if (o.panelHit && o.panelHit(px, py)) return -3; if (px < x || px > x + w || py < y || py > y + h) return -2; const r = Math.floor((py - y - 4) / RH), q = Math.floor((px - x - 2) / ((w - 4) / cols)); if (r < 0 || r >= rows) return -1; const idx = (u.off + r) * cols + Math.max(0, Math.min(cols - 1, q)); return idx < its.length ? idx : -1; };
@@ -1101,14 +1101,31 @@ const ENG = (() => {
       if (k === 0) { const tg = await pickEnemy(); if (tg >= 0) return { t: 'atk', tg }; }
       if (k === 1) {
         const L = C === 'sg' ? SKS.filter(s => (E[k0].ss || []).includes(s.id)) : SKS.filter(s => !cov.has(s.id)); if (!L.length || sealed(m)) { AU.se('buzz'); if (sealed(m)) await say(`${stat(m).name}は わざを ふうじられている！`, 500); continue; }
-        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !canUse(m, s), h: whyNot(m, s) })), { x: 4, up: true, y: H - 4, w: 182, rows: 4 }); if (j < 0) continue;
+        const j = await choose(L.map(s => ({ ic: s.icon, t: s.name, r: mpCost(m, s) + 'MP', dis: !canUse(m, s), h: whyNot(m, s) })), { x: 4, up: true, y: H - 4, w: 182, rows: 4, panel: (c, q, px, py) => skInfo(c, m, L[q], 4, py, Math.min(W - 8, 236)) }); if (j < 0) continue;
         const r = await skAct(L[j]); if (r) return r; continue;
       }
-      if (k === 2) { const L = itemList(it => ['heal', 'mp', 'revive', 'cure'].includes(it.kind) && itWhereOk(it)); if (!L.length) { AU.se('buzz'); continue; } const j = await choose(L, { x: 4, up: true, y: H - 4, w: 170, rows: 4 }); if (j < 0) continue; const tg = IT(L[j].id).iscope === 'all' ? -1 : await pickAlly(true); if (tg >= 0) return { t: 'item', id: L[j].id, tg }; continue; }
+      if (k === 2) { const L = itemList(it => ['heal', 'mp', 'revive', 'cure'].includes(it.kind) && itWhereOk(it)); if (!L.length) { AU.se('buzz'); continue; } const j = await choose(L, { x: 4, up: true, y: H - 4, w: 170, rows: 4, panel: (c, q, px, py) => L[q] && itInfo(c, IT(L[q].id), 4, py, Math.min(W - 8, 236)) }); if (j < 0) continue; const tg = IT(L[j].id).iscope === 'all' ? -1 : await pickAlly(true); if (tg >= 0) return { t: 'item', id: L[j].id, tg }; continue; }
       if (k === 3) return { t: 'guard' };
       if (k === 4) return { t: 'run' };
     }
   };
+  // 戦闘の わざ・どうぐ: えらんで いる ものの 効果を リストの 上に 出す
+  const SKK_N = { atk: '敵1体', all: '敵全体', heal: '仲間1人 回復', healall: '仲間全員 回復', cure: '状態異常を なおす', revive: '仲間1人 蘇生', mpheal: '仲間1人 MP回復', buff: '仲間1人', buffall: '仲間全員', debuff: '敵1体', debuffall: '敵全体', trans: '変身', steal: '敵1体から 盗む', summon: '召喚' };
+  const SCP_N = { one: '単体', all: '全体', self: '自分', rand: 'ランダム1体' };
+  const ITK_N = { heal: 'HP回復', mp: 'MP回復', revive: '蘇生', cure: '状態異常を なおす' };
+  const infoBox = (c, x, y, w, head, right, line2, desc) => {
+    const h = desc ? 40 : 28, yy = y - h - 2; winBox(c, x, yy, w, h);
+    tx(c, head, x + 8, yy + 5, '#ffe680', 9); if (right) tx(c, right, x + w - 8, yy + 5, '#a8b0d8', 8, 'right');
+    tx(c, line2, x + 8, yy + 17, '#8cd8ff', 8); if (desc) tx(c, desc, x + 8, yy + 28, '#ffffff', 8);
+  };
+  const skInfo = (c, m, s, x, y, w) => { if (!s) return;
+    const el = elOf(s), elN = el ? (allEls(P).find(q => q[0] === el) || [0, el])[1] : '', bs = s.bst ? (s.bn < 0 || /debuff/.test(s.kind) ? `${TM(s.bst)}ダウン` : `${TM(s.bst)}アップ`) : '';
+    const L2 = [SKK_N[s.kind] || '', s.scope && SCP_N[s.scope] ? SCP_N[s.scope] : '', s.power ? `威力 ${s.power}` : '', (s.hits | 0) > 1 ? `${s.hits}回` : '', elN, s.kind === 'buff' || s.kind === 'buffall' || /debuff/.test(s.kind) ? bs : ''].filter(Boolean).join(' ・ ');
+    const cost = [mpCost(m, s) ? `${mpCost(m, s)}${TM('mp')}` : '', s.hpc ? `HP${s.hpc}` : ''].filter(Boolean).join(' ');
+    infoBox(c, x, y, w, s.name, cost ? `消費 ${cost}` : '', L2, canUse(m, s) ? s.desc || '' : whyNot(m, s)); };
+  const itInfo = (c, it, x, y, w) => { if (!it) return;
+    const v = it.val | 0, L2 = [it.iscope === 'all' ? '仲間全員' : '仲間1人', it.kind === 'heal' && v ? `HP ${v} 回復` : it.kind === 'mp' && v ? `MP ${v} 回復` : ITK_N[it.kind] || ''].filter(Boolean).join(' ・ ');
+    infoBox(c, x, y, w, it.name, `のこり ${st.items[it.id] || 0}`, L2, it.desc || ''); };
   const pickEnemy = async () => {
     const al = () => B.en.map((b, i) => (b.hp > 0 ? i : -1)).filter(i => i >= 0); let L = al(); B.sel = L[0];
     try { for (;;) { const k = await key(); L = al(); let p = L.indexOf(B.sel); if (k === 'left' || k === 'up') { B.sel = L[(p + L.length - 1) % L.length]; AU.se('cursor'); } if (k === 'right' || k === 'down') { B.sel = L[(p + 1) % L.length]; AU.se('cursor'); } if (k === 'a') { AU.se('ok'); return B.sel; } if (k === 'b') { AU.se('cancel'); return -1; } } } finally { B.sel = -1; }

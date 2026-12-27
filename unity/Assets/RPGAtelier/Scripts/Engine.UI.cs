@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RPGAtelier
 {
     public class CI { public string t = "", r, h, id, ic; public bool dis; }
-    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; public Func<float, float, bool> panelHit; public Action<int> onLR; }
+    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; public Action<int, float, float> panel2; public Func<float, float, bool> panelHit; public Action<int> onLR; }
 
     public partial class RpgEngine
     {
@@ -132,7 +132,8 @@ namespace RPGAtelier
                 if (off > 0) Tx("▲", x0 + w / 2, y0 - 2, "#ffffff", 7, 1);
                 if (off + rows < nr) Tx("▼", x0 + w / 2, y0 + h - 7, "#ffffff", 7, 1);
                 if (o.help && sel >= 0 && sel < its.Count && !string.IsNullOrEmpty(its[sel].h)) { Gfx.Box(4, H - 26, W - 8, 22); Tx(its[sel].h, 12, H - 20, "#ffffff", 9); }
-                if (o.panel != null) o.panel(sel, x0 + w + 4);   // えらんで いる ものの くわしい 情報 (リストの 右に)
+                if (o.panel != null) o.panel(sel, x0 + w + 4);
+                if (o.panel2 != null) o.panel2(sel, x0 + w + 4, y0);   // リストの 上に 出す 情報 (y0 = リストの 上)   // えらんで いる ものの くわしい 情報 (リストの 右に)
             };
             // タッチ: どの 行を さわったか (-2 = まどの そと)
             u.hit = (px, py) => { if (o.panelHit != null && o.panelHit(px, py)) return -3; if (px < x0 || px > x0 + w || py < y0 || py > y0 + h) return -2; int r = Mathf.FloorToInt((py - y0 - 4) / RH), q = Mathf.Clamp(Mathf.FloorToInt((px - x0 - 2) / ((w - 4) / cols)), 0, cols - 1); if (r < 0 || r >= rows) return -1; int idx = (off + r) * cols + q; return idx < its.Count ? idx : -1; };

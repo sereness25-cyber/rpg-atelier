@@ -215,13 +215,13 @@ namespace RPGAtelier
                 {
                     var q0 = E[k0]; var L = C == "sg" ? SKS.Where(s => q0["ss"].Items.Any(x => x.S == s["id"].S)).ToList() : SKS.Where(s => !cov.Contains(s["id"].S)).ToList();
                     if (L.Count == 0 || Sealed(m)) { AU.SE("buzz"); if (Sealed(m)) await Message($"{StatOf(m).name}は わざを ふうじられている！"); continue; }
-                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WhyNot(m, s) }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4 });
+                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WhyNot(m, s) }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) SkInfo(m, L[q], 4, py, Math.Min(W - 8, 236)); } });
                     if (j < 0) continue; var r = await SkAct(L[j], m); if (r != null) return r; continue;
                 }
                 if (k == 2)
                 {
                     var L = ItemList(it => (it["kind"].S == "heal" || it["kind"].S == "mp" || it["kind"].S == "revive" || it["kind"].S == "cure") && ItWhereOk(it)); if (L.Count == 0) { AU.SE("buzz"); continue; }
-                    int j = await Choose(L, new CO { x = 4, up = true, y = H - 4, w = 170, rows = 4 }); if (j < 0) continue;
+                    int j = await Choose(L, new CO { x = 4, up = true, y = H - 4, w = 170, rows = 4, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, py, Math.Min(W - 8, 236)); } }); if (j < 0) continue;
                     int tg = IT(L[j].id)["iscope"].S == "all" ? -1 : await PickAlly(); if (tg >= -1) return new Act { t = "item", id = L[j].id, tg = tg }; continue;
                 }
                 if (k == 3) return new Act { t = "guard" };
@@ -301,6 +301,31 @@ namespace RPGAtelier
             return "burst";
         }
         // 属性 (engine.js の elOf / elMul と おなじ)
+        // 戦闘の わざ・どうぐ: えらんで いる ものの 効果を リストの 上に 出す (engine.js の skInfo / itInfo と 同じ)
+        static readonly Dictionary<string, string> SKK_N = new Dictionary<string, string> { ["atk"] = "敵1体", ["all"] = "敵全体", ["heal"] = "仲間1人 回復", ["healall"] = "仲間全員 回復", ["cure"] = "状態異常を なおす", ["revive"] = "仲間1人 蘇生", ["mpheal"] = "仲間1人 MP回復", ["buff"] = "仲間1人", ["buffall"] = "仲間全員", ["debuff"] = "敵1体", ["debuffall"] = "敵全体", ["trans"] = "変身", ["steal"] = "敵1体から 盗む", ["summon"] = "召喚" };
+        static readonly Dictionary<string, string> SCP_N = new Dictionary<string, string> { ["one"] = "単体", ["all"] = "全体", ["self"] = "自分", ["rand"] = "ランダム1体" };
+        void InfoBox(float x, float y, float w, string head, string right, string line2, string desc)
+        {
+            float h = desc != "" ? 40 : 28, yy = y - h - 2; Gfx.Box(x, yy, w, h);
+            Tx(head, x + 8, yy + 5, "#ffe680", 9); if (right != "") Tx(right, x + w - 8, yy + 5, "#a8b0d8", 8, 2);
+            Tx(line2, x + 8, yy + 17, "#8cd8ff", 8); if (desc != "") Tx(desc, x + 8, yy + 28, "#ffffff", 8);
+        }
+        void SkInfo(JV m, JV s, float x, float y, float w)
+        {
+            if (s == null) return; string el = ElOf(s), kind = s["kind"].S, elN = "";
+            if (el != "") { var ELs = new[] { ("fire", "ほのお"), ("ice", "こおり"), ("thunder", "いなずま") }.Concat(P["els"].Items.Select(x0 => (x0["id"].S, x0["name"].S))); elN = ELs.Where(q => q.Item1 == el).Select(q => q.Item2).FirstOrDefault() ?? el; }
+            bool bd = kind.StartsWith("buff") || kind.StartsWith("debuff"); string bst = s["bst"].S, bs = bst != "" ? $"{TM(bst)}{(s["bn"].I < 0 || kind.StartsWith("debuff") ? "ダウン" : "アップ")}" : "";
+            var L2 = new List<string> { SKK_N.TryGetValue(kind, out var kn) ? kn : "", SCP_N.TryGetValue(s["scope"].S, out var sc) ? sc : "", s["power"].I != 0 ? $"威力 {s["power"].I}" : "", s["hits"].I > 1 ? $"{s["hits"].I}回" : "", elN, bd ? bs : "" };
+            int mc = MpCost(m, s); var cost = string.Join(" ", new[] { mc > 0 ? $"{mc}{TM("mp")}" : "", s["hpc"].I > 0 ? $"HP{s["hpc"].I}" : "" }.Where(q => q != ""));
+            InfoBox(x, y, w, s["name"].S, cost != "" ? $"消費 {cost}" : "", string.Join(" ・ ", L2.Where(q => q != "")), CanUse(m, s) ? s["desc"].S : WhyNot(m, s));
+        }
+        void ItInfo(JV it, float x, float y, float w)
+        {
+            if (it == null) return; string k = it["kind"].S; int v = it["val"].I;
+            string eff = k == "heal" && v != 0 ? $"HP {v} 回復" : k == "mp" && v != 0 ? $"MP {v} 回復" : k == "heal" ? "HP回復" : k == "mp" ? "MP回復" : k == "revive" ? "蘇生" : k == "cure" ? "状態異常を なおす" : "";
+            var L2 = string.Join(" ・ ", new[] { it["iscope"].S == "all" ? "仲間全員" : "仲間1人", eff }.Where(q => q != ""));
+            InfoBox(x, y, w, it["name"].S, $"のこり {st["items"][it["id"].S].I}", L2, it["desc"].S);
+        }
         static string ElOf(JV sk) { string e = sk["el"].S; if (e == "none") return ""; if (e != "") return e; string f = FxOf(sk); return f.StartsWith("x:") ? FxEl(f.Substring(2)) : f == "fire" || f == "ice" || f == "thunder" ? f : ""; }
         // 絵の エフェクト (data.js の FX_AUTO / fxEl / fxSE と おなじ)
         static readonly Dictionary<string, string> FX_AUTO = new Dictionary<string, string> { { "slash", "slash1" }, { "fire", "fire1" }, { "ice", "ice1" }, { "thunder", "bolt1" }, { "burst", "blast3" }, { "heal", "heal1" } };
