@@ -46,7 +46,29 @@ namespace RPGAtelier
             try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(i))); File.WriteAllText(SavePath(i), st.ToJson()); }
             catch (Exception e) { Debug.LogWarning("セーブできませんでした: " + e.Message); }
         }
-        bool HasSave() { for (int i = 0; i <= NSLOT; i++) if (ReadSlot(i) != null) return true; return false; }
+        bool HasSave() { for (int i = 0; i <= NSLOT + 1; i++) if (ReadSlot(i) != null) return true; return false; }
+        // クイックセーブ (Q) / クイックロード (L): マップで 自由に うごける ときだけ。5ばんめの ファイル (「クイック」)
+        double qsT; string qsMsg = "";
+        void QsNote(string s) { qsMsg = s; qsT = Now; }
+        void Quick(string kind)
+        {
+            if (!alive || P == null || P["noQuick"].B) return; bool free = mode == "map" && !busy && UI.Count == 0 && waiters.Count == 0 && pl != null && !pl.moving;
+            if (!free) { AU.SE("buzz"); QsNote(kind == "save" ? "いまは クイックセーブ できない" : "いまは クイックロード できない"); return; }
+            if (kind == "save") { try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(4))); File.WriteAllText(SavePath(4), st.ToJson()); } catch (Exception e) { Debug.LogWarning("クイックセーブできませんでした: " + e.Message); } AU.SE("save"); QsNote("💾 クイックセーブ しました"); return; }
+            var d = ReadSlot(4); if (d == null) { AU.SE("buzz"); QsNote("クイックセーブが ありません"); return; }
+            Guard(QuickLoad(d));
+        }
+        async Task QuickLoad(JV d)
+        {
+            busy = true;
+            try
+            {
+                if (!await AskYN("クイックセーブした ところから やりなおしますか？")) return;
+                int sl = st["slot"].I; st = d; st["slot"] = sl; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj();
+                AU.SE("ok"); await FadeTo(1, 300); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 300); QsNote("📂 クイックロード しました");
+            }
+            finally { busy = false; }
+        }
         // オートセーブ (4ばんめの ファイル。「つづきから」だけで えらべる)
         double autoT;
         void AutoSave() { try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(3))); File.WriteAllText(SavePath(3), st.ToJson()); autoT = Now; } catch (Exception e) { Debug.LogWarning("オートセーブできませんでした: " + e.Message); } }
@@ -56,15 +78,16 @@ namespace RPGAtelier
         async Task<int> SlotPick(string title, bool load)
         {
             var L = new List<CI>();
-            for (int i = 0; i < NSLOT + (load && ReadSlot(3) != null ? 1 : 0); i++)
+            var IX = Enumerable.Range(0, NSLOT).ToList(); if (load && ReadSlot(3) != null) IX.Add(3); if (load && ReadSlot(4) != null) IX.Add(4);
+            foreach (int i in IX)
             {
-                string nm0 = i == 3 ? "オート" : (i + 1).ToString();
+                string nm0 = i == 3 ? "オート" : i == 4 ? "クイック" : (i + 1).ToString();
                 var d = ReadSlot(i); if (d == null) { L.Add(new CI { t = $"{nm0}:  ----  からっぽ  ----", dis = load }); continue; }
                 var m0 = d["party"].Count > 0 ? d["party"][0] : null; var a = m0 != null ? A(m0["a"].S) : null; var mp = Find(P["maps"], d["map"].S);
                 L.Add(new CI { t = $"{nm0}: {(a != null ? a["name"].S : "?")}  L{(m0 != null ? m0["lv"].I : 1)}  {(mp != null ? mp["name"].S : "")}", r = PtStr(d["pt"].D) });
             }
             int sel = st != null ? st["slot"].I : 0; if (load && ReadSlot(sel) == null) sel = Enumerable.Range(0, NSLOT).FirstOrDefault(i => ReadSlot(i) != null);
-            return await Choose(L, new CO { title = title, x = 12, y = 40, w = W - 24, sel = sel });
+            int k = await Choose(L, new CO { title = title, x = 12, y = 40, w = W - 24, sel = Math.Max(0, IX.IndexOf(sel)) }); return k < 0 ? k : IX[k];
         }
         async Task SaveMenu()
         {
@@ -99,7 +122,7 @@ namespace RPGAtelier
                 if (k == 1)
                 {
                     int si = await SlotPick("どれから はじめる？", true); var d = si >= 0 ? ReadSlot(si) : null;
-                    if (d != null) { st = d; st["slot"] = si == 3 ? 0 : si; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
+                    if (d != null) { st = d; st["slot"] = si >= 3 ? 0 : si; foreach (var key in new[] { "items", "sw", "self", "v" }) if (!st[key].IsObj) st[key] = JV.Obj(); break; }
                 }
             }
             await FadeTo(1, 400); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 400);
@@ -257,6 +280,8 @@ namespace RPGAtelier
             {
                 if (ev.keyCode == KeyCode.F9 && ev.type == EventType.KeyDown) { ev.Use(); OpenDebug(); return; }
                 if (ev.keyCode == KeyCode.C) { if (ev.type == EventType.KeyDown) ToggleFast(); ev.Use(); return; }
+                if (ev.keyCode == KeyCode.Q) { if (ev.type == EventType.KeyDown) Quick("save"); ev.Use(); return; }
+                if (ev.keyCode == KeyCode.L) { if (ev.type == EventType.KeyDown) Quick("load"); ev.Use(); return; }
                 var k = KeyName(ev.keyCode);
                 if (k != null) { if (ev.type == EventType.KeyDown) Down(k); else Up(k); ev.Use(); }
                 return;
@@ -271,7 +296,7 @@ namespace RPGAtelier
             {
                 if (mode == "map" && map != null) { DrawMap(); DrawFx(); }
                 Gfx.Blue = mode == "battle" && B != null && SIDE;
-                if (mode == "battle" && B != null) DrawBattle();
+                if (mode == "battle" && B != null) { DrawBattle(); if (B.auto) { string s0 = "🤖 オート中 (B で とめる)"; float bw = Mw(s0, 8) + 12; Gfx.Box(W - bw - 4, 22, bw, 14); Tx(s0, W - bw / 2 - 4, 25, "#8cff9a", 8, 1); } }
                 if (mode == "title") DrawTitle();
                 if (mode == "gameover") { Gfx.Rect(0, 0, W, H, Color.black); Tx("GAME OVER", W / 2, H / 2 - 12, "#ff4a4a", 20, 1); }
                 if (mode == "end")
@@ -284,6 +309,7 @@ namespace RPGAtelier
                 if (mode == "map" && map != null && st != null && MiniOn()) DrawMini();
                 if (mode == "map" && map != null && st != null && st["navi"].S != "" && UI.Count == 0) DrawNavi();
                 if (autoT > 0 && Now - autoT < 1400) Tx("💾 オートセーブ", 6, 5, "#ffffff", 8);
+                if (qsT > 0 && Now - qsT < 1600) { float bw = Mw(qsMsg, 9) + 14; Gfx.Box((W - bw) / 2, 22, bw, 16); Tx(qsMsg, W / 2, 26, "#ffffff", 9, 1); }
                 if (fast) Tx("⏩", 6, H - 14, "#ffe680", 9);
                 foreach (var u in UI.ToList()) u.draw?.Invoke();
                 if (mode == "battle" && B != null) DrawFxB();

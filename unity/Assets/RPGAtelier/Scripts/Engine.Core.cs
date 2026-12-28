@@ -128,6 +128,7 @@ namespace RPGAtelier
         /* ---------- 入力 ---------- */
         void Emit(string k)
         {
+            if (k == "b" && B != null && B.auto) { B.auto = false; AU.SE("cancel"); }   // オート戦闘は B で とめる
             if (waiters.Count > 0) { var w = waiters[0]; if (w.accept == null || w.accept(k)) { waiters.RemoveAt(0); w.tcs.TrySetResult(k); } return; }
             if (mode == "map" && !busy && UI.Count == 0) MapKey(k);
         }

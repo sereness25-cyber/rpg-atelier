@@ -206,7 +206,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="終了">✕</button><button id="playDbg" aria-label="テスト用ツール">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playMenu" aria-label="メニュー・戻る">≡</button><div id="stick"><i></i></div><div id="playHint">A=調べる・決定　B=メニュー・戻る</div></div>`;
+<button id="playX" aria-label="終了">✕</button><button id="playDbg" aria-label="テスト用ツール">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playQS" aria-label="クイックセーブ (長押しでクイックロード)">💾</button><button id="playMenu" aria-label="メニュー・戻る">≡</button><div id="stick"><i></i></div><div id="playHint">A=調べる・決定　B=メニュー・戻る</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
@@ -223,11 +223,17 @@ const PLAYER_JS = `(${(() => {
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
   window.Pad = Pad; window.showScr = window.showScr || showScr;
+  // 💾 ボタン: タップで クイックセーブ / 長押しで クイックロード
+  const qsBtn = (b, P) => { if (!b) return; b.style.display = P && P.noQuick ? 'none' : ''; let tm = null, long = false;
+    b.onpointerdown = e => { e.preventDefault(); long = false; clearTimeout(tm); tm = setTimeout(() => { long = true; ENG.quick('load'); }, 600); };
+    b.onpointerup = e => { e.preventDefault(); clearTimeout(tm); if (!long) ENG.quick('save'); };
+    b.onpointerleave = b.onpointercancel = () => clearTimeout(tm); b.oncontextmenu = e => e.preventDefault(); };
+  window.qsBtn = qsBtn;
   const gd = document.getElementById('gameData');
   if (gd) {   // 書き出したファイルのとき
     const P = JSON.parse(gd.textContent), el = document.getElementById('play');
     showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el); if (typeof padStyle === 'function') padStyle(el, P);
-    const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
+    const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn(el.querySelector('#playQS'), P);
     const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f) }); };
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
     const fh = () => document.documentElement.style.setProperty('--H', innerHeight + 'px'); addEventListener('resize', fh); fh();
@@ -239,7 +245,7 @@ const Play = {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
     showScr('play'); padStyle(el, p); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
-    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast();
+    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn($('#playQS'), p);
     requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f) }));
   },
 };

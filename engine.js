@@ -11,7 +11,8 @@ const ENG = (() => {
   const held = new Set(); let waiters = [], rep = null;
 
   /* ---------- 入力 ---------- */
-  const emit = k => { if (waiters.length) { waiters.shift()[0](k); return; } if (mode === 'map' && !busy && !UI.length) mapKey(k); };
+  const emit = k => { if (k === 'b' && B && B.auto) { B.auto = false; AU.se('cancel'); }  // オート戦闘は B で とめる
+    if (waiters.length) { waiters.shift()[0](k); return; } if (mode === 'map' && !busy && !UI.length) mapKey(k); };
   const down = k => { AU.unlock(); if (held.has(k)) return; held.add(k); emit(k); if (['up', 'down', 'left', 'right'].includes(k)) { clearTimeout(rep); rep = setTimeout(function r() { if (held.has(k) && waiters.length) emit(k); rep = setTimeout(r, 110); }, 360); } };
   const up = k => { held.delete(k); };
   // タッチ操作: さわった ところへ あるく / まどの 行を えらぶ / スワイプで 1マス / 2本指・ながおしで B
@@ -73,6 +74,9 @@ const ENG = (() => {
   const onKey = e => {
     if (!alive) return; shiftK = !!e.shiftKey; if (e.key === 'F9' && e.type === 'keydown') { e.preventDefault(); debug(); return; }
     if ((e.key === 'c' || e.key === 'C') && e.type === 'keydown' && !e.repeat) { toggleFast(); return; }
+    // クイックセーブ (Q) / クイックロード (L)
+    if ((e.key === 'q' || e.key === 'Q') && e.type === 'keydown' && !e.repeat) { quick('save'); return; }
+    if ((e.key === 'l' || e.key === 'L') && e.type === 'keydown' && !e.repeat) { quick('load'); return; }
     const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', z: 'a', Z: 'a', Enter: 'a', ' ': 'a', x: 'b', X: 'b', Escape: 'b' }[e.key];
     if (!m) return; e.preventDefault(); if (e.type === 'keydown') { if (!e.repeat) down(m); } else up(m);
   };
@@ -1055,7 +1059,7 @@ const ENG = (() => {
       G.set(ready, 0);
       if (!isE(ready)) {
         const m = ready, i = st.party.indexOf(m); m.guard = false; let a;
-        if (m.tac && m.tac !== 'manual') a = { t: 'auto' };
+        if (B.auto || (m.tac && m.tac !== 'manual')) a = { t: 'auto' };
         else { AU.se('cursor'); B.act = i; pw.hi = i; B.text = `${stat(m).name}は どうする？`; do a = await partyCmd(m, canRun); while (a === 'back'); B.act = -1; pw.hi = -1; }
         if (a.t === 'run') { await say(`${leader()}たちは にげだした！`, 500); if (dbg.run || Math.random() < 0.6) { AU.se('run'); await say('うまく にげきれた！', 700); return 'run'; } await say('しかし まわりこまれてしまった！', 800); }
         else { if (a.t === 'guard') m.guard = true; B.doer = m; if (await ailBefore(m, say)) await doAct(m, a, say); B.doer = null; }
@@ -1104,7 +1108,7 @@ const ENG = (() => {
         const acts = []; let i = 0, ran = false; const amb = B.pre === 'e' && !B.turn;
         while (!amb && i < st.party.length) {
           const m = st.party[i]; if (m.hp <= 0) { acts[i] = null; i++; continue; }
-          if (m.tac && m.tac !== 'manual') { acts[i] = { t: 'auto' }; i++; continue; }
+          if (B.auto || (m.tac && m.tac !== 'manual')) { acts[i] = { t: 'auto' }; i++; continue; }
           B.act = i; pw.hi = i; B.text = `${stat(m).name}は どうする？`;
           const a = await partyCmd(m, o.esc !== false && !o.boss);
           if (a === 'back') { let j = i - 1; while (j >= 0 && (st.party[j].hp <= 0 || (st.party[j].tac && st.party[j].tac !== 'manual'))) j--; if (j >= 0) i = j; continue; }
@@ -1149,8 +1153,10 @@ const ENG = (() => {
       if (!E.length) return { t: 'guard' };
       B.cw = Math.min(W - 70, Math.max(140, ...BL.map(s => (mw(s) + 24) * 2)));
       if (SIDE()) B.cw = Math.max(sideBox().xr - 6, ...BL.map(s => mw(s) + 26));
-      const k0 = await choose(E.map((q, i) => ({ t: BL[i], dis: q.c === 'b_run' && !canRun })), SIDE() ? { x: 4, up: true, y: H - 4, w: B.cw, cancel: true } : { x: 4, up: true, y: H - 4, w: B.cw, cols: 2, cancel: true });
+      const k0 = await choose([...E.map((q, i) => ({ t: BL[i], dis: q.c === 'b_run' && !canRun })), { t: '🤖 オート' }], SIDE() ? { x: 4, up: true, y: H - 4, w: B.cw, cancel: true } : { x: 4, up: true, y: H - 4, w: B.cw, cols: 2, cancel: true });
       if (k0 === -1) return 'back';
+      // オート戦闘: この あとは 全員 自動 (B で とめる)
+      if (k0 === E.length) { B.auto = true; AU.se('ok'); return { t: 'auto' }; }
       const C = E[k0].c, k = { b_fight: 0, b_skill: 1, b_item: 2, b_guard: 3, b_run: 4, b_stance: 5 }[C] ?? 1;
       // わざを えらんだ あとの あいて えらび
       const skAct = async s => { if (s.rand) return { t: 'skill', s, tg: -2 }; if (s.self) return { t: 'skill', s, tg: st.party.indexOf(m) }; if (s.allP) return { t: 'skill', s, tg: -1 }; if (s.kind === 'atk' || s.kind === 'debuff' || s.kind === 'steal') { const tg = await pickEnemy(); return tg >= 0 ? { t: 'skill', s, tg } : null; } if (['heal', 'cure', 'buff', 'revive', 'mpheal'].includes(s.kind)) { const tg = await pickAlly(); return tg >= 0 ? { t: 'skill', s, tg } : null; } return { t: 'skill', s, tg: -1 }; };
@@ -1420,7 +1426,7 @@ const ENG = (() => {
   const alive1 = (L, i) => (L[i] && L[i].hp > 0 ? L[i] : L.filter(x => x.hp > 0)[Math.floor(Math.random() * L.filter(x => x.hp > 0).length)]);
   // さくせんで うごく 仲間の こうどうを きめる
   const aiAct = m => {
-    const tac = m.tac, s = stat(m), ens = B.en.map((b, i) => [b, i]).filter(([b]) => b.hp > 0); if (!ens.length) return { t: 'guard' };
+    const tac = m.tac && m.tac !== 'manual' ? m.tac : 'balance', s = stat(m), ens = B.en.map((b, i) => [b, i]).filter(([b]) => b.hp > 0); if (!ens.length) return { t: 'guard' };
     const L = tac === 'save' || sealed(m) ? [] : skillsOf(m).filter(k => canUse(m, k)), al = st.party.filter(x => x.hp > 0), hurt = th => al.filter(x => x.hp < stat(x).hp * th);
     const weak = ens.reduce((a, b) => (b[0].hp < a[0].hp ? b : a))[1], rndE = ens[Math.floor(Math.random() * ens.length)][1];
     if (tac === 'heal' || tac === 'balance') {
@@ -1627,13 +1633,24 @@ const ENG = (() => {
   // セーブは 3つ まで (0ばんは まえからの 場所 = いままでの セーブも そのまま つかえる)
   const NSLOT = 3, SAVE = i => 'rpgatelier-save:' + P.id + (opts.test ? ':test' : '') + (i ? ':s' + i : '');
   const readSlot = i => { try { const d = JSON.parse(localStorage.getItem(SAVE(i))); return d && d.party ? d : null; } catch { return null; } };
+  // クイックセーブ: マップで 自由に うごける ときだけ。スロット 4 (「クイック」)
+  let qsT = 0, qsMsg = '';
+  const qsNote = s => { qsMsg = s; qsT = performance.now(); };
+  const quick = kind => {
+    if (!alive || P.noQuick) return; const free = mode === 'map' && !busy && !UI.length && !waiters.length && pl && !pl.moving;
+    if (!free) { AU.se('buzz'); qsNote(kind === 'save' ? 'いまは クイックセーブ できない' : 'いまは クイックロード できない'); return; }
+    if (kind === 'save') { try { localStorage.setItem(SAVE(4), JSON.stringify({ ...st, at: Date.now() })); } catch {} AU.se('save'); qsNote('💾 クイックセーブ しました'); return; }
+    const d = readSlot(4); if (!d) { AU.se('buzz'); qsNote('クイックセーブが ありません'); return; }
+    guard((async () => { busy = true; try { if (!(await askYN('クイックセーブした ところから やりなおしますか？'))) return; const sl = st.slot | 0; st = d; st.slot = sl; AU.se('ok'); await fadeTo(1, 300); start(st.map, st.x, st.y); await fadeTo(0, 300); qsNote('📂 クイックロード しました'); } finally { busy = false; } })());
+  };
   const save = i => { st.slot = i; st.at = Date.now(); try { localStorage.setItem(SAVE(i), JSON.stringify(st)); } catch {} };
-  const hasSave = () => [0, 1, 2, 3].some(i => readSlot(i));
+  const hasSave = () => [0, 1, 2, 3, 4].some(i => readSlot(i));
   const ptStr = s => { s = Math.floor(s || 0); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`; };
   const slotPick = async (title, load) => {
-    const L = [...Array(NSLOT + (load && readSlot(3) ? 1 : 0))].map((_, i) => { const d = readSlot(i), nm0 = i === 3 ? 'オート' : String(i + 1); if (!d) return { t: `${nm0}:  ----  からっぽ  ----`, dis: load }; const m0 = d.party[0], a = m0 && A(m0.a), mp = P.maps.find(m => m.id === d.map); return { t: `${nm0}: ${a ? a.name : '?'}  L${m0 ? m0.lv : 1}  ${mp ? mp.name : ''}`, r: ptStr(d.pt) }; });
+    const IX = [...Array(NSLOT).keys(), ...(load && readSlot(3) ? [3] : []), ...(load && readSlot(4) ? [4] : [])];
+    const L = IX.map(i => { const d = readSlot(i), nm0 = i === 3 ? 'オート' : i === 4 ? 'クイック' : String(i + 1); if (!d) return { t: `${nm0}:  ----  からっぽ  ----`, dis: load }; const m0 = d.party[0], a = m0 && A(m0.a), mp = P.maps.find(m => m.id === d.map); return { t: `${nm0}: ${a ? a.name : '?'}  L${m0 ? m0.lv : 1}  ${mp ? mp.name : ''}`, r: ptStr(d.pt) }; });
     const fs = readSlot(st && st.slot | 0) ? (st.slot | 0) : 0;
-    return choose(L, { title, x: 12, y: 40, w: W - 24, sel: load ? Math.max(0, L.findIndex((x, i) => readSlot(i) && i === fs)) : (st && st.slot) | 0 });
+    const k = await choose(L, { title, x: 12, y: 40, w: W - 24, sel: load ? Math.max(0, IX.findIndex(i => readSlot(i) && i === fs)) : (st && st.slot) | 0 }); return k < 0 ? k : IX[k];
   };
   const saveMenu = async () => { for (;;) { const i = await slotPick('どこに セーブする？'); if (i < 0) return false; if (readSlot(i) && !(await askYN(`${i + 1}ばんに うわがき しますか？`))) continue; save(i); AU.se('save'); await message(`${i + 1}ばんに セーブしました。`); return true; } };
   const newGame = () => ({ map: P.start.map, x: P.start.x, y: P.start.y, dir: 0, party: (P.party || []).slice(0, PMAX(P)).map(id => newMember(id)).filter(Boolean), items: {}, gold: P.gold || 0, sw: {}, self: {}, v: {}, steps: 0 });
@@ -1643,7 +1660,7 @@ const ENG = (() => {
       const TL = [CN('t_new'), CN('t_cont')], tw = Math.min(W - 8, Math.max(92, ...TL.map(s => mw(s) + 26)));
       const k = await choose([TL[0], { t: TL[1], dis: !hasSave() }], { x: W / 2 - tw / 2, y: H - 50, w: tw, cancel: false, sel: hasSave() ? 1 : 0 });
       if (k === 0) { st = newGame(); break; }
-      if (k === 1) { const i = await slotPick('どれから はじめる？', true); const d = i >= 0 && readSlot(i); if (d) { st = d; st.slot = i === 3 ? 0 : i; break; } }
+      if (k === 1) { const i = await slotPick('どれから はじめる？', true); const d = i >= 0 && readSlot(i); if (d) { st = d; st.slot = i >= 3 ? 0 : i; break; } }
     }
     await fadeTo(1, 400); start(st.map, st.x, st.y); await fadeTo(0, 400);
   };
@@ -1693,7 +1710,8 @@ const ENG = (() => {
   };
   // 絵の 背景: 敵の 足もとより 少し 下までを 絵で うめ、その下は 絵の いちばん 下の 色を のばす
   const drawBgImg = (c, im, R) => { const k = Math.max(W / im.width, R / im.height), dw = im.width * k, dh = im.height * k, dx = (W - dw) / 2, dy = R - dh; c.imageSmoothingEnabled = true; c.drawImage(im, dx, dy, dw, dh); c.drawImage(im, 0, im.height - 2, im.width, 2, dx, R - 0.5, dw, FH - R + 1); };
-  const drawBattle = c => {
+  const drawBattle = c => { drawBattle0(c); if (B && B.auto) { const s = '🤖 オート中 (B で とめる)'; c.font = FONT(8); const bw = mw(s) + 12; winBox(c, W - bw - 4, 22, bw, 14); tx(c, s, W - bw / 2 - 4, 25, '#8cff9a', 8, 'center'); } };
+  const drawBattle0 = c => {
     const oy = BY(), fy0 = BFY(), fy = fy0 - EUP(), go = BPORT() ? Math.max(oy, fy0 - 150) : oy - (SIDE() ? 40 : 0), g = BBG[B.bg] || BBG.field, gr = c.createLinearGradient(0, 0, 0, 110 + go); gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); c.fillStyle = gr; c.fillRect(0, 0, W, 110 + go);
     const gr2 = c.createLinearGradient(0, 0, 0, 110 + go); gr2.addColorStop(0, g[0]); gr2.addColorStop(1, g[1]); c.fillStyle = gr2; c.fillRect(0, 0, W, 100 + go); c.fillStyle = g[2]; c.fillRect(0, 96 + go, W, FH - 96 - go); c.fillStyle = g[3]; for (let i = 0; i < 7; i++) c.fillRect(0, 99 + go + i * i * 1.6, W, 1);
     if (B.bg === 'night') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) c.fillRect((i * 53) % W, (i * 31) % (90 + go), 1, 1); }
@@ -1822,6 +1840,7 @@ const ENG = (() => {
     if (mode === 'map' && map && st && miniOn()) drawMini(c);
     if (mode === 'map' && map && st && st.navi && !UI.length) drawNavi(c);
     if (autoT && performance.now() - autoT < 1400) tx(c, '💾 オートセーブ', 6, 5, '#ffffff', 8);
+    if (qsT && performance.now() - qsT < 1600) { c.font = FONT(9); const bw = mw(qsMsg) + 14; winBox(c, (W - bw) / 2, 22, bw, 16); tx(c, qsMsg, W / 2, 26, '#ffffff', 9, 'center'); }
     if (fast) tx(c, '⏩', 6, H - 14, '#ffe680', 9);
     UI.forEach(u => u.draw && u.draw(c));
     if (mode === 'battle' && B) drawFxB(c);
@@ -1921,7 +1940,7 @@ const ENG = (() => {
     },
     stop: () => { if (opts.test && !opts.battle && st && map && ['map', 'battle'].includes(mode)) { try { const q = { ...st, map: map.id, x: pl.x, y: pl.y, dir: pl.dir }; sessionStorage.setItem('rpgResume:' + P.id, JSON.stringify(q)); } catch (e) { } } alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); const w = waiters; waiters = []; w.forEach(([, ng]) => ng(QUIT)); AU.stop(); clearTimeout(rep); },
     down, up, fit, debug,
-    fast: () => toggleFast(), isFast: () => fast,
+    fast: () => toggleFast(), isFast: () => fast, quick: k => quick(k),
     _bbg: BBG, release: () => releaseAll(),
     _cam: () => [cam[0], cam[1], FH, H], _pl: () => pl, _mode: () => mode, _ui: () => UI.length,
     _run: (cmds, ev) => guard((async () => { busy = true; await run(cmds, ev ? evs.find(e => e.ev.name === ev) : null); busy = false; })()), _st: () => st, _evs: () => evs, _stat: m => stat(m), _sp: m => spOf(m), _canUse: (m, s) => canUse(m, s), _skills: m => skillsAll(m).map(s => s.id), _cls: m => clsId(m), _use: id => useItem(id), _calc: calcF, _mode: () => mode, _map: () => map, _pl: () => pl, _evs: () => evs, _B: () => B, _UI: () => UI,
