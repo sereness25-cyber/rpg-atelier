@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace RPGAtelier
 {
-    public class BO { public bool esc = true, boss, fixedLv, noJoin; public string bg, bgm, pre; public int lv; }
+    public class BO { public bool esc = true, boss, fixedLv, noJoin, noRetry; public string bg, bgm, pre; public int lv; }
 
     public partial class RpgEngine
     {
@@ -84,6 +84,7 @@ namespace RPGAtelier
         {
             int LvOf(JV e) => o.lv > 0 ? o.lv : (map != null && map["enc"]["lv"].I > 0 && !o.fixedLv ? map["enc"]["lv"].I : (int)e["lv"].Or(1));
             string prev = AU.Cur; AU.SE("enc");
+            string snap = !P["noRetry"].B && !SIM && !o.noRetry ? st.ToJson() : null; bool retry = false; PsAdd("bat");
             for (int i = 0; i < 6; i++) { flashA = i % 2 == 1 ? 0 : 0.8f; await Sleep(70); }
             flashA = 0;
             var cnt = new Dictionary<string, int>(); foreach (var id in ids) cnt[id] = (cnt.TryGetValue(id, out var c0) ? c0 : 0) + 1;
@@ -91,7 +92,7 @@ namespace RPGAtelier
             bfs.Clear(); forms.Clear(); transUsed.Clear(); sts.Clear(); foreach (var pm0 in Party) pm0["stance"] = ""; B = new BattleState { bg = string.IsNullOrEmpty(o.bg) ? "field" : o.bg, it0 = Now, itD = o.boss ? 900 : 350, boss = o.boss, join = !o.boss && !o.noJoin };
             foreach (var e0 in ids.Select(EN).Where(x => x != null))
             {
-                var e = GameData.EnemyAt(e0, LvOf(e0), P["diff"].S); string id = e["id"].S;
+                var e = GameData.EnemyAt(e0, LvOf(e0), EffDiff()); string id = e["id"].S;
                 seen[id] = (seen.TryGetValue(id, out var s0) ? s0 : 0) + 1;
                 B.en.Add(new BEn { e = e, hp = e["hp"].I, mp = e["mp"].I, name = e["name"].S + (cnt.TryGetValue(id, out var cc) && cc > 1 ? "ABCDEF"[Math.Min(5, seen[id] - 1)].ToString() : "") });
             }
@@ -161,11 +162,18 @@ namespace RPGAtelier
                     if (res == null) await FormTick(Say);
                 }
                 if (res == "win") { if (B.sum != null) await EndSum(Say); if (SIDE) { B.win = Now; B.text = ""; B.act = -1; await Sleep(1000); } await Victory(); }
-                if (res == "lose") { AU.BGM("none"); AU.SE("lose"); await Say($"{Leader()}たちは ぜんめつ してしまった…", 1800); }
+                if (res == "lose")
+                {
+                    AU.BGM("none"); AU.SE("lose"); await Say($"{Leader()}たちは ぜんめつ してしまった…", 1800);
+                    // バトルリトライ: この たたかいの はじめから やりなおせる
+                    if (snap != null) { int rk = await Choose(Items("🔄 たたかいの はじめから やりなおす", "あきらめる"), new CO { x = 8, y = H / 2 - 30, w = W - 16, cancel = false }); retry = rk == 0; }
+                }
+                if (res == "run") PsAdd("run");
             }
             finally { RmUI(pw); if (B != null && B.sum != null) { st["party"] = B.sum.saved; B.sum = null; } }
             foreach (var m in Party) m["guard"] = false;
             lastTurns = B != null ? B.turn : 0; B = null; mode = "map"; if (res != "lose") AU.BGM(prev == "battle" || prev == "boss" ? map["bgm"].S : prev);
+            if (retry) { st = JV.Parse(snap); AU.BGM(prev); return await Battle(ids, o); }
             return res;
         }
         // null = ひとつ前の人に もどる
@@ -328,7 +336,7 @@ namespace RPGAtelier
         {
             if (it == null) return; string k = it["kind"].S; int v = it["val"].I;
             bool use = k == "heal" || k == "mp" || k == "revive" || k == "cure", eqk = k == "weapon" || k == "armor" || k == "shield" || k == "acc";
-            string eff = k == "heal" && v != 0 ? $"HP {v} 回復" : k == "mp" && v != 0 ? $"MP {v} 回復" : ITK_N.TryGetValue(k, out var kn) ? kn : "";
+            string eff = k == "heal" && v != 0 ? $"HP {v} 回復" : k == "mp" && v != 0 ? $"MP {v} 回復" : k == "learn" && SK(it["lsk"].S) != null ? $"「{SK(it["lsk"].S)["name"].S}」を おぼえる" : ITK_N.TryGetValue(k, out var kn) ? kn : "";
             string stk = it["st"].S != "" ? it["st"].S : k == "weapon" ? "atk" : k == "acc" ? "spd" : "def";
             string wt = it["wtype"].S != "" ? (P["wtypes"].Items.FirstOrDefault(q => q["id"].S == it["wtype"].S)?["name"].S ?? "") : "";
             var L2 = string.Join(" ・ ", new[] { use ? (it["iscope"].S == "all" ? "仲間全員" : "仲間1人") : "", eff, eqk && v != 0 ? $"{TM(stk)}+{v}" : "", wt }.Where(q => q != ""));
@@ -610,7 +618,7 @@ namespace RPGAtelier
             var e0 = EN(f2); if (b.forms == null) b.forms = new List<string> { e["id"].S }; if (e0 == null || b.forms.Contains(e0["id"].S)) return false; b.forms.Add(e0["id"].S);
             b.dead = 0; b.fl = Now; AU.SE("magic"); flashA = 0.8f; shakeT = 0.5f;
             await say(e["f2msg"].S != "" ? e["f2msg"].S.Replace("{name}", b.name) : $"{b.name}の ようすが おかしい…！", 900);
-            var ne = GameData.EnemyAt(e0, B.lvOf != null ? B.lvOf(e0) : (int)e0["lv"].Or(1), P["diff"].S); b.px += e["exp"].I; b.pg += e["gold"].I;
+            var ne = GameData.EnemyAt(e0, B.lvOf != null ? B.lvOf(e0) : (int)e0["lv"].Or(1), EffDiff()); b.px += e["exp"].I; b.pg += e["gold"].I;
             b.e = ne; b.hp = ne["hp"].I; b.mp = ne["mp"].I; b.bk = ne["brk"].I; b.brkT = 0; b.name = ne["name"].S; b.morph = Now;
             if (!st["seen"].IsObj) st["seen"] = JV.Obj(); st["seen"][ne["id"].S] = 1; LayoutEn();
             AU.SE("enc"); flashA = 1; shakeT = 0.8f; await say($"{b.name}が すがたを あらわした！", 900); return true;
@@ -1028,7 +1036,7 @@ namespace RPGAtelier
             if (!st["book"].IsObj) st["book"] = JV.Obj(); foreach (var b in B.en) st["book"][b.e["id"].S] = st["book"][b.e["id"].S].I + 1;
             Func<string, double> up = k => 1 + Math.Max(0, Party.Where(m => m["hp"].I > 0).Select(m => TSum(m, k)).DefaultIfEmpty(0).Max()) / 100;
             int exp = (int)Round(B.en.Sum(b => b.e["exp"].I + b.px) * up("expUp")), gold = (int)Round(B.en.Sum(b => b.e["gold"].I + b.pg) * up("goldUp"));
-            st["gold"] = st["gold"].I + gold;
+            st["gold"] = st["gold"].I + gold; PsAdd("win"); PsAdd("kill", B.en.Count); PsAdd("gold", gold);
             var got = new List<(JV it, string who)>();
             void AddI(JV it, string who) { st["items"][it["id"].S] = st["items"][it["id"].S].I + 1; got.Add((it, who)); }
             foreach (var b in B.en) if (b.e["drop"].B && Rand() * 100 < b.e["rate"].D) { var it = IT(b.e["drop"].S); if (it != null) AddI(it, b.name); }

@@ -73,7 +73,7 @@ namespace RPGAtelier
             waiters.Add(w); return w.tcs.Task;
         }
         // 遊ぶ人の オプション (ゲームごとに PlayerPrefs へ 保存): ダッシュ・文字の はやさ・戦闘の はやさ・音量
-        static readonly (string k, int v)[] GO_DEF = { ("dash", 1), ("msg", 1), ("bspd", 1), ("bgm", 10), ("se", 10), ("amsg", 0) };
+        static readonly (string k, int v)[] GO_DEF = { ("dash", 1), ("msg", 1), ("bspd", 1), ("bgm", 10), ("se", 10), ("amsg", 0), ("diff", 0) };
         JV GO = JV.Obj();
         string GoKey => "RPGAtelier.opt." + P["id"].S;
         void GoLoad() { JV o = null; try { o = JV.Parse(PlayerPrefs.GetString(GoKey, "{}")); } catch { } GO = JV.Obj(); foreach (var d in GO_DEF) GO[d.k] = o != null && o.Has(d.k) && o[d.k].IsNum ? o[d.k].I : d.v; GoApply(); }
@@ -715,7 +715,7 @@ namespace RPGAtelier
                 case "move": await Transfer(c["map"].S, c["x"].I, c["y"].I, !c["dir"].IsNull && c["dir"].S != "" ? c["dir"].I : pl.dir); return null;
                 case "battle":
                     {
-                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { esc = c["sym"].B || !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), bgm = c["bgm"].S, lv = c["lv"].I, fixedLv = !c["sym"].B });
+                        var r = await Battle(c["en"].Items.Select(x => x.S).ToList(), new BO { noRetry = c["cont"].B, esc = c["sym"].B || !c["noEsc"].B, boss = c["boss"].B, noJoin = c["noJoin"].B, bg = c["bg"].Or(map["bbg"].S), bgm = c["bgm"].S, lv = c["lv"].I, fixedLv = !c["sym"].B });
                         if (r == "lose")
                         {
                             if (c["cont"].B) { foreach (var m in Party) m["hp"] = Math.Max(1, m["hp"].I); return null; }

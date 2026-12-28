@@ -491,7 +491,7 @@ namespace RPGAtelier.Tools
                 if (dt) { var so = new List<(JV, string)> { ("", "防御力") }; so.AddRange(Pairs(L("accSt")).Where(x => x.v.S != "")); PopupJV("上昇する能力値 (空欄なら防御力)", o, "st", so); if (o["st"].S != "") other = true; }
                 if (other) PopupJV("上昇する能力値", o, "st", Pairs(L("accSt")));
                 if (!other || o["st"].S != "") IntF(vl.TryGetValue(kd, out var lab) ? lab : other ? "上昇値 (マイナスも可)" : "値", o, "val", -999, 99999);
-                if (kd == "learn") { PopupJV("習得するスキル", o, "lsk", IdList("skills", "(選択)")); ChecksF("使えるキャラ (未選択なら誰でも)", o, "lskA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), ""); }
+                if (kd == "learn") { PopupJV("習得するスキル", o, "lsk", IdList("skills", "(選択)")); ChecksF("使えるキャラ (未選択なら誰でも)", o, "lskA", P["actors"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), ""); if (P["classes"].Count > 0) ChecksF("使える職業 (未選択ならどの職業でも)", o, "lskC", P["classes"].Items.Select(c => (c["id"].S, c["name"].S)).ToList(), ""); }
                 if (!eq && kd != "key") BoolF("♻️ 使ってもなくならない (何度でも使える)", o, "keep");
                 IntF("料金", o, "price", 0, 999999);
                 TextF("説明", o, "desc");
@@ -933,7 +933,9 @@ namespace RPGAtelier.Tools
                 IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("AUTO (オート戦闘。Tab キー) を使わない", P, "noAuto");
                 BoolF("MSG 会話のオート送り (M キー) を使わない", P, "noAmsg"); BoolF("LOG 会話ログ (H キー) を使わない", P, "noLog"); BoolF("メニューの「オプション」を使わない", P, "noOpt"); BoolF("ダッシュを使わない", P, "noDash");
                 BoolF("メニューの「まとめて回復」を使わない", P, "noHealAll"); BoolF("そうびの「さいきょう そうび」を使わない", P, "noBest"); BoolF("どうぐの「ならびかえ」を使わない", P, "noSort"); BoolF("ショップのまとめ買い・まとめ売りを使わない", P, "noBulk");
-                BoolF("戦闘で見つけた弱点を表示しない", P, "noWeak"); BoolF("戦闘のカーソル記憶を使わない", P, "noCurMem"); BoolF("メニューに宝箱ののこりを表示しない", P, "noChest"); BoolF("💾 セーブの確認を省く (「セーブしますか？」と上書き確認)", P, "saveFast"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
+                BoolF("戦闘で見つけた弱点を表示しない", P, "noWeak"); BoolF("戦闘のカーソル記憶を使わない", P, "noCurMem"); BoolF("メニューに宝箱ののこりを表示しない", P, "noChest"); BoolF("💾 セーブの確認を省く (「セーブしますか？」と上書き確認)", P, "saveFast");
+                BoolF("メニューの「ちず」(マップの全体図) を使わない", P, "noMapView"); BoolF("メニューの「プレイデータ」を使わない", P, "noStats"); BoolF("オプションの「むずかしさ」を使わない", P, "noDiff"); BoolF("全滅したときの「やりなおす」を使わない", P, "noRetry");
+                BoolF("新しい どうぐの NEW を表示しない", P, "noNew"); BoolF("よんだ会話のスキップ (Ctrl キー・MSG 長押し) を使わない", P, "noSkip"); BoolF("ショップの「いらないものを うる」を使わない", P, "noJunk"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
                 EditorGUILayout.LabelField("ステータス名 (空欄なら標準の名前)", EditorStyles.miniBoldLabel);
                 if (!P["terms"].IsObj) P["terms"] = JV.Obj();
                 foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "攻撃力"), ("def", "防御力"), ("spd", "素早さ"), ("mat", "魔力"), ("mdf", "魔力防御"), ("lv", "レベル"), ("exp", "経験値"), ("gold", "通貨の単位 (G)") }) TextF(tn, P["terms"], tk);
