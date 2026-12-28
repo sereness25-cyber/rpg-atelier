@@ -1714,7 +1714,7 @@ const ENG = (() => {
           tx(c, r.up && k >= 0.6 ? `${TM('lv')} ${r.lv0} → ${r.m.lv}` : `${TM('lv')} ${r.lv0}`, x0 + 88, yy, r.up && k >= 0.6 ? '#ffe680' : '#a8b0d8', 8);
           const f = r.up ? (k < 0.6 ? r.f0 + (1 - r.f0) * k / 0.6 : r.f1 * (k - 0.6) / 0.4) : r.f0 + (r.f1 - r.f0) * k, bx = x0 + 10, by = yy + (n > 4 ? 10 : 11), bw = 70;
           c.fillStyle = '#18161f'; c.fillRect(bx - 1, by - 1, bw + 2, 5); c.fillStyle = '#3a3f6a'; c.fillRect(bx, by, bw, 3); c.fillStyle = r.dead ? '#806060' : '#6ac8ff'; c.fillRect(bx, by, bw * f, 3);
-          if (r.up && done) { if (Math.floor(t * 3) % 3) tx(c, 'LEVEL UP!', x0 + ww - 10, yy, '#ffe680', 8, 'right'); if (n <= 4) tx(c, r.up, x0 + ww - 10, yy + 9, '#a0ffa0', 7, 'right'); }
+          if (r.up && done) { if (Math.floor(t * 3) % 3) tx(c, 'LEVEL UP!', x0 + ww - 10, yy, '#ffe680', 8, 'right'); if (n <= 4 && P.noLvDetail) tx(c, r.up, x0 + ww - 10, yy + 9, '#a0ffa0', 7, 'right'); }
         });
         if (k >= 1 && Math.floor(t * 2) % 2) tx(c, 'A ▶', x0 + ww - 10, y0 + hh - 11, '#a8b0d8', 7, 'right');
       } };

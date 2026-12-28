@@ -1106,7 +1106,7 @@ namespace RPGAtelier
                             Tx(hasUp && k >= 0.6f ? $"{TM("lv")} {r.lv0} → {r.m["lv"].I}" : $"{TM("lv")} {r.lv0}", x0 + 88, yy, hasUp && k >= 0.6f ? "#ffe680" : "#a8b0d8", 8);
                             double f = hasUp ? (k < 0.6f ? r.f0 + (1 - r.f0) * k / 0.6 : r.f1 * (k - 0.6) / 0.4) : r.f0 + (r.f1 - r.f0) * k; float bx = x0 + 10, by = yy + (n > 4 ? 10 : 11), bw = 70;
                             Gfx.Rect(bx - 1, by - 1, bw + 2, 5, "#18161f"); Gfx.Rect(bx, by, bw, 3, "#3a3f6a"); Gfx.Rect(bx, by, bw * (float)f, 3, r.dead ? "#806060" : "#6ac8ff");
-                            if (hasUp && done) { if (Mathf.FloorToInt(t * 3) % 3 != 0) Tx("LEVEL UP!", x0 + ww - 10, yy, "#ffe680", 8, 2); if (n <= 4) Tx(r.up, x0 + ww - 10, yy + 9, "#a0ffa0", 7, 2); }
+                            if (hasUp && done) { if (Mathf.FloorToInt(t * 3) % 3 != 0) Tx("LEVEL UP!", x0 + ww - 10, yy, "#ffe680", 8, 2); if (n <= 4 && P["noLvDetail"].B) Tx(r.up, x0 + ww - 10, yy + 9, "#a0ffa0", 7, 2); }
                         }
                         if (k >= 1 && Mathf.FloorToInt(t * 2) % 2 == 1) Tx("A ▶", x0 + ww - 10, y0 + hh - 11, "#a8b0d8", 7, 2);
                     }
