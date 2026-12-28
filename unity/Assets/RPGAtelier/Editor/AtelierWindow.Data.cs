@@ -930,7 +930,7 @@ namespace RPGAtelier.Tools
             {
                 EditorGUILayout.LabelField("ウィンドウのデザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
                 PopupJV("ウィンドウの色", P, "winTheme", new List<(JV, string)> { ("", "紺 (標準)"), ("black", "黒"), ("wood", "木"), ("pink", "ピンク"), ("green", "緑"), ("sky", "空色"), ("gold", "金の縁取り") });
-                IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
+                IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("AUTO (オート戦闘。Tab キー) を使わない", P, "noAuto"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
                 EditorGUILayout.LabelField("ステータス名 (空欄なら標準の名前)", EditorStyles.miniBoldLabel);
                 if (!P["terms"].IsObj) P["terms"] = JV.Obj();
                 foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "攻撃力"), ("def", "防御力"), ("spd", "素早さ"), ("mat", "魔力"), ("mdf", "魔力防御"), ("lv", "レベル"), ("exp", "経験値"), ("gold", "通貨の単位 (G)") }) TextF(tn, P["terms"], tk);

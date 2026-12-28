@@ -41,7 +41,7 @@ namespace RPGAtelier
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
         class Summon { public JV m, saved; public int t, tn; public string name; }
-        class BattleState { public bool auto; public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; public Dictionary<object, double> atb; public object doer; public double win; }
+        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; public Dictionary<object, double> atb; public object doer; public double win; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -122,7 +122,7 @@ namespace RPGAtelier
                     while (!amb && i < Party.Count)
                     {
                         var m = Party[i]; if (m["hp"].I <= 0) { acts[i] = null; i++; continue; }
-                        if (B.auto || IsAuto(m)) { acts[i] = new Act { t = "auto" }; i++; continue; }
+                        if (autoBat || IsAuto(m)) { acts[i] = new Act { t = "auto" }; i++; continue; }
                         B.act = i; pw.hi = i; B.text = $"{StatOf(m).name}は どうする？";
                         var a = await PartyCmd(m, o.esc && !o.boss);
                         if (a == null) { int j = i - 1; while (j >= 0 && (Party[j]["hp"].I <= 0 || IsAuto(Party[j]))) j--; if (j >= 0) i = j; continue; }
@@ -183,7 +183,7 @@ namespace RPGAtelier
         async Task<Act> PartyCmd(JV m, bool canRun)
         {
             for (;;)
-            {
+            { if (autoBat) return new Act { t = "auto" };
                 var SL = StcList(m); var SKS = SkillsOf(m); var RAW = A(m["a"].S)?["bcmd"].Items.Where(q => q["c"].S != "").ToList() ?? new List<JV>();
                 if (RAW.Count == 0) { var cl = ClsOf(m); if (cl != null) RAW = cl["bcmd"].Items.Where(q => q["c"].S != "").ToList(); }
                 if (RAW.Count == 0) RAW = new[] { "b_fight", "b_skill", "b_item", "b_guard", "b_run", "b_stance" }.Select(c => { var q = JV.Obj(); q["c"] = c; return q; }).ToList();
@@ -192,12 +192,9 @@ namespace RPGAtelier
                 var cov = new HashSet<string>(); foreach (var q in E) { if (q["c"].S == "sk") cov.Add(q["s"].S); if (q["c"].S == "sg") foreach (var x in q["ss"].Items) cov.Add(x.S); }
                 var BL = E.Select(q => q["n"].S.Trim() != "" ? q["n"].S.Trim() : q["c"].S == "sk" ? SKS.First(s => s["id"].S == q["s"].S)["name"].S : q["c"].S == "sg" ? "わざ" : CN(q["c"].S)).ToArray();
                 var cmds = Items(BL); for (int ci = 0; ci < E.Count; ci++) if (E[ci]["c"].S == "b_run") cmds[ci].dis = !canRun;
-                cmds.Add(new CI { t = "🤖 オート" });
                 B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); if (SIDE) B.cw = Math.Max(SideBox().xr - 6, CW(BL, 26));
                 int k0 = await Choose(cmds, SIDE ? new CO { x = 4, up = true, y = H - 4, w = B.cw, cancel = true } : new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
-                if (k0 == -1) return null;
-                // オート戦闘: この あとは 全員 自動 (B で とめる)
-                if (k0 == E.Count) { B.auto = true; AU.SE("ok"); return new Act { t = "auto" }; }
+                if (k0 == -1) return autoBat ? new Act { t = "auto" } : null;   // AUTO で オートに なったら その 人から 自動
                 string C = E[k0]["c"].S; int k = C == "b_fight" ? 0 : C == "b_item" ? 2 : C == "b_guard" ? 3 : C == "b_run" ? 4 : C == "b_stance" ? 5 : 1;
                 if (C == "sk")
                 {
@@ -528,7 +525,7 @@ namespace RPGAtelier
                 if (ready is JV m)
                 {
                     int i = Party.IndexOf(m); m["guard"] = false; Act a;
-                    if (B.auto || IsAuto(m)) a = new Act { t = "auto" };
+                    if (autoBat || IsAuto(m)) a = new Act { t = "auto" };
                     else { AU.SE("cursor"); B.act = i; pw.hi = i; B.text = $"{StatOf(m).name}は どうする？"; do a = await PartyCmd(m, canRun); while (a == null); B.act = -1; pw.hi = -1; }
                     if (a.t == "run") { await say($"{Leader()}たちは にげだした！", 500); if (dbgRun || Rand() < 0.6) { AU.SE("run"); await say("うまく にげきれた！", 700); return "run"; } await say("しかし まわりこまれてしまった！", 800); }
                     else { if (a.t == "guard") m["guard"] = true; B.doer = m; if (await AilBefore(m, say)) await DoAct(m, a, say); B.doer = null; }
@@ -716,6 +713,14 @@ namespace RPGAtelier
         }
         // さくせん (engine.js の TACS / aiAct と おなじ)
         public static readonly string[][] TACS = { new[] { "manual", "めいれいする", "じぶんで コマンドを えらぶ" }, new[] { "attack", "どんどん せめる", "つよい わざで こうげき" }, new[] { "balance", "バランスよく", "こうげきも かいふくも" }, new[] { "heal", "かいふく だいじ", "みんなの HPを まもる" }, new[] { "save", "MPを せつやく", "わざを つかわない" } };
+        // オート戦闘: Tab キーで オン・オフ。オンの あいだは 全員 自動で たたかう (B で とめる)
+        bool autoBat;
+        void SetAuto(bool f)
+        {
+            autoBat = f; AU.SE(f ? "ok" : "cancel");
+            if (f && B != null && mode == "battle" && waiters.Count > 0) { var w = waiters[0]; waiters.RemoveAt(0); w.tcs.TrySetResult("b"); }
+        }
+        void ToggleAuto() { if (P == null || P["noAuto"].B) return; SetAuto(!autoBat); }
         static bool IsAuto(JV m) => m["tac"].S != "" && m["tac"].S != "manual";
         Act AiAct(JV m)
         {

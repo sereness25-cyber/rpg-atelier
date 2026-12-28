@@ -14,7 +14,7 @@ namespace RPGAtelier
         /// <summary>atMap を わたすと タイトルを とばして その場所から はじめる (テストプレイ)</summary>
         public void StartGame(GameData g, string atMap = null, int ax = 0, int ay = 0)
         {
-            G = g; icG = g; P = g.P; NormScope(); GoLoad(); alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
+            G = g; icG = g; P = g.P; NormScope(); GoLoad(); autoBat = false; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
             battleOnly = false;
             if (Application.isMobilePlatform) Screen.orientation = P["orient"].S == "port" ? ScreenOrientation.Portrait : P["orient"].S == "land" ? ScreenOrientation.LandscapeLeft : ScreenOrientation.AutoRotation;
             if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
@@ -280,6 +280,7 @@ namespace RPGAtelier
             {
                 if (ev.keyCode == KeyCode.F9 && ev.type == EventType.KeyDown) { ev.Use(); OpenDebug(); return; }
                 if (ev.keyCode == KeyCode.C) { if (ev.type == EventType.KeyDown) ToggleFast(); ev.Use(); return; }
+                if (ev.keyCode == KeyCode.Tab) { if (ev.type == EventType.KeyDown) ToggleAuto(); ev.Use(); return; }
                 if (ev.keyCode == KeyCode.Q) { if (ev.type == EventType.KeyDown) Quick("save"); ev.Use(); return; }
                 if (ev.keyCode == KeyCode.L) { if (ev.type == EventType.KeyDown) Quick("load"); ev.Use(); return; }
                 var k = KeyName(ev.keyCode);
@@ -296,7 +297,7 @@ namespace RPGAtelier
             {
                 if (mode == "map" && map != null) { DrawMap(); DrawFx(); }
                 Gfx.Blue = mode == "battle" && B != null && SIDE;
-                if (mode == "battle" && B != null) { DrawBattle(); if (B.auto) { string s0 = "🤖 オート中 (B で とめる)"; float bw = Mw(s0, 8) + 12; Gfx.Box(W - bw - 4, 22, bw, 14); Tx(s0, W - bw / 2 - 4, 25, "#8cff9a", 8, 1); } }
+                if (mode == "battle" && B != null) { DrawBattle(); if (autoBat) { string s0 = "AUTO (B で とめる)"; float bw = Mw(s0, 8) + 12; Gfx.Box(W - bw - 4, 22, bw, 14); Tx(s0, W - bw / 2 - 4, 25, "#8cff9a", 8, 1); } }
                 if (mode == "title") DrawTitle();
                 if (mode == "gameover") { Gfx.Rect(0, 0, W, H, Color.black); Tx("GAME OVER", W / 2, H / 2 - 12, "#ff4a4a", 20, 1); }
                 if (mode == "end")
