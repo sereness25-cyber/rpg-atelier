@@ -250,7 +250,7 @@ const TERMS = [['hp', 'HP'], ['mp', 'MP'], ['atk', 'こうげき'], ['def', 'ぼ
 // キャラごとの 戦闘コマンド (actor.bcmd)
 const BCMD_DEF = ['b_fight', 'b_skill', 'b_item', 'b_guard', 'b_run', 'b_stance'];
 const BCMD_C = [['b_fight', 'たたかう'], ['b_skill', 'わざ (ぜんぶ)'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['b_stance', 'かまえ'], ['sk', 'ひとつの わざ'], ['sg', 'わざの グループ']];
-const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['m_item', 'どうぐ'], ['m_skill', 'わざ'], ['m_equip', 'そうび'], ['m_status', 'つよさ'], ['m_order', 'ならびかえ'], ['m_tac', 'さくせん'], ['m_quest', 'クエスト'], ['m_rec', 'きろく'], ['m_save', 'セーブ'], ['m_title', 'タイトルへ'], ['b_stance', 'かまえ'], ['t_new', 'はじめから'], ['t_cont', 'つづきから']];
+const CMDN = [['b_fight', 'たたかう'], ['b_skill', 'わざ'], ['b_item', 'どうぐ'], ['b_guard', 'ぼうぎょ'], ['b_run', 'にげる'], ['m_item', 'どうぐ'], ['m_skill', 'わざ'], ['m_equip', 'そうび'], ['m_status', 'つよさ'], ['m_order', 'ならびかえ'], ['m_tac', 'さくせん'], ['m_quest', 'クエスト'], ['m_rec', 'きろく'], ['m_opt', 'オプション'], ['m_heal', 'まとめて回復'], ['m_save', 'セーブ'], ['m_title', 'タイトルへ'], ['b_stance', 'かまえ'], ['t_new', 'はじめから'], ['t_cont', 'つづきから']];
 // まどの デザイン: [なかの 色 (r,g,b), ふちの 色]
 const WTHEMES = [['blue', 'こい青 (いつもの)'], ['black', 'くろ'], ['wood', '木'], ['pink', 'ピンク'], ['green', 'みどり'], ['sky', 'そら色'], ['gold', '金の ふち']];
 const WTC = { blue: ['8,12,40', '#ffffff'], black: ['12,12,14', '#d8d8d8'], wood: ['72,44,22', '#f0c890'], pink: ['96,32,74', '#ffc8e4'], green: ['14,52,32', '#b8f0c0'], sky: ['22,72,132', '#e6f6ff'], gold: ['22,16,42', '#ffd860'] };

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace RPGAtelier
 {
     public class CI { public string t = "", r, h, id, ic; public bool dis; }
-    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; public Action<int, float, float> panel2; public Action<int, float> panelB; public float resv; public Func<float, float, bool> panelHit; public Action<int> onLR; }
+    public class CO { public int cols = 1, rows = 7, sel; public float? x, y, w; public bool alignR, up, cancel = true, help, still; public string title; public Action<int, float> panel; public Action<int, float, float> panel2; public Action<int, float> panelB; public float resv; public Func<float, float, bool> panelHit; public Action<int, int> onLR; }
 
     public partial class RpgEngine
     {
@@ -76,7 +76,7 @@ namespace RPGAtelier
                 float y = H - 54; Gfx.Box(4, y, W - 8, 50);
                 if (!string.IsNullOrEmpty(u.name)) { float w = Gfx.Measure(u.name, 9) + 12; Gfx.Box(8, y - 15, w, 16); Tx(u.name, 14, y - 12, "#ffe680", 9); }
                 var p = u.pg < u.pages.Count ? u.pages[u.pg] : new List<string>(); int all = p.Sum(l => l.Length);
-                int n = u.full ? 1000000000 : (int)Math.Floor((Now - u.t0) / (fast ? 7 : 28));
+                int n = u.full || GO["msg"].I == 3 ? 1000000000 : (int)Math.Floor((Now - u.t0) / (fast ? 7 : GO["msg"].I == 0 ? 48 : GO["msg"].I == 2 ? 12 : 28));
                 if (n >= all) u.full = true;
                 if (!string.IsNullOrEmpty(u.emote)) { if (u.fi != null) DrawEmote(u.emote, 36, y - 6); else DrawEmote(u.emote, W - 34, y - 20); }
                 float ox = u.fi != null ? 58 : 12;
@@ -147,7 +147,7 @@ namespace RPGAtelier
                     var k = await Key(); int n = its.Count, rowsAll = (int)Math.Ceiling(n / (double)cols);
                     if (k == "up") { sel = cols > 1 ? (sel - cols + n * cols) % (rowsAll * cols) : (sel + n - 1) % n; if (sel >= n) sel = n - 1; AU.SE("cursor"); }
                     else if (k == "down") { sel = cols > 1 ? (sel + cols) % (rowsAll * cols) : (sel + 1) % n; if (sel >= n) sel = cols > 1 ? sel % cols : 0; AU.SE("cursor"); }
-                    else if (o.onLR != null && (k == "left" || k == "right")) { o.onLR(k == "left" ? -1 : 1); AU.SE("cursor"); }
+                    else if (o.onLR != null && (k == "left" || k == "right")) { o.onLR(k == "left" ? -1 : 1, sel); AU.SE("cursor"); }
                     else if (cols > 1 && (k == "left" || k == "right")) { sel = k == "left" ? (sel + n - 1) % n : (sel + 1) % n; AU.SE("cursor"); }
                     else if (k == "a") { if (its[sel].dis) { AU.SE("buzz"); continue; } AU.SE("ok"); return sel; }
                     else if (k == "b" && o.cancel) { AU.SE("cancel"); return -1; }
@@ -198,7 +198,7 @@ namespace RPGAtelier
         static readonly Dictionary<string, string> TDEF = new Dictionary<string, string> { ["hp"] = "HP", ["mp"] = "MP", ["atk"] = "こうげき", ["def"] = "ぼうぎょ", ["spd"] = "すばやさ", ["mat"] = "魔力", ["mdf"] = "魔力防御", ["lv"] = "レベル", ["exp"] = "けいけんち", ["gold"] = "G" };
         string TM(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c : TDEF[k]; }
         string TS1(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c.Substring(0, 1) : k == "atk" ? "攻" : k == "def" ? "守" : k == "spd" ? "速" : k == "mat" ? "魔" : k == "mdf" ? "魔守" : "L"; }
-        static readonly Dictionary<string, string> CDEF = new Dictionary<string, string> { ["b_fight"] = "たたかう", ["b_skill"] = "わざ", ["b_item"] = "どうぐ", ["b_guard"] = "ぼうぎょ", ["b_run"] = "にげる", ["m_item"] = "どうぐ", ["m_skill"] = "わざ", ["m_equip"] = "そうび", ["m_status"] = "つよさ", ["m_order"] = "ならびかえ", ["m_tac"] = "さくせん", ["m_quest"] = "クエスト", ["m_rec"] = "きろく", ["m_save"] = "セーブ", ["m_title"] = "タイトルへ", ["b_stance"] = "かまえ", ["t_new"] = "はじめから", ["t_cont"] = "つづきから" };
+        static readonly Dictionary<string, string> CDEF = new Dictionary<string, string> { ["b_fight"] = "たたかう", ["b_skill"] = "わざ", ["b_item"] = "どうぐ", ["b_guard"] = "ぼうぎょ", ["b_run"] = "にげる", ["m_item"] = "どうぐ", ["m_skill"] = "わざ", ["m_equip"] = "そうび", ["m_status"] = "つよさ", ["m_order"] = "ならびかえ", ["m_tac"] = "さくせん", ["m_quest"] = "クエスト", ["m_rec"] = "きろく", ["m_opt"] = "オプション", ["m_heal"] = "まとめて回復", ["m_save"] = "セーブ", ["m_title"] = "タイトルへ", ["b_stance"] = "かまえ", ["t_new"] = "はじめから", ["t_cont"] = "つづきから" };
         string CN(string k) { var c = P["cmdN"][k].S.Trim(); return c != "" ? c : CDEF[k]; }
         float CW(IEnumerable<string> L, float pad) => L.Max(s => Gfx.Measure(s, 10)) + pad;
         string GN() { var c = P["terms"]["gold"].S.Trim(); return c != "" ? c : "ゴールド"; }
@@ -295,7 +295,11 @@ namespace RPGAtelier
         List<CI> ItemList(Func<JV, bool> filt = null)
         {
             var r = new List<CI>();
-            foreach (var kv in st["items"].Pairs)
+            var KV = st["items"].Pairs.ToList(); string so = st["isort"].S;
+            // どうぐの ならび: get = 手に入れた じゅん / kind = 種類じゅん / name = 名前じゅん
+            if (so == "kind") { var pi = P["items"].Items.Select((x, i) => (x["id"].S, i)).GroupBy(q => q.Item1).ToDictionary(g => g.Key, g => g.First().i); int Ko(string id) { var it0 = IT(id); int k = it0 == null ? -1 : Array.IndexOf(IK_ORD, it0["kind"].S); return k < 0 ? 99 : k; } KV = KV.OrderBy(q => Ko(q.Key)).ThenBy(q => pi.TryGetValue(q.Key, out var ix) ? ix : 9999).ToList(); }
+            else if (so == "name") KV = KV.OrderBy(q => IT(q.Key)?["name"].S ?? "", StringComparer.Ordinal).ToList();
+            foreach (var kv in KV)
             {
                 var it = IT(kv.Key); if (kv.Value.I <= 0 || it == null || (filt != null && !filt(it))) continue;
                 r.Add(new CI { id = kv.Key, ic = it["icon"].S, t = it["name"].S, r = "×" + kv.Value.I, h = it["desc"].S });
@@ -364,7 +368,7 @@ namespace RPGAtelier
                 x = 8, y = 30, w = lw, title = title, sel = sel0,
                 panel = (i, px) => { if (i < 0 || i >= L.Count) { bh = 0; return; } bw = W - px - 6; bx = px; by = 30; bh = MemPanel(L[i], px, 30, bw, pg); },
                 panelHit = (qx, qy) => bh > 0 && qx >= bx && qx <= bx + bw && qy >= by && qy <= by + bh,
-                onLR = d => { pg = panelPg = (pg + d + PANEL_PG.Length) % PANEL_PG.Length; }
+                onLR = (d, _) => { pg = panelPg = (pg + d + PANEL_PG.Length) % PANEL_PG.Length; }
             });
             }
             finally { foreach (var q in hid) UI.Insert(Math.Min(q.i, UI.Count), q.u); }
@@ -414,6 +418,81 @@ namespace RPGAtelier
                 else if (r.d.Count == 0) Tx("= かわらない", x2, y2, "#a8b0d8", 8, al);
                 else Tx(string.Join(" ", r.d.Take(3).Select(q => $"{(q.k == "hp" || q.k == "mp" ? TM(q.k) : TS1(q.k))}{(q.v > 0 ? "▲" : "▼")}{Math.Abs(q.v)}")), x2, y2, r.d.Any(q => q.v > 0) ? "#8cff9a" : "#ff8c8c", 8, al);
             }
+        }
+        // ---- 便利機能 (engine.js と 同じ): オプション・まとめて回復・さいきょう そうび・どうぐの ならび・目的地ナビ ----
+        static readonly (string k, string n)[] ISORT = { ("get", "手に入れた順"), ("kind", "種類順"), ("name", "名前順") };
+        static readonly string[] IK_ORD = { "heal", "mp", "revive", "cure", "warp", "learn", "weapon", "shield", "armor", "acc", "key" };
+        async Task OptMenu()
+        {
+            var R = new (string k, string n, string[] v, string h)[] { ("dash", "ダッシュ", new[] { "オフ", "オン" }, "オンで 速く 歩く (Shift を おす あいだは 反対)"), ("msg", "文字の はやさ", new[] { "おそい", "ふつう", "はやい", "いっしゅん" }, null), ("bspd", "戦闘の はやさ", new[] { "ふつう", "はやい", "とても はやい" }, null), ("bgm", "BGM", null, null), ("se", "効果音", null, null) };
+            string Lab(int i) { int v = GO[R[i].k].I; return R[i].v != null ? R[i].v[Mathf.Clamp(v, 0, R[i].v.Length - 1)] : new string('■', v) + new string('□', 10 - v) + " " + v; }
+            var its = R.Select((r, i) => new CI { t = r.n, r = Lab(i), h = r.h ?? "左右で かえる" }).ToList(); its.Add(new CI { t = "はじめに もどす", h = "オプションを さいしょの 設定に もどす" }); its.Add(new CI { t = "とじる" });
+            void Set(int i, int d) { if (i < 0 || i >= R.Length) return; int n = R[i].v != null ? R[i].v.Length : 11; GO[R[i].k] = (GO[R[i].k].I + d + n) % n; its[i].r = Lab(i); GoSave(); if (R[i].k == "se") AU.SE("ok"); }
+            int sel = 0;
+            for (;;)
+            {
+                int i = await Choose(its, new CO { x = 8, y = 30, w = Math.Min(W - 16, 232), title = "オプション", sel = sel, help = true, onLR = (d, q) => Set(q, d) }); if (i < 0 || i == its.Count - 1) break; sel = i;
+                if (i == R.Length) { GoReset(); for (int j = 0; j < R.Length; j++) its[j].r = Lab(j); continue; }
+                Set(i, 1);
+            }
+        }
+        float EqScore(JV x) { var s = StatOf(x); return s.atk + s.def + s.mat + s.mdf + s.spd + (s.hp + s.mp) / 5f; }
+        int BestEquip(JV m)
+        {
+            var S = SlotsM(m); var E = EqOf(m); int ch = 0;
+            for (int i = 0; i < S.Count; i++)
+            {
+                while (E.Count <= i) E.Add(""); var cur = IT(E[i].S); if (cur != null && cur["curse"].B) continue;
+                var Cs = st["items"].Pairs.Where(kv => kv.Key != E[i].S && kv.Value.I > 0 && IT(kv.Key) != null && !IT(kv.Key)["curse"].B && SlotFits(m, S[i].t, IT(kv.Key)) && GameData.CanEquip(CatsOf(m), m["a"].S, IT(kv.Key))).Select(kv => kv.Key).ToList();
+                string best = E[i].S; float bs = EqScore(m) + 1e-4f;
+                foreach (var id in Cs) { var m2 = m.Clone(); var E2 = EqOf(m2); while (E2.Count <= i) E2.Add(""); E2[i] = id; float v = EqScore(m2); if (v > bs) { bs = v; best = id; } }
+                if (best != E[i].S) { if (E[i].S != "") st["items"][E[i].S] = st["items"][E[i].S].I + 1; st["items"][best] = st["items"][best].I - 1; E[i] = best; ch++; }
+            }
+            return ch;
+        }
+        async Task HealAll()
+        {
+            List<JV> Miss() => Party.Where(x => x["hp"].I > 0 && x["hp"].I < StatOf(x).hp).ToList();
+            if (Miss().Count == 0) { await Message("みんな げんきだ！"); return; }
+            int mpU = 0; var used = new Dictionary<string, int>();
+            for (int g = 0; g < 300 && Miss().Count > 0; g++)
+            {
+                var L = Miss().OrderBy(a => a["hp"].I / (double)StatOf(a).hp).ToList(); var tg = L[0]; int need = StatOf(tg).hp - tg["hp"].I;
+                JV bm = null, bsk = null; int bc = 0; List<JV> bT = null; double bsc = 0;
+                foreach (var m in Party) { if (m["hp"].I <= 0) continue; foreach (var s in SkillsOf(m)) { string kd = s["kind"].S; if ((kd != "heal" && kd != "healall") || s["hpc"].I > 0 || !WhereOk(s["where"].S) || !CanUse(m, s)) continue; int c = MpCost(m, s); if (m["mp"].I < c) continue;
+                    var T = kd == "healall" || s["allP"].B ? L : new List<JV> { tg }; int got = T.Sum(x => Math.Min(SkVal(s, m, x), StatOf(x).hp - x["hp"].I)); if (got <= 0) continue; double sc = got / (c + 0.5); if (bsk == null || sc > bsc) { bm = m; bsk = s; bc = c; bT = T; bsc = sc; } } }
+                if (bsk != null) { bm["mp"] = bm["mp"].I - bc; mpU += bc; foreach (var x in bT) { x["hp"] = Math.Min(StatOf(x).hp, x["hp"].I + SkVal(bsk, bm, x)); if (bsk["cure"].B) x["ail"] = JV.Null; } continue; }
+                var IL = st["items"].Pairs.Where(kv => kv.Value.I > 0 && IT(kv.Key) != null && IT(kv.Key)["kind"].S == "heal" && ItWhereOk(IT(kv.Key)) && IT(kv.Key)["val"].I > 0).Select(kv => IT(kv.Key)).OrderBy(x => x["val"].I).ToList(); if (IL.Count == 0) break;
+                var it = IL.FirstOrDefault(x => x["val"].I >= need) ?? IL[IL.Count - 1];
+                foreach (var x in it["iscope"].S == "all" ? L : new List<JV> { tg }) x["hp"] = Math.Min(StatOf(x).hp, x["hp"].I + it["val"].I);
+                if (!it["keep"].B) st["items"][it["id"].S] = st["items"][it["id"].S].I - 1; used[it["name"].S] = (used.TryGetValue(it["name"].S, out var u0) ? u0 : 0) + 1;
+            }
+            var Us = new List<string>(); if (mpU > 0) Us.Add($"{TM("mp")} {mpU}"); Us.AddRange(used.Select(kv => $"{kv.Key}×{kv.Value}"));
+            if (Us.Count == 0) { AU.SE("buzz"); await Message("かいふく できる わざも どうぐも ない。"); return; }
+            AU.SE("heal"); await Message($"みんなの {TM("hp")}を かいふくした！\nつかったもの: {string.Join("・", Us)}" + (Miss().Count > 0 ? "\n(まだ かいふく しきれて いない なかまが いる)" : ""));
+        }
+        // 目的地ナビ: 選んだ クエストの 行き先を 矢印で しめす (ちがう マップなら そこへ 行く 出口を さがす)
+        JV NaviDest(JV q)
+        {
+            if (q == null || q["done"].B) return null;
+            if (q["rq"].S != "") { var r = RQ(q["rq"].S); if (r != null && q["from"].IsObj && st["reqs"][r["id"].S]["s"].S == "on" && ReqHave(r) >= ReqNeed(r)) { var o = q["from"].Clone(); o["rep"] = true; return o; } }
+            return q["to"].IsObj ? q["to"] : null;
+        }
+        void DrawNavi()
+        {
+            var q = st["quests"].Items.FirstOrDefault(x => x["n"].S == st["navi"].S); var d = NaviDest(q); if (d == null) return;
+            int tx0 = 0, ty0 = 0; bool has = false; string far = "";
+            if (d["map"].S == map["id"].S) { tx0 = d["x"].I; ty0 = d["y"].I; has = true; }
+            else { var e = evs.FirstOrDefault(e0 => e0.pg != null && !e0.gone && e0.pg["cmds"].Items.Any(k => k["c"].S == "move" && k["map"].S == d["map"].S)); if (e != null) { tx0 = e.x; ty0 = e.y; has = true; } var mp = P["maps"].Items.FirstOrDefault(m0 => m0["id"].S == d["map"].S); far = mp != null ? mp["name"].S : "?"; }
+            string lab = $"📍 {q["n"].S}" + (d["rep"].B ? " (ほうこく)" : "") + (far != "" ? $" → {far}" : has ? $"  あと {Math.Abs(tx0 - pl.x) + Math.Abs(ty0 - pl.y)}歩" : "");
+            float bw = Math.Min(W - 60, Mw(lab, 8) + 14); Gfx.Box((W - bw) / 2, 4, bw, 14); Tx(lab, W / 2, 7, "#ffe680", 8, 1);
+            if (!has) return;
+            float sx = tx0 * TS - camXs + TS / 2f, sy = ty0 * TS - camYs + TS / 2f, bob = Mathf.Sin((float)t * 6) * 2;
+            if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) { Tx("▼", sx, sy - TS - 4 + bob, "#ffe680", 10, 1); return; }
+            float px = pl.x * TS - camXs + TS / 2f, py = pl.y * TS - camYs + TS / 2f, a = Mathf.Atan2(sy - py, sx - px), mg = 14, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+            float kx = Math.Abs((ca > 0 ? W - mg - px : px - mg) / (Math.Abs(ca) < 1e-6f ? 1e-6f : ca)), ky = Math.Abs((sa > 0 ? H - mg - 30 - py : py - mg - 16) / (Math.Abs(sa) < 1e-6f ? 1e-6f : sa)), kk = Math.Min(kx, ky);
+            string[] AR = { "▶", "◢", "▼", "◣", "◀", "◤", "▲", "◥" }; int oc = ((Mathf.RoundToInt(a / (Mathf.PI / 4)) % 8) + 8) % 8;
+            Tx(AR[oc], px + ca * kk, py + sa * kk - 5 + bob, "#ffe680", 11, 1);
         }
         // なかまの 酒場 (engine.js の tavern と おなじ)
         async Task Tavern()
@@ -816,9 +895,12 @@ namespace RPGAtelier
                 var Q = st["quests"].IsArr ? st["quests"].Items.OrderBy(q => q["done"].B ? 1 : 0).ToList() : new List<JV>();
                 if (Q.Count == 0) { await Message("まだ クエストを うけていない。"); return; }
                 string QS(JV q) { var r = q["rq"].S != "" ? RQ(q["rq"].S) : null; if (r == null) return q["done"].B ? "たっせい" : "すすめている"; return st["reqs"][r["id"].S]["s"].S == "done" ? "ほうこくずみ" : ReqHave(r) >= ReqNeed(r) ? "ほうこく できる" : ReqProg(r); }
-                int i = await Choose(Q.Select(q => new CI { t = (q["done"].B ? "✓ " : "・") + q["n"].S, r = QS(q) }).ToList(), new CO { x = 12, y = 30, w = 216, title = "クエスト" });
+                int i = await Choose(Q.Select(q => new CI { t = (q["done"].B ? "✓ " : st["navi"].S == q["n"].S && NaviDest(q) != null ? "📍" : "・") + q["n"].S, r = QS(q) }).ToList(), new CO { x = 12, y = 30, w = 216, title = "クエスト" });
                 if (i < 0) return;
-                await Message($"「{Q[i]["n"].S}」\n{(Q[i]["d"].S != "" ? Q[i]["d"].S : Q[i]["done"].B ? "たっせいした！" : "")}");
+                var qq = Q[i]; var dd = NaviDest(qq); bool on = st["navi"].S == qq["n"].S;
+                if (dd == null) { await Message($"「{qq["n"].S}」\n{(qq["d"].S != "" ? qq["d"].S : qq["done"].B ? "たっせいした！" : "")}"); continue; }
+                var w = ShowMsg($"「{qq["n"].S}」\n{qq["d"].S}", "", true, null); int j = await Choose(Items(on ? "ナビを やめる" : "📍 ナビする", "もどる"), new CO { alignR = true, x = W - 8, up = true, y = H - 58 }); RmUI(w);
+                if (j == 0) { st["navi"] = on ? "" : qq["n"].S; AU.SE("ok"); }
             }
         }
         // テストの べんり画面 (Unity の エディタで あそぶ ときだけ。F9 で ひらく / engine.js の debugMenu と おなじ)
@@ -1025,20 +1107,26 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    var ML = new[] { "m_item", "m_skill", "m_equip", "m_status", "m_order", "m_tac", "m_quest", "m_rec", "m_save", "m_title" }.Select(CN).ToArray();
-                    int k0 = await Choose(Items(ML), new CO { x = 4, y = 4, w = Math.Min(W - 100, Math.Max(82, CW(ML, 26))), rows = 10 });
+                    var ML = new[] { "m_item", "m_skill", "m_equip", "m_status", "m_order", "m_tac", "m_quest", "m_rec", "m_opt", "m_heal", "m_save", "m_title" }.Select(CN).ToArray();
+                    int k0 = await Choose(Items(ML), new CO { x = 4, y = 4, w = Math.Min(W - 100, Math.Max(82, CW(ML, 26))), rows = 12 });
                     if (k0 < 0) break;
                     if (k0 == 4) { await OrderMenu(); continue; }
                     if (k0 == 5) { await TacMenu(); continue; }
                     if (k0 == 6) { await QuestMenu(); continue; }
                     if (k0 == 7) { await RecMenu(); if (warpFlag) { warpFlag = false; break; } continue; }
-                    int k = k0 > 7 ? k0 - 4 : k0;
+                    if (k0 == 8) { await OptMenu(); continue; }
+                    if (k0 == 9) { await HealAll(); continue; }
+                    int k = k0 > 9 ? k0 - 6 : k0;
                     if (k == 0)
                     {
+                        int isel = 1;
                         for (;;)
                         {
-                            var L = ItemList(); if (L.Count == 0) { await Message("どうぐを もっていない。"); break; }
-                            int i = await Choose(L, new CO { x = 4, y = 4, w = 170, rows = 6, resv = 74, panelB = (q, pb) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
+                            var L0 = ItemList(); if (L0.Count == 0) { await Message("どうぐを もっていない。"); break; }
+                            int so = Math.Max(0, Array.FindIndex(ISORT, q => q.k == (st["isort"].S != "" ? st["isort"].S : "get")));
+                            var L = new List<CI> { new CI { t = "⇅ ならびかえ", r = ISORT[so].n } }; L.AddRange(L0);
+                            int i = await Choose(L, new CO { x = 4, y = 4, w = 170, rows = 7, resv = 74, sel = Math.Min(isel, L.Count - 1), panelB = (q, pb) => { if (q >= 1 && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
+                            isel = i; if (i == 0) { st["isort"] = ISORT[(so + 1) % ISORT.Length].k; continue; }
                             await UseItem(L[i].id); if (warpFlag) break;
                         }
                         if (warpFlag) { warpFlag = false; break; }
@@ -1070,8 +1158,10 @@ namespace RPGAtelier
                         for (;;)
                         {
                             var S = SlotsM(m); var E = EqOf(m); var s = StatOf(m);
-                            int sl = await Choose(S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(), new CO { x = 4, y = 24, w = 170, title = s.name + $" {TM("atk")}{s.atk} {TM("def")}{s.def}", rows = Math.Min(8, S.Count) });
+                            var SLs = S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(); SLs.Add(new CI { t = "⭐ さいきょう そうび", h = "能力が いちばん 高く なる ように 自動で そうびする" });
+                            int sl = await Choose(SLs, new CO { x = 4, y = 24, w = 170, title = s.name + $" {TM("atk")}{s.atk} {TM("def")}{s.def}", rows = Math.Min(9, S.Count + 1), help = true });
                             if (sl < 0) break;
+                            if (sl == S.Count) { int n = BestEquip(m); AU.SE(n > 0 ? "item" : "buzz"); await Message(n > 0 ? $"{s.name}は いちばん つよい そうびに かえた！" : "いまの そうびが いちばん つよい。"); continue; }
                             string kind = S[sl].t;
                             var L = new List<CI> { new CI { id = "", t = "はずす" } };
                             foreach (var ci in ItemList(it => SlotFits(m, kind, it))) { if (!GameData.CanEquip(CatsOf(m), m["a"].S, IT(ci.id))) { ci.dis = true; ci.h = $"{s.name}は そうびできない" + (ci.h != null && ci.h != "" ? "  " + ci.h : ""); } L.Add(ci); }

@@ -350,11 +350,18 @@ namespace RPGAtelier.Tools
             if (string.IsNullOrEmpty(w)) return true;
             foreach (var raw in w.Split(new[] { "||" }, StringSplitOptions.None))
             {
-                var term = raw.Trim();
-                if (term.StartsWith("!c.")) { if (!c[term.Substring(3)].B) return true; continue; }
-                var m = WHEN_EQ.Match(term); if (!m.Success) return true;
-                bool eq = c[m.Groups[1].Value].S == m.Groups[3].Value;
-                if (m.Groups[2].Value == "===" ? eq : !eq) return true;
+                // && で つないだ 条件は ぜんぶ みたす とき だけ
+                bool all = true;
+                foreach (var t0 in raw.Split(new[] { "&&" }, StringSplitOptions.None))
+                {
+                    var term = t0.Trim();
+                    if (term.StartsWith("!c.")) { if (c[term.Substring(3)].B) all = false; continue; }
+                    var m = WHEN_EQ.Match(term);
+                    if (!m.Success) { if (term.StartsWith("c.") && !term.Contains(" ") && !c[term.Substring(2)].B) all = false; continue; }
+                    bool eq = c[m.Groups[1].Value].S == m.Groups[3].Value;
+                    if (!(m.Groups[2].Value == "===" ? eq : !eq)) all = false;
+                }
+                if (all) return true;
             }
             return false;
         }

@@ -72,12 +72,23 @@ namespace RPGAtelier
             var w = new Waiter { tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously) };
             waiters.Add(w); return w.tcs.Task;
         }
+        // 遊ぶ人の オプション (ゲームごとに PlayerPrefs へ 保存): ダッシュ・文字の はやさ・戦闘の はやさ・音量
+        static readonly (string k, int v)[] GO_DEF = { ("dash", 1), ("msg", 1), ("bspd", 1), ("bgm", 10), ("se", 10) };
+        JV GO = JV.Obj();
+        string GoKey => "RPGAtelier.opt." + P["id"].S;
+        void GoLoad() { JV o = null; try { o = JV.Parse(PlayerPrefs.GetString(GoKey, "{}")); } catch { } GO = JV.Obj(); foreach (var d in GO_DEF) GO[d.k] = o != null && o.Has(d.k) && o[d.k].IsNum ? o[d.k].I : d.v; GoApply(); }
+        void GoReset() { GO = JV.Obj(); foreach (var d in GO_DEF) GO[d.k] = d.v; GoSave(); }
+        void GoSave() { PlayerPrefs.SetString(GoKey, GO.ToString()); PlayerPrefs.Save(); GoApply(); }
+        void GoApply() { if (AU != null) AU.SetMix(GO["bgm"].I / 10f, GO["se"].I / 10f); }
+        // 戦闘中は 「戦闘の はやさ」で 待ち時間を みじかく する
+        double SpdMs(double ms) { double b = B != null ? (GO["bspd"].I == 2 ? 2.4 : GO["bspd"].I == 1 ? 1.6 : 1) : 1; return ms / (fast ? 3 : 1) / b; }
+        bool Dashing => (GO["dash"].I != 0) != (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         Task Sleep(double ms)
         {
             if (SIM) return Task.CompletedTask;
             if (!alive) throw new QuitException();
             var tc = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + (fast ? ms / 3 : ms), tc)); return tc.Task;
+            timers.Add(new KeyValuePair<double, TaskCompletionSource<bool>>(Now + SpdMs(ms), tc)); return tc.Task;
         }
         // ms の あいだに おされた キー (a か b)。なければ null
         async Task<string> KeyIn(double ms)
@@ -599,7 +610,7 @@ namespace RPGAtelier
                             q["done"] = true; if (show) { AU.SE("lvup"); await Message($"🎉 クエスト「{n}」 たっせい！"); } return null;
                         }
                         if (q != null) return null;
-                        q = JV.Obj(); q["n"] = n; q["d"] = c["desc"].S; q["done"] = false; Q.Add(q);
+                        q = JV.Obj(); q["n"] = n; q["d"] = c["desc"].S; q["done"] = false; if (c["navi"].B && c["map"].S != "") { var to = JV.Obj(); to["map"] = c["map"].S; to["x"] = c["x"].I; to["y"] = c["y"].I; q["to"] = to; if (st["navi"].S == "") st["navi"] = n; } Q.Add(q);
                         if (show) { AU.SE("item"); await Message($"📜 クエスト「{n}」を うけた！"); }
                         return null;
                     }
@@ -623,6 +634,7 @@ namespace RPGAtelier
                                 int c0 = R[id].IsObj ? R[id]["c"].I : 0; var o = JV.Obj(); o["s"] = "on"; o["k0"] = st["book"][r1["en"].S].I; o["c"] = c0; R[id] = o;
                                 if (!st["quests"].IsArr) st["quests"] = JV.Arr(); var q = st["quests"].Items.FirstOrDefault(x => x["n"].S == r1["name"].S);
                                 if (q != null) { q["done"] = false; q["rq"] = id; } else { q = JV.Obj(); q["n"] = r1["name"].S; q["d"] = (r1["desc"].S != "" ? r1["desc"].S + "\n" : "") + ReqGoal(r1); q["done"] = false; q["rq"] = id; st["quests"].Add(q); }
+                                if (e != null && map != null) { var fr = JV.Obj(); fr["map"] = map["id"].S; fr["x"] = e.x; fr["y"] = e.y; q["from"] = fr; }
                                 AU.SE("item"); await Message($"📜 依頼「{r1["name"].S}」を うけた！"); if (r1["wsym"].B) { SpawnWanted(pl.x, pl.y); Refresh(); } continue;
                             }
                             if (r1["c"].S == "item" && r1["take"].NotFalse) st["items"][r1["it"].S] = Math.Max(0, st["items"][r1["it"].S].I - Math.Max(1, r1["n"].I));

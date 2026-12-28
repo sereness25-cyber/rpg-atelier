@@ -14,7 +14,7 @@ namespace RPGAtelier
         /// <summary>atMap を わたすと タイトルを とばして その場所から はじめる (テストプレイ)</summary>
         public void StartGame(GameData g, string atMap = null, int ax = 0, int ay = 0)
         {
-            G = g; icG = g; P = g.P; NormScope(); alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
+            G = g; icG = g; P = g.P; NormScope(); GoLoad(); alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
             battleOnly = false;
             if (Application.isMobilePlatform) Screen.orientation = P["orient"].S == "port" ? ScreenOrientation.Portrait : P["orient"].S == "land" ? ScreenOrientation.LandscapeLeft : ScreenOrientation.AutoRotation;
             if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
@@ -148,7 +148,7 @@ namespace RPGAtelier
             if (mode != "map" || map == null) return;
             if (pl.moving)
             {
-                pl.mv += dt * SPD * (dbgWalk2 ? 2 : 1);
+                pl.mv += dt * SPD * (dbgWalk2 ? 2 : 1) * (Dashing && mode == "map" ? 1.8f : 1);
                 if (pl.mv >= 1) { pl.moving = false; pl.mv = 0; if (pl.noArr) { pl.noArr = false; st["x"] = pl.x; st["y"] = pl.y; } else Arrive(); }
             }
             if (!pl.moving && !busy && UI.Count == 0 && waiters.Count == 0)
@@ -282,6 +282,7 @@ namespace RPGAtelier
                 }
                 if (pic != null && pic.im != null) { var im = pic.im; float k = Mathf.Min((float)W / im.width, (float)H / im.height); Gfx.Img(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k, pic.a, false); }
                 if (mode == "map" && map != null && st != null && MiniOn()) DrawMini();
+                if (mode == "map" && map != null && st != null && st["navi"].S != "" && UI.Count == 0) DrawNavi();
                 if (autoT > 0 && Now - autoT < 1400) Tx("💾 オートセーブ", 6, 5, "#ffffff", 8);
                 if (fast) Tx("⏩", 6, H - 14, "#ffe680", 9);
                 foreach (var u in UI.ToList()) u.draw?.Invoke();

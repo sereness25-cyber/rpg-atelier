@@ -2,30 +2,30 @@
 /* ピコピコ音(効果音とBGM)。音はアプリの中で作る */
 const AU = (() => {
   let rvb = null, rvb2 = null, rvLv = 0, pans = {}, echoIn = null, dlL = null, dlR = null, echoG = {};
-  let ac = null, master = null, cur = 'none', timer = null, parts = [], loopLen = 0, t0 = 0, sched = 0, vol = 0.22;
+  let ac = null, master = null, cur = 'none', timer = null, parts = [], loopLen = 0, t0 = 0, sched = 0, vol = 0.22, bgmB = null, seB = null, outB = null, bgmV = 1, seV = 1;
   const ctx = () => {
-    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); master = ac.createGain(); master.gain.value = vol; master.connect(ac.destination);
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); master = ac.createGain(); master.gain.value = vol; master.connect(ac.destination); bgmB = ac.createGain(); bgmB.gain.value = bgmV; bgmB.connect(master); seB = ac.createGain(); seB.gain.value = seV; seB.connect(master); outB = bgmB;
       // 32ビット風の 曲の ひびき: 2びょうの 雑音を だんだん 小さく した 残響
-      try { rvb = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 2), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); } rvb.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.28; rvb.connect(wg); wg.connect(master); } catch (e) { rvb = null; }
+      try { rvb = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 2), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); } rvb.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.28; rvb.connect(wg); wg.connect(bgmB); } catch (e) { rvb = null; }
       // 64ビット風の 曲の ひびき: 3びょうの ひろい ホール (左右で ちがう 残響)
-      try { rvb2 = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 3), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); } rvb2.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.32; rvb2.connect(wg); wg.connect(master);
+      try { rvb2 = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 3), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); } rvb2.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.32; rvb2.connect(wg); wg.connect(bgmB);
         // 低い音は ひびかせない (こもらない ように)。voice は rvb2 に つなぐので 入口を フィルタに すりかえる
         const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 250; hp.Q.value = 0.5; hp.connect(rvb2); rvb2 = hp; } catch (e) { rvb2 = null; }
       // 128ビット風の やまびこ: 左と 右で ちがう 間で はねかえる
-      try { echoIn = ac.createGain(); echoIn.gain.value = 0.5; [dlL, dlR] = [-0.8, 0.8].map(pn => { const dl = ac.createDelay(2), fb = ac.createGain(), p = ac.createStereoPanner(); fb.gain.value = 0.35; p.pan.value = pn; echoIn.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(p); p.connect(master); return dl; }); } catch (e) { echoIn = null; } }
+      try { echoIn = ac.createGain(); echoIn.gain.value = 0.5; [dlL, dlR] = [-0.8, 0.8].map(pn => { const dl = ac.createDelay(2), fb = ac.createGain(), p = ac.createStereoPanner(); fb.gain.value = 0.35; p.pan.value = pn; echoIn.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(p); p.connect(bgmB); return dl; }); } catch (e) { echoIn = null; } }
     if (ac.state === 'suspended') ac.resume(); return ac;
   };
   const tone = (f, t, d, type = 'square', v = 0.25, slide = 0) => {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.005); g.gain.setValueAtTime(v, t + Math.max(0.006, d * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.03);
+    o.connect(g); g.connect(outB); o.start(t); o.stop(t + d + 0.03);
   };
   let nb = null;
   const noise = (t, d, v = 0.3, hp = 800) => {
     if (!nb) { nb = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
     const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; s.buffer = nb; s.loop = true;
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.02);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(g); g.connect(outB); s.start(t); s.stop(t + d + 0.02);
   };
   const N = m => 440 * Math.pow(2, (m - 69) / 12);
   // ---------- 32ビット風の 音色 (Synth.cs の INST と おなじ) ----------
@@ -69,7 +69,7 @@ const AU = (() => {
     synb: [{ w: 'sawtooth', m: 1, v: 0.6, atk: 0.003, dec: 0.25, lp: 700 }, { w: 'square', m: 0.5, v: 0.3, atk: 0.003, dec: 0.25, lp: 500 }],
   };
   // 左右の 位置 (おなじ 位置は 1つの つまみを つかいまわす)
-  const panTo = pan => { if (pan === undefined || !ac.createStereoPanner) return master; if (!pans[pan]) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(master); pans[pan] = p; } return pans[pan]; };
+  const panTo = pan => { if (pan === undefined || !ac.createStereoPanner) return bgmB; if (!pans[pan]) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(bgmB); pans[pan] = p; } return pans[pan]; };
   const echoTo = e => { if (!echoG[e]) { const g = ac.createGain(); g.gain.value = e; g.connect(echoIn); echoG[e] = g; } return echoG[e]; };
   const voice = (o, f, t, d, v, pan, echo) => {
     const os = ac.createOscillator(), g = ac.createGain(); os.type = o.w; os.frequency.setValueAtTime(f * o.m, t); let tail = os;
@@ -84,7 +84,7 @@ const AU = (() => {
   };
   // ドラム: C2 = バスドラ, D2 = スネア, F#2 = ハイハット, A#2 = オープンハイハット
   const drum = (m, t, v) => {
-    if (m === 36) { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'sine'; os.frequency.setValueAtTime(150, t); os.frequency.exponentialRampToValueAtTime(45, t + 0.15); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); os.connect(g); g.connect(master); os.start(t); os.stop(t + 0.2); }
+    if (m === 36) { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'sine'; os.frequency.setValueAtTime(150, t); os.frequency.exponentialRampToValueAtTime(45, t + 0.15); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); os.connect(g); g.connect(bgmB); os.start(t); os.stop(t + 0.2); }
     else if (m === 38) { noise(t, 0.14, v * 0.6, 1200); tone(200, t, 0.08, 'triangle', v * 0.4, 0.6); }
     else if (m === 42) noise(t, 0.035, v, 7000);
     else if (m === 46) noise(t, 0.2, v * 0.8, 6000);
@@ -231,8 +231,10 @@ const AU = (() => {
   const WAVB = {}, WAVF = { fire: 'magic', ice: 'magic', bolt: 'magic', void: 'magic', shield: 'item', slash: 'crit' }; let wavLoad = false;
   const loadWav = () => { if (wavLoad || !ac) return; wavLoad = true; [...new Set(Object.values(WAVK))].forEach(f => fetch((window.PC_BASE || '') + 'se/' + f + '.wav').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).then(buf => { WAVB[f] = buf; }).catch(() => {})); };
   return {
-    se: n => { if (!ctx()) return; loadWav(); const b = WAVB[WAVK[n]]; if (b) { const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.55; src.buffer = b; src.connect(g); g.connect(master); src.start(); return; } const m = SE[n] ? n : WAVF[n]; if (m && SE[m]) SE[m](ac.currentTime + 0.01); },
+    se: n => { if (!ctx()) return; loadWav(); const b = WAVB[WAVK[n]]; if (b) { const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.55; src.buffer = b; src.connect(g); g.connect(seB); src.start(); return; } const m = SE[n] ? n : WAVF[n]; if (m && SE[m]) { outB = seB; try { SE[m](ac.currentTime + 0.01); } finally { outB = bgmB; } } },
     bgm, stop: () => bgm('none'), cur: () => cur, unlock: () => { ctx(); loadWav(); },
     setVol: v => { vol = v; if (master) master.gain.value = v; },
+    // 遊ぶ人の オプション: BGM と 効果音の 音量 (0〜1)
+    setMix: (b, s) => { bgmV = b; seV = s; if (bgmB) bgmB.gain.value = b; if (seB) seB.gain.value = s; },
   };
 })();

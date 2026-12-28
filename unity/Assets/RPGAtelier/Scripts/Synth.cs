@@ -10,7 +10,7 @@ namespace RPGAtelier
     [RequireComponent(typeof(AudioSource))]
     public class Synth : MonoBehaviour
     {
-        class Voice { public int type; public double f, slide, t, d, v; public double hp, prevIn, prevOut; public double phase; public double end, atk, dec, vib, lp, lpY, bp, bpL, bpB, gl = 1, gr = 1, echo; public bool rich; public int rv; }
+        class Voice { public int type; public bool se; public double f, slide, t, d, v; public double hp, prevIn, prevOut; public double phase; public double end, atk, dec, vib, lp, lpY, bp, bpL, bpB, gl = 1, gr = 1, echo; public bool rich; public int rv; }
         // type: 0=square 1=triangle 2=sawtooth 3=noise
         readonly List<Voice> voices = new List<Voice>();
         readonly List<Voice> pending = new List<Voice>();
@@ -40,7 +40,10 @@ namespace RPGAtelier
             => Add(new Voice { type = type, f = f, t = t, d = d, v = v, slide = slide });
         void Noise(double t, double d, double v = 0.3, double hp = 800)
             => Add(new Voice { type = 3, t = t, d = d, v = v, hp = hp });
-        void Add(Voice x) { if (x.end == 0) x.end = x.t + x.d + 0.03; lock (lk) pending.Add(x); }
+        void Add(Voice x) { if (x.end == 0) x.end = x.t + x.d + 0.03; x.se = inSE; lock (lk) pending.Add(x); }
+        // 遊ぶ人の オプション: BGM と 効果音の 音量 (0〜1)。SE0 の あいだに 作った 音は 効果音
+        public float bgmMix = 1, seMix = 1; bool inSE;
+        public void SetMix(float b, float s) { bgmMix = b; seMix = s; }
         // ---------- 32ビット風の 音色 (audio.js の INST と おなじ) ----------
         // w: 0=矩形 1=三角 2=のこぎり 4=サイン / m: 高さの 倍率 / v: 音量 / atk: 立ちあがり / dec: へる はやさ (0 で のばす) / lp: こもらせる (Hz) / vib: ビブラート
         const int SIN = 4;
@@ -174,12 +177,16 @@ namespace RPGAtelier
             if (WAVK.TryGetValue(n, out var wf))
             {
                 var clip = Wav(wf);
-                if (clip != null) { if (oneShot == null) { oneShot = gameObject.AddComponent<AudioSource>(); oneShot.playOnAwake = false; oneShot.spatialBlend = 0; } oneShot.PlayOneShot(clip, volume * 0.55f); return; }
+                if (clip != null) { if (oneShot == null) { oneShot = gameObject.AddComponent<AudioSource>(); oneShot.playOnAwake = false; oneShot.spatialBlend = 0; } oneShot.PlayOneShot(clip, volume * 0.55f * seMix); return; }
                 if (WAVF.TryGetValue(n, out var fb)) n = fb;
             }
             SE0(n);
         }
         void SE0(string n)
+        {
+            inSE = true; try { SE1(n); } finally { inSE = false; }
+        }
+        void SE1(string n)
         {
             double t = Now + 0.03;
             switch (n)
@@ -411,8 +418,8 @@ namespace RPGAtelier
                 for (int k = 0; k < vs.Count; k++)
                 {
                     var v = vs[k]; if (t < v.t || t > v.end) continue;
-                    double lt = t - v.t, g = Env(v, lt), smp;
-                    if (v.rich) { smp = Rich(v, lt, dt); sumL += smp * v.gl; sumR += smp * v.gr; if (v.rv == 1) wet += smp; else if (v.rv == 2) wet2 += smp; if (v.echo > 0) ein += smp * v.echo; continue; }
+                    double lt = t - v.t, g = Env(v, lt) * (v.se ? seMix : bgmMix), smp;
+                    if (v.rich) { smp = Rich(v, lt, dt) * (v.se ? seMix : bgmMix); sumL += smp * v.gl; sumR += smp * v.gr; if (v.rv == 1) wet += smp; else if (v.rv == 2) wet2 += smp; if (v.echo > 0) ein += smp * v.echo; continue; }
                     if (v.type == 3)
                     {
                         double x = rng.NextDouble() * 2 - 1, rc = 1 / (2 * Math.PI * v.hp), al = rc / (rc + dt);
