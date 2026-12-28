@@ -73,7 +73,7 @@ namespace RPGAtelier
             waiters.Add(w); return w.tcs.Task;
         }
         // 遊ぶ人の オプション (ゲームごとに PlayerPrefs へ 保存): ダッシュ・文字の はやさ・戦闘の はやさ・音量
-        static readonly (string k, int v)[] GO_DEF = { ("dash", 1), ("msg", 1), ("bspd", 1), ("bgm", 10), ("se", 10) };
+        static readonly (string k, int v)[] GO_DEF = { ("dash", 1), ("msg", 1), ("bspd", 1), ("bgm", 10), ("se", 10), ("amsg", 0) };
         JV GO = JV.Obj();
         string GoKey => "RPGAtelier.opt." + P["id"].S;
         void GoLoad() { JV o = null; try { o = JV.Parse(PlayerPrefs.GetString(GoKey, "{}")); } catch { } GO = JV.Obj(); foreach (var d in GO_DEF) GO[d.k] = o != null && o.Has(d.k) && o[d.k].IsNum ? o[d.k].I : d.v; GoApply(); }
@@ -82,7 +82,7 @@ namespace RPGAtelier
         void GoApply() { if (AU != null) AU.SetMix(GO["bgm"].I / 10f, GO["se"].I / 10f); }
         // 戦闘中は 「戦闘の はやさ」で 待ち時間を みじかく する
         double SpdMs(double ms) { double b = B != null ? (GO["bspd"].I == 2 ? 2.4 : GO["bspd"].I == 1 ? 1.6 : 1) : 1; return ms / (fast ? 3 : 1) / b; }
-        bool Dashing => (GO["dash"].I != 0) != (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        bool Dashing => !P["noDash"].B && (GO["dash"].I != 0) != (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         Task Sleep(double ms)
         {
             if (SIM) return Task.CompletedTask;
@@ -128,6 +128,7 @@ namespace RPGAtelier
         /* ---------- 入力 ---------- */
         void Emit(string k)
         {
+            if (logU != null) { LogKey(k); return; }   // 会話ログを ひらいている あいだは ログの 操作だけ
             if (k == "b" && B != null && autoBat) SetAuto(false);   // オート戦闘は B で とめる
             if (waiters.Count > 0) { var w = waiters[0]; if (w.accept == null || w.accept(k)) { waiters.RemoveAt(0); w.tcs.TrySetResult(k); } return; }
             if (mode == "map" && !busy && UI.Count == 0) MapKey(k);
@@ -832,7 +833,7 @@ namespace RPGAtelier
                 case "face": if (e != null && e.pg != null) e.dir = c["dir"].I; return null;
                 case "flash": flashA = 1; AU.SE("magic"); await Sleep(300); return null;
                 case "shake": shakeT = 0.5f; AU.SE("crit"); await Sleep(500); return null;
-                case "save": if (await AskYN("セーブしますか？")) await SaveMenu(); return null;
+                case "save": if (P["saveFast"].B || await AskYN("セーブしますか？")) await SaveMenu(); return null;
                 case "end": await Ending(c["text"].S); return "stop";
                 case "gameover": await GameOver(); return "stop";
             }

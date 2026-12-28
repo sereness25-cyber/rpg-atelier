@@ -14,7 +14,7 @@ namespace RPGAtelier
         /// <summary>atMap を わたすと タイトルを とばして その場所から はじめる (テストプレイ)</summary>
         public void StartGame(GameData g, string atMap = null, int ax = 0, int ay = 0)
         {
-            G = g; icG = g; P = g.P; NormScope(); GoLoad(); autoBat = false; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
+            G = g; icG = g; P = g.P; NormScope(); GoLoad(); autoBat = false; msgLog.Clear(); logU = null; lastE = -1; alive = true; waiters.Clear(); timers.Clear(); held.Clear(); UI.Clear(); B = null; fadeA = 0; flashA = 0; mode = "title"; pic = null;
             battleOnly = false;
             if (Application.isMobilePlatform) Screen.orientation = P["orient"].S == "port" ? ScreenOrientation.Portrait : P["orient"].S == "land" ? ScreenOrientation.LandscapeLeft : ScreenOrientation.AutoRotation;
             if (atMap == "resume") { var rs = PlayerPrefs.GetString("RPGAtelier.resume", ""); int nl = rs.IndexOf('\n'); try { st = JV.Parse(rs.Substring(nl + 1)); } catch { st = NewGame(); } if (!P["maps"].Items.Any(m => m["id"].S == st["map"].S)) { st["map"] = P["start"]["map"].S; st["x"] = P["start"]["x"].I; st["y"] = P["start"]["y"].I; } fadeA = 1; Begin(st["map"].S, st["x"].I, st["y"].I); Guard(FadeTo(0, 300)); }
@@ -94,7 +94,7 @@ namespace RPGAtelier
             for (; ; )
             {
                 int i = await SlotPick("どこに セーブする？", false); if (i < 0) return;
-                if (ReadSlot(i) != null && !await AskYN($"{i + 1}ばんに うわがき しますか？")) continue;
+                if (ReadSlot(i) != null && !P["saveFast"].B && !await AskYN($"{i + 1}ばんに うわがき しますか？")) continue;
                 Save(i); AU.SE("save"); await Message($"{i + 1}ばんに セーブしました。"); return;
             }
         }
@@ -280,6 +280,8 @@ namespace RPGAtelier
             {
                 if (ev.keyCode == KeyCode.F9 && ev.type == EventType.KeyDown) { ev.Use(); OpenDebug(); return; }
                 if (ev.keyCode == KeyCode.C) { if (ev.type == EventType.KeyDown) ToggleFast(); ev.Use(); return; }
+                if (ev.keyCode == KeyCode.H) { if (ev.type == EventType.KeyDown) ToggleLog(); ev.Use(); return; }
+                if (ev.keyCode == KeyCode.M) { if (ev.type == EventType.KeyDown) ToggleAmsg(); ev.Use(); return; }
                 if (ev.keyCode == KeyCode.Tab) { if (ev.type == EventType.KeyDown) ToggleAuto(); ev.Use(); return; }
                 if (ev.keyCode == KeyCode.Q) { if (ev.type == EventType.KeyDown) Quick("save"); ev.Use(); return; }
                 if (ev.keyCode == KeyCode.L) { if (ev.type == EventType.KeyDown) Quick("load"); ev.Use(); return; }
@@ -410,7 +412,12 @@ namespace RPGAtelier
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
-                if (B.sel == i) Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
+                if (B.sel == i)
+                {
+                    Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
+                    var wk = !P["noWeak"].B && st["weak"].IsObj ? st["weak"][b.e["id"].S] : null;
+                    if (wk != null && wk.IsArr && wk.Count > 0) { var nm = new List<string>(); for (int wq = 0; wq < wk.Count; wq++) nm.Add(ElName(wk[wq].S)); string ws = "じゃくてん " + string.Join("・", nm); float wbw = Mw(ws, 8) + 8, wbx = Mathf.Max(2, Mathf.Min(W - wbw - 2, b.x - wbw / 2)); Gfx.Rect(wbx, y - 24, wbw, 12, new Color(0, 0, 0, 0.65f)); Tx(ws, wbx + 4, y - 22, "#ffb060", 8); }
+                }
                 if (b.hp > 0) { var IL = StIcons(b); if (IL.Count > 0) DrawIcons(IL, b.x, fy, 1); }
                 if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }

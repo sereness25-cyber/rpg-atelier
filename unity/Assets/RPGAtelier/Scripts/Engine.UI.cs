@@ -54,7 +54,7 @@ namespace RPGAtelier
             return output;
         }
 
-        class MsgWin : UIEl { public string name, emote; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0; public bool full, waitless; public Task done; }
+        class MsgWin : UIEl { public string name, emote; public Texture2D fi; public List<List<string>> pages; public int pg; public double t0, fullT; public bool full, waitless; public Task done; }
         // 表情の マーク (表情の 絵が ない 顔や、顔なしの とき)
         static readonly string[] EXM = { "", "♪", "anger", "tear", "！", "sweat", "blush", "…", "♪", "…", "…", "…", "sweat", "anger", "！", "♪", "♪", "…", "anger", "♪", "sweat", "…", "blush", "♪" };
         void DrawEmote(string k, float x, float y)
@@ -71,6 +71,7 @@ namespace RPGAtelier
             var lines = Wrap(text, face != null ? W - 74 : W - 28); var pages = new List<List<string>>();
             for (int i = 0; i < lines.Count; i += 3) pages.Add(lines.Skip(i).Take(3).ToList());
             var u = new MsgWin { name = name, fi = face, pages = pages, t0 = Now, full = waitless, waitless = waitless, emote = emote };
+            if (!P["noLog"].B && !string.IsNullOrEmpty(text)) { var last = msgLog.Count > 0 ? msgLog[msgLog.Count - 1] : default; if (msgLog.Count == 0 || last.t != text || last.n != (name ?? "")) { msgLog.Add((name ?? "", text)); if (msgLog.Count > 100) msgLog.RemoveAt(0); } }
             u.draw = () =>
             {
                 float y = H - 54; Gfx.Box(4, y, W - 8, 50);
@@ -83,6 +84,8 @@ namespace RPGAtelier
                 if (u.fi != null) { Gfx.Img(u.fi, 9, y + 4, 42, 42, 1, false); Gfx.Frame(9, y + 4, 42, 42, new Color(1, 1, 1, 0.7f), 1); }
                 for (int i = 0; i < p.Count; i++) { var l = p[i]; Tx(l.Substring(0, Math.Max(0, Math.Min(l.Length, n))), ox, y + 7 + i * 13); n -= l.Length; }
                 if (u.full && !u.waitless && Mathf.FloorToInt(t * 3) % 2 == 1) Tx("▼", W - 18, y + 38, "#ffffff", 8);
+                // 会話の オート送り: 文字が でおわって すこし まったら つぎへ
+                if (AmsgOn && u.full && !u.waitless && logU == null && UI.Count > 0 && UI[UI.Count - 1] == u && waiters.Count > 0) { if (u.fullT <= 0) u.fullT = Now; else if (Now - u.fullT > SpdMs(900 + all * 45)) { u.fullT = 0; FeedKey("a"); } } else if (!u.full) u.fullT = 0;
             };
             UI.Add(u);
             u.done = waitless ? Task.CompletedTask : MsgLoop(u);
@@ -202,7 +205,8 @@ namespace RPGAtelier
         string CN(string k) { var c = P["cmdN"][k].S.Trim(); return c != "" ? c : CDEF[k]; }
         float CW(IEnumerable<string> L, float pad) => L.Max(s => Gfx.Measure(s, 10)) + pad;
         string GN() { var c = P["terms"]["gold"].S.Trim(); return c != "" ? c : "ゴールド"; }
-        UIEl GoldWin() => new UIEl { draw = () => { Gfx.Box(W - 84, 4, 80, 20); Tx($"{st["gold"].I} {TM("gold")}", W - 12, 9, "#ffe680", 10, 2); } };
+        float goldY = 4;   // お金の まどの 高さ (2れつの メニューの ときは メニューの 下に ずらす)
+        UIEl GoldWin() => new UIEl { draw = () => { Gfx.Box(W - 84, goldY, 80, 20); Tx($"{st["gold"].I} {TM("gold")}", W - 12, goldY + 5, "#ffe680", 10, 2); } };
         // 戦闘の 仲間の まど: 1人の ときは せまくして まんなかに おく。ひろい ときは 顔も のせる
         (float w, float x0) PwLay(int n, bool top) { if (top && n == 1) { float w1 = Math.Min(W - 8f, 150); return (w1, (W - w1) / 2); } return ((W - 8f) / Math.Max(1, n), 4); }
         UIEl PartyWin(bool top)
@@ -422,9 +426,62 @@ namespace RPGAtelier
         // ---- 便利機能 (engine.js と 同じ): オプション・まとめて回復・さいきょう そうび・どうぐの ならび・目的地ナビ ----
         static readonly (string k, string n)[] ISORT = { ("get", "手に入れた順"), ("kind", "種類順"), ("name", "名前順") };
         static readonly string[] IK_ORD = { "heal", "mp", "revive", "cure", "warp", "learn", "weapon", "shield", "armor", "acc", "key" };
+        // 会話ログ: よみおわった 会話を あとから 見かえす (H キー・LOG ボタン)
+        readonly List<(string n, string t)> msgLog = new List<(string n, string t)>();
+        class LogWin : UIEl { public List<(string s, string c)> R; public int rows, off; public bool wasBusy; }
+        LogWin logU;
+        void FeedKey(string k) { if (waiters.Count > 0) { var w = waiters[0]; waiters.RemoveAt(0); w.tcs.TrySetResult(k); } }
+        void OpenLog()
+        {
+            if (P == null || P["noLog"].B || logU != null || !alive || mode == "title") return; var R0 = new List<(string s, string c)>();
+            foreach (var q in msgLog) { if (q.n != "") R0.Add((q.n, "#ffe680")); foreach (var l in Wrap(q.t, W - 30)) R0.Add((l, "#ffffff")); R0.Add(("", "#ffffff")); }
+            if (R0.Count == 0) R0.Add(("まだ 会話は ありません。", "#aaaabb"));
+            var u = new LogWin { R = R0, rows = Math.Max(3, (int)((H - 34) / 13)), wasBusy = busy };
+            u.draw = () =>
+            {
+                Gfx.Rect(0, 0, W, H, new Color(0, 0, 0, 0.55f)); Gfx.Box(4, 4, W - 8, H - 8); Tx("会話ログ", 12, 9, "#8cd8ff", 9); Tx("↑↓ スクロール  A・B とじる", W - 12, 9, "#aaaabb", 8, 2);
+                int end = Math.Max(0, u.R.Count - u.off), beg = Math.Max(0, end - u.rows);
+                for (int i = beg; i < end; i++) Tx(u.R[i].s, 14, 24 + (i - beg) * 13, u.R[i].c, 10);
+                if (beg > 0) Tx("▲", W / 2, 18, "#ffffff", 8, 1); if (u.off > 0) Tx("▼", W / 2, H - 14, "#ffffff", 8, 1);
+            };
+            u.hit = (px, py) => -2;   // タップで とじる
+            logU = u; busy = true; UI.Add(u); AU.SE("ok");
+        }
+        void LogKey(string k)
+        {
+            var u = logU; int mx = Math.Max(0, u.R.Count - u.rows);
+            if (k == "up") u.off = Math.Min(mx, u.off + 1); else if (k == "down") u.off = Math.Max(0, u.off - 1); else if (k == "left") u.off = Math.Min(mx, u.off + u.rows); else if (k == "right") u.off = Math.Max(0, u.off - u.rows);
+            else if (k == "a" || k == "b") { RmUI(u); logU = null; busy = u.wasBusy; AU.SE("cancel"); }
+        }
+        void ToggleLog() { if (logU != null) LogKey("b"); else OpenLog(); }
+        // 会話の オート送り (M キー・MSG ボタン。オプションでも かえられる)
+        bool AmsgOn => P != null && !P["noAmsg"].B && GO["amsg"].I != 0;
+        void ToggleAmsg() { if (P == null || P["noAmsg"].B) return; GO["amsg"] = GO["amsg"].I != 0 ? 0 : 1; GoSave(); AU.SE(GO["amsg"].I != 0 ? "ok" : "cancel"); }
+        // まとめ買い・まとめ売り: 左右で 1こ、上下で 10こ
+        async Task<int> AskNum(string title, int max, int unit, string verb)
+        {
+            int n = 1; float bw = Math.Min(W - 16, 210), bx = (W - bw) / 2, by = H / 2f - 34;
+            var u = new UIEl { draw = () => { Gfx.Box(bx, by, bw, 60); Tx(title, bx + 10, by + 6, "#ffffff", 10); Tx("◀", bx + 30, by + 22, "#ffffff", 12, 1); Tx($"{n} こ", bx + bw / 2, by + 22, "#ffe680", 12, 1); Tx("▶", bx + bw - 30, by + 22, "#ffffff", 12, 1); Tx($"{verb} {n * unit} {TM("gold")}", bx + bw - 10, by + 42, "#ffffff", 9, 2); Tx($"(さいだい {max})", bx + 10, by + 42, "#aaaabb", 8); } };
+            u.hit = (px, py) => py < by || py > by + 60 || px < bx || px > bx + bw ? -2 : px < bx + bw / 3 ? -4 : px > bx + bw * 2 / 3 ? -3 : 0;
+            UI.Add(u);
+            try
+            {
+                for (;;)
+                {
+                    var k = await Key(); int d = k == "right" ? 1 : k == "left" ? -1 : k == "up" ? 10 : k == "down" ? -10 : 0;
+                    if (d != 0) { n = Math.Abs(d) == 1 ? ((n - 1 + d + max) % max) + 1 : Math.Max(1, Math.Min(max, n + d)); AU.SE("cursor"); continue; }
+                    if (k == "a") { AU.SE("ok"); return n; }
+                    if (k == "b") { AU.SE("cancel"); return 0; }
+                }
+            }
+            finally { RmUI(u); }
+        }
+        // マップの 宝箱: まだ あけていない かず
+        int ChestLeft() => evs.Count(e => e.pg != null && (e.pg["spr"].S == "chest" || e.pg["spr"].S.EndsWith(":chest")));
         async Task OptMenu()
         {
-            var R = new (string k, string n, string[] v, string h)[] { ("dash", "ダッシュ", new[] { "オフ", "オン" }, "オンで 速く 歩く (Shift を おす あいだは 反対)"), ("msg", "文字の はやさ", new[] { "おそい", "ふつう", "はやい", "いっしゅん" }, null), ("bspd", "戦闘の はやさ", new[] { "ふつう", "はやい", "とても はやい" }, null), ("bgm", "BGM", null, null), ("se", "効果音", null, null) };
+            var R0 = new List<(string k, string n, string[] v, string h)> { ("dash", "ダッシュ", new[] { "オフ", "オン" }, "オンで 速く 歩く (Shift を おす あいだは 反対)"), ("msg", "文字の はやさ", new[] { "おそい", "ふつう", "はやい", "いっしゅん" }, null), ("bspd", "戦闘の はやさ", new[] { "ふつう", "はやい", "とても はやい" }, null), ("bgm", "BGM", null, null), ("se", "効果音", null, null) };
+            if (P["noDash"].B) R0.RemoveAll(q => q.k == "dash"); if (!P["noAmsg"].B) R0.Insert(R0.FindIndex(q => q.k == "msg") + 1, ("amsg", "会話の オート送り", new[] { "オフ", "オン" }, "オンで 会話が 自動で すすむ (M キー・MSG ボタンでも かえられる)")); var R = R0.ToArray();
             string Lab(int i) { int v = GO[R[i].k].I; return R[i].v != null ? R[i].v[Mathf.Clamp(v, 0, R[i].v.Length - 1)] : new string('■', v) + new string('□', 10 - v) + " " + v; }
             var its = R.Select((r, i) => new CI { t = r.n, r = Lab(i), h = r.h ?? "左右で かえる" }).ToList(); its.Add(new CI { t = "はじめに もどす", h = "オプションを さいしょの 設定に もどす" }); its.Add(new CI { t = "とじる" });
             void Set(int i, int d) { if (i < 0 || i >= R.Length) return; int n = R[i].v != null ? R[i].v.Length : 11; GO[R[i].k] = (GO[R[i].k].I + d + n) % n; its[i].r = Lab(i); GoSave(); if (R[i].k == "se") AU.SE("ok"); }
@@ -1107,8 +1164,14 @@ namespace RPGAtelier
             {
                 for (;;)
                 {
-                    var ML = new[] { "m_item", "m_skill", "m_equip", "m_status", "m_order", "m_tac", "m_quest", "m_rec", "m_opt", "m_heal", "m_save", "m_title" }.Select(CN).ToArray();
-                    int k0 = await Choose(Items(ML), new CO { x = 4, y = 4, w = Math.Min(W - 100, Math.Max(82, CW(ML, 26))), rows = 12 });
+                    var MFull = new[] { "m_item", "m_skill", "m_equip", "m_status", "m_order", "m_tac", "m_quest", "m_rec", "m_opt", "m_heal", "m_save", "m_title" };
+                    var MKeys = MFull.Where(mq => !(mq == "m_opt" && P["noOpt"].B) && !(mq == "m_heal" && P["noHealAll"].B)).ToArray(); var ML = MKeys.Select(CN).ToArray();
+                    int chN = P["noChest"].B ? -1 : ChestLeft(); UIEl chU = null;
+                    if (chN > 0) { string chS = $"🎁 このマップの 宝箱 のこり {chN}"; float chW = Mw(chS, 9) + 14; chU = new UIEl { draw = () => { Gfx.Box(W - chW - 4, H - 66, chW, 16); Tx(chS, W - 11, H - 62, "#ffffff", 9, 2); } }; UI.Add(chU); }
+                    // 2れつの メニュー (たて長に ならない ように)。お金の まどは メニューの 下に ずらす
+                    float mW = Math.Min(W - 8, Math.Max(150, CW(ML, 24) * 2)); int mRows = (ML.Length + 1) / 2; goldY = mW > W - 92 ? 4 + mRows * (H > H0 ? 18 : 13) + 10 + 4 : 4;
+                    int k0r = await Choose(Items(ML), new CO { x = 4, y = 4, w = mW, cols = 2, rows = mRows }); if (chU != null) RmUI(chU); goldY = 4;
+                    int k0 = k0r < 0 ? -1 : Array.IndexOf(MFull, MKeys[k0r]);
                     if (k0 < 0) break;
                     if (k0 == 4) { await OrderMenu(); continue; }
                     if (k0 == 5) { await TacMenu(); continue; }
@@ -1119,14 +1182,14 @@ namespace RPGAtelier
                     int k = k0 > 9 ? k0 - 6 : k0;
                     if (k == 0)
                     {
-                        int isel = 1;
+                        int isel = P["noSort"].B ? 0 : 1; int srtR = P["noSort"].B ? 0 : 1;
                         for (;;)
                         {
                             var L0 = ItemList(); if (L0.Count == 0) { await Message("どうぐを もっていない。"); break; }
                             int so = Math.Max(0, Array.FindIndex(ISORT, q => q.k == (st["isort"].S != "" ? st["isort"].S : "get")));
-                            var L = new List<CI> { new CI { t = "⇅ ならびかえ", r = ISORT[so].n } }; L.AddRange(L0);
-                            int i = await Choose(L, new CO { x = 4, y = 4, w = 170, rows = 7, resv = 74, sel = Math.Min(isel, L.Count - 1), panelB = (q, pb) => { if (q >= 1 && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
-                            isel = i; if (i == 0) { st["isort"] = ISORT[(so + 1) % ISORT.Length].k; continue; }
+                            var L = new List<CI>(); if (srtR == 1) L.Add(new CI { t = "⇅ ならびかえ", r = ISORT[so].n }); L.AddRange(L0);
+                            int i = await Choose(L, new CO { x = 4, y = 4, w = 170, rows = 7, resv = 74, sel = Math.Min(isel, L.Count - 1), panelB = (q, pb) => { if (q >= srtR && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
+                            isel = i; if (srtR == 1 && i == 0) { st["isort"] = ISORT[(so + 1) % ISORT.Length].k; continue; }
                             await UseItem(L[i].id); if (warpFlag) break;
                         }
                         if (warpFlag) { warpFlag = false; break; }
@@ -1158,7 +1221,7 @@ namespace RPGAtelier
                         for (;;)
                         {
                             var S = SlotsM(m); var E = EqOf(m); var s = StatOf(m);
-                            var SLs = S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(); SLs.Add(new CI { t = "⭐ さいきょう そうび", h = "能力が いちばん 高く なる ように 自動で そうびする" });
+                            var SLs = S.Select((x, i) => new CI { t = x.n != "" ? x.n : "?", r = IT(E[i].S) != null ? IT(E[i].S)["name"].S : "なし" }).ToList(); if (!P["noBest"].B) SLs.Add(new CI { t = "⭐ さいきょう そうび", h = "能力が いちばん 高く なる ように 自動で そうびする" });
                             int sl = await Choose(SLs, new CO { x = 4, y = 24, w = 170, title = s.name + $" {TM("atk")}{s.atk} {TM("def")}{s.def}", rows = Math.Min(9, S.Count + 1), help = true });
                             if (sl < 0) break;
                             if (sl == S.Count) { int n = BestEquip(m); AU.SE(n > 0 ? "item" : "buzz"); await Message(n > 0 ? $"{s.name}は いちばん つよい そうびに かえた！" : "いまの そうびが いちばん つよい。"); continue; }
@@ -1225,8 +1288,9 @@ namespace RPGAtelier
                             int i = await Choose(L, new CO { x = 4, y = 28, w = lw, help = true, title = "なにを かいますか？", panel = hasEq ? (j, px) => { if (j >= 0 && j < L.Count) ShopPanel(IT(L[j].id), px, 28, W - px - 4); } : (Action<int, float>)null }); if (i < 0) break;
                             var it2 = IT(L[i].id); int price = it2["price"].I;
                             if (st["gold"].I < price) { AU.SE("buzz"); await Message("お金が たりないようです。"); continue; }
-                            if (!await AskYN($"{it2["name"].S}は {price}ゴールドです。かいますか？")) continue;
-                            st["gold"] = st["gold"].I - price; st["items"][it2["id"].S] = st["items"][it2["id"].S].I + 1; AU.SE("item"); await Message("まいど ありがとう！");
+                            int mxB = Math.Max(1, Math.Min(99 - st["items"][it2["id"].S].I, price > 0 ? st["gold"].I / price : 99));
+                            int nb = P["noBulk"].B || mxB <= 1 ? (await AskYN($"{it2["name"].S}は {price}ゴールドです。かいますか？") ? 1 : 0) : await AskNum($"{it2["name"].S}を いくつ かいますか？", mxB, price, "ごうけい"); if (nb <= 0) continue;
+                            st["gold"] = st["gold"].I - price * nb; st["items"][it2["id"].S] = st["items"][it2["id"].S].I + nb; AU.SE("item"); await Message("まいど ありがとう！");
                         }
                     }
                     if (k == 1)
@@ -1237,8 +1301,9 @@ namespace RPGAtelier
                             if (L.Count == 0) { await Message("うれるものを もっていないようです。"); break; }
                             int i = await Choose(L, new CO { x = 4, y = 28, w = 200, resv = 74, title = "なにを うりますか？", panelB = (q, pb) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, pb, Math.Min(W - 8, 236), true); } }); if (i < 0) break;
                             var it2 = IT(L[i].id); int pr = it2["price"].I / 2;
-                            if (!await AskYN($"{it2["name"].S}なら {pr}ゴールドで かいとります。")) continue;
-                            st["items"][it2["id"].S] = st["items"][it2["id"].S].I - 1; st["gold"] = st["gold"].I + pr; AU.SE("item");
+                            int mxS = st["items"][it2["id"].S].I;
+                            int nSell = P["noBulk"].B || mxS <= 1 ? (await AskYN($"{it2["name"].S}なら {pr}ゴールドで かいとります。") ? 1 : 0) : await AskNum($"{it2["name"].S}を いくつ うりますか？", mxS, pr, "うりね"); if (nSell <= 0) continue;
+                            st["items"][it2["id"].S] = st["items"][it2["id"].S].I - nSell; st["gold"] = st["gold"].I + pr * nSell; AU.SE("item");
                         }
                     }
                 }

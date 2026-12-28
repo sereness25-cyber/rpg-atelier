@@ -193,7 +193,10 @@ namespace RPGAtelier
                 var BL = E.Select(q => q["n"].S.Trim() != "" ? q["n"].S.Trim() : q["c"].S == "sk" ? SKS.First(s => s["id"].S == q["s"].S)["name"].S : q["c"].S == "sg" ? "わざ" : CN(q["c"].S)).ToArray();
                 var cmds = Items(BL); for (int ci = 0; ci < E.Count; ci++) if (E[ci]["c"].S == "b_run") cmds[ci].dis = !canRun;
                 B.cw = Math.Min(W - 70, Math.Max(140, CW(BL, 24) * 2)); if (SIDE) B.cw = Math.Max(SideBox().xr - 6, CW(BL, 26));
-                int k0 = await Choose(cmds, SIDE ? new CO { x = 4, up = true, y = H - 4, w = B.cw, cancel = true } : new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true });
+                JV CM = null; if (!P["noCurMem"].B) { if (!m["cur"].IsObj) m["cur"] = JV.Obj(); CM = m["cur"]; }
+                int cs0 = 0; if (CM != null) for (int cmi = 0; cmi < E.Count; cmi++) if (E[cmi]["c"].S == CM["c"].S && E[cmi]["s"].S == CM["s0"].S) { cs0 = cmi; break; }
+                int k0 = await Choose(cmds, SIDE ? new CO { x = 4, up = true, y = H - 4, w = B.cw, cancel = true, sel = cs0 } : new CO { x = 4, up = true, y = H - 4, w = B.cw, cols = 2, cancel = true, sel = cs0 });
+                if (CM != null && k0 >= 0) { CM["c"] = E[k0]["c"].S; CM["s0"] = E[k0]["s"].S; }
                 if (k0 == -1) return autoBat ? new Act { t = "auto" } : null;   // AUTO で オートに なったら その 人から 自動
                 string C = E[k0]["c"].S; int k = C == "b_fight" ? 0 : C == "b_item" ? 2 : C == "b_guard" ? 3 : C == "b_run" ? 4 : C == "b_stance" ? 5 : 1;
                 if (C == "sk")
@@ -215,14 +218,14 @@ namespace RPGAtelier
                 {
                     var q0 = E[k0]; var L = C == "sg" ? SKS.Where(s => q0["ss"].Items.Any(x => x.S == s["id"].S)).ToList() : SKS.Where(s => !cov.Contains(s["id"].S)).ToList();
                     if (L.Count == 0 || Sealed(m)) { AU.SE("buzz"); if (Sealed(m)) await Message($"{StatOf(m).name}は わざを ふうじられている！"); continue; }
-                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WhyNot(m, s) }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) SkInfo(m, L[q], 4, py, Math.Min(W - 8, 236)); } });
-                    if (j < 0) continue; var r = await SkAct(L[j], m); if (r != null) return r; continue;
+                    int j = await Choose(L.Select(s => new CI { ic = s["icon"].S, t = s["name"].S, r = MpCost(m, s) + "MP", dis = !CanUse(m, s), h = WhyNot(m, s) }).ToList(), new CO { x = 4, up = true, y = H - 4, w = 182, rows = 4, sel = CM != null ? Math.Max(0, L.FindIndex(sq => sq["id"].S == CM["sk"].S)) : 0, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) SkInfo(m, L[q], 4, py, Math.Min(W - 8, 236)); } });
+                    if (j < 0) continue; if (CM != null) CM["sk"] = L[j]["id"].S; var r = await SkAct(L[j], m); if (r != null) return r; continue;
                 }
                 if (k == 2)
                 {
                     var L = ItemList(it => (it["kind"].S == "heal" || it["kind"].S == "mp" || it["kind"].S == "revive" || it["kind"].S == "cure") && ItWhereOk(it)); if (L.Count == 0) { AU.SE("buzz"); continue; }
-                    int j = await Choose(L, new CO { x = 4, up = true, y = H - 4, w = 170, rows = 4, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, py, Math.Min(W - 8, 236)); } }); if (j < 0) continue;
-                    int tg = IT(L[j].id)["iscope"].S == "all" ? -1 : await PickAlly(); if (tg >= -1) return new Act { t = "item", id = L[j].id, tg = tg }; continue;
+                    int j = await Choose(L, new CO { x = 4, up = true, y = H - 4, w = 170, rows = 4, sel = CM != null ? Math.Max(0, L.FindIndex(iq => iq.id == CM["it"].S)) : 0, panel2 = (q, px, py) => { if (q >= 0 && q < L.Count) ItInfo(IT(L[q].id), 4, py, Math.Min(W - 8, 236)); } }); if (j < 0) continue;
+                    if (CM != null) CM["it"] = L[j].id; int tg = IT(L[j].id)["iscope"].S == "all" ? -1 : await PickAlly(); if (tg >= -1) return new Act { t = "item", id = L[j].id, tg = tg }; continue;
                 }
                 if (k == 3) return new Act { t = "guard" };
                 if (k == 4) return new Act { t = "run" };
@@ -252,10 +255,11 @@ namespace RPGAtelier
             await say($"{b.name}の はんげき！", 400); { var q = MemXY(m); AddFx("claw", q.x, q.y); } await Sleep(150);
             await HitMember(m, Math.Max(1, (int)Round((b.e["atk"].D * Bm(b, "atk") - StatOf(m).def * Bm(m, "def") * 0.5) * Rnd(0.85, 1.15))), say);
         }
+        int lastE = -1;
         async Task<int> PickEnemy()
         {
             List<int> Al() => Enumerable.Range(0, B.en.Count).Where(i => B.en[i].hp > 0).ToList();
-            var L = Al(); B.sel = L.Count > 0 ? L[0] : -1;
+            var L = Al(); B.sel = L.Count > 0 ? (!P["noCurMem"].B && L.Contains(lastE) ? lastE : L[0]) : -1;
             try
             {
                 for (;;)
@@ -263,7 +267,7 @@ namespace RPGAtelier
                     var k = await Key(); L = Al(); int p = L.IndexOf(B.sel); if (L.Count == 0) return -1;
                     if (k == "left" || k == "up") { B.sel = L[(p + L.Count - 1) % L.Count]; AU.SE("cursor"); }
                     if (k == "right" || k == "down") { B.sel = L[(p + 1) % L.Count]; AU.SE("cursor"); }
-                    if (k == "a") { AU.SE("ok"); return B.sel; }
+                    if (k == "a") { AU.SE("ok"); lastE = B.sel; return B.sel; }
                     if (k == "b") { AU.SE("cancel"); return -1; }
                 }
             }
@@ -372,6 +376,15 @@ namespace RPGAtelier
             var S = B?.sum; if (S == null) return; st["party"] = S.saved; B.sum = null; sts.Remove(S.m); forms.Remove(S.m); AU.SE("door");
             await say($"{S.name}は かえっていった。\nなかまが もどってきた！", 900);
         }
+        // 弱点: いちど 2ばいが きいた 属性を おぼえて、敵を えらぶ ときに 出す
+        void NoteWeak(BEn b, string el, double em)
+        {
+            if (em != 2 || string.IsNullOrEmpty(el) || P["noWeak"].B || b.e == null || b.e["id"].S == "") return;
+            if (!st["weak"].IsObj) st["weak"] = JV.Obj(); var w = st["weak"]; if (!w[b.e["id"].S].IsArr) w[b.e["id"].S] = JV.Arr();
+            var L = w[b.e["id"].S]; for (int i = 0; i < L.Count; i++) if (L[i].S == el) return; L.Add(el);
+        }
+        double NoteWeakD(BEn b, string el, double em) { NoteWeak(b, el, em); return 0; }
+        static string ElName(string k) => k == "fire" ? "ほのお" : k == "ice" ? "こおり" : k == "thunder" ? "いなずま" : k;
         static double ElMul(JV e, string el) => el == "" ? 1 : e["nul"].S == el ? 0 : e["weak"].S == el ? 2 : e["res"].S == el ? 0.5 : 1;
         void AddFx(string k, float x, float y, float sz = 0)
         {
@@ -777,7 +790,7 @@ namespace RPGAtelier
                         foreach (var b2 in tgs)
                         {
                             if (b2.hp <= 0) continue; if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b2.name}は ひらりと かわした！", 500); continue; }
-                            bool crit2 = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em2 = ElMul(b2.e, elw), sa2 = (dw && h < ws.Count ? s.atk - wsum + ws[h]["val"].I : s.atk) * Bm(m, "atk");
+                            bool crit2 = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em2 = ElMul(b2.e, elw), _nw2 = NoteWeakD(b2, elw, ElMul(b2.e, elw)), sa2 = (dw && h < ws.Count ? s.atk - wsum + ws[h]["val"].I : s.atk) * Bm(m, "atk");
                             double dd2 = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b2)) : double.NaN; if (double.IsNaN(dd2)) dd2 = (sa2 - b2.e["def"].D * Bm(b2, "def") * 0.5) * Rnd(0.85, 1.15);
                             if (em2 == 0) { await say($"{b2.name}には きかない！", 450); continue; } double sm2 = SlayMul(m, b2, null);
                             int d2 = Math.Max(1, (int)Round(dd2 * em2 * sm2 * EnvMul(elw) * 0.7)); if (crit2) d2 = Math.Max(d2, (int)Round(sa2 * Rnd(1.4, 1.7) * em2 * sm2 * 0.7));
@@ -787,7 +800,7 @@ namespace RPGAtelier
                     }
                     var b = Alive1(B.en, a.tg, x => x.hp > 0); if (b == null) return; if (h > 0) await say(dw ? $"{s.name}の ひだり手の こうげき！" : $"{s.name}の 2かいめの こうげき！", 300);
                     if (Rand() < 0.05) { AU.SE("miss"); await say($"ミス！ {b.name}は ひらりと かわした！", 600); continue; }
-                    bool crit = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em = ElMul(b.e, elw), sa = (dw && h < ws.Count ? s.atk - wsum + ws[h]["val"].I : s.atk) * Bm(m, "atk");
+                    bool crit = Rand() < 1 / 14.0 + (TSum(m, "crit") + (bare ? TSum(m, "bareC") : 0)) / 100; double em = ElMul(b.e, elw), _nw = NoteWeakD(b, elw, ElMul(b.e, elw)), sa = (dw && h < ws.Count ? s.atk - wsum + ws[h]["val"].I : s.atk) * Bm(m, "atk");
                     double dd = P["atkF"].S != "" ? Fdmg(P["atkF"].S, JV.Null, FcM(m), FcE(b)) : double.NaN; if (double.IsNaN(dd)) dd = (sa - b.e["def"].D * Bm(b, "def") * 0.5) * Rnd(0.85, 1.15);
                     if (em == 0) { AddFx(AtkFx(m, dw && h < ws.Count ? ws[h] : null), b.x, b.cy); await say($"{b.name}には きかない！", 450); continue; } double sm = SlayMul(m, b, null);
                     int d = Math.Max(1, (int)Round(dd * em * sm * EnvMul(elw))); if (crit) { d = Math.Max(d, (int)Round(sa * Rnd(1.4, 1.7) * em * sm)); await say("かいしんの いちげき！", 400); }
@@ -874,7 +887,7 @@ namespace RPGAtelier
                     for (int h = 0; h < hits; h++) foreach (var b0 in L)
                     {
                         var b = h > 0 && kind == "atk" ? Alive1(B.en, a.tg, x => x.hp > 0) : b0; if (b == null || b.hp <= 0) continue; if (h > 0) { AddFx(fk, b.x, b.cy); await Sleep(160); }
-                        double em = ElMul(b.e, el), sa = phys ? s.atk * Bm(m, "atk") : s.mat * Bm(m, "mat"), bd = pierce ? 0 : phys ? b.e["def"].D * Bm(b, "def") : GameData.EMdf(b.e) * Bm(b, "mdf");
+                        double em = ElMul(b.e, el), _nw = NoteWeakD(b, el, ElMul(b.e, el)), sa = phys ? s.atk * Bm(m, "atk") : s.mat * Bm(m, "mat"), bd = pierce ? 0 : phys ? b.e["def"].D * Bm(b, "def") : GameData.EMdf(b.e) * Bm(b, "mdf");
                         double dd = f != "" ? Fdmg(f, sk["fv"], FcM(m), FcE(b, pierce)) : double.NaN;
                         if (double.IsNaN(dd)) dd = phys ? (sa + pw - bd * 0.5) * Rnd(0.9, 1.1) : (pw * (1 + 0.05 * (m["lv"].I - 1)) + sa * 0.15 - bd * 0.25) * Rnd(0.9, 1.1);
                         if (em == 0) { await say($"{b.name}には きかない！", 450); continue; } int d = Math.Max(1, (int)Round(dd * em * SlayMul(m, b, sk) * EnvMul(el)));

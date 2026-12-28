@@ -104,8 +104,8 @@ namespace RPGAtelier
         float pendA = -1;
         // ---------- ⏩ はやおくり・AUTO・SAVE ボタン (Web版と おなじ。キーボードの C / Tab / Q・L でも できる) ----------
         // たて向きは 左下、よこ向きは 右上に ならぶ。SAVE は タップで クイックセーブ、長おしで クイックロード
-        static readonly string[] QB = { "fast", "auto", "save" };
-        bool QbOn(int i) => P != null && (i == 0 ? !P["noFast"].B : i == 1 ? !P["noAuto"].B : !P["noQuick"].B);
+        static readonly string[] QB = { "fast", "auto", "msg", "log", "save" };
+        bool QbOn(int i) => P != null && !P[new[] { "noFast", "noAuto", "noAmsg", "noLog", "noQuick" }[i]].B;
         Rect QbR(int i)
         {
             float u = PadU, d = 36 * u, off = (14 + 46 * i) * u;
@@ -117,11 +117,11 @@ namespace RPGAtelier
         {
             var p = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
             if (Input.GetMouseButtonDown(0)) { qbDown = QbAt(p); qbT = Time.unscaledTime; qbLong = false; }
-            if (qbDown == 2 && !qbLong && Input.GetMouseButton(0) && Time.unscaledTime - qbT > 0.6f) { qbLong = true; Quick("load"); }
+            if (qbDown == 4 && !qbLong && Input.GetMouseButton(0) && Time.unscaledTime - qbT > 0.6f) { qbLong = true; Quick("load"); }
             if (Input.GetMouseButtonUp(0) && qbDown >= 0)
             {
                 int i = qbDown; qbDown = -1;
-                if (QbAt(p) == i && !qbLong) { if (i == 0) ToggleFast(); else if (i == 1) ToggleAuto(); else Quick("save"); }
+                if (QbAt(p) == i && !qbLong) { if (i == 0) ToggleFast(); else if (i == 1) ToggleAuto(); else if (i == 2) ToggleAmsg(); else if (i == 3) ToggleLog(); else Quick("save"); }
             }
         }
         void DrawQuickBtns()
@@ -129,11 +129,11 @@ namespace RPGAtelier
             if (P == null || !alive) return; if (circleTex == null) MakeCircle();
             for (int i = 0; i < QB.Length; i++)
             {
-                if (!QbOn(i)) continue; var r = QbR(i); bool on = i == 0 ? fast : i == 1 ? autoBat : qbDown == 2;
-                GUI.color = on ? (i == 1 ? new Color(0.55f, 1f, 0.6f, 0.6f) : new Color(1f, 0.9f, 0.5f, 0.55f)) : new Color(1, 1, 1, 0.13f); GUI.DrawTexture(r, circleTex);
+                if (!QbOn(i)) continue; var r = QbR(i); bool on = i == 0 ? fast : i == 1 ? autoBat : i == 2 ? AmsgOn : i == 3 ? logU != null : qbDown == 4;
+                GUI.color = on ? (i == 1 ? new Color(0.55f, 1f, 0.6f, 0.6f) : i == 2 ? new Color(0.55f, 0.85f, 1f, 0.6f) : new Color(1f, 0.9f, 0.5f, 0.55f)) : new Color(1, 1, 1, 0.13f); GUI.DrawTexture(r, circleTex);
                 var bs = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(r.height * (i == 0 ? 0.36f : 0.25f)) }; if (i > 0) bs.font = Gfx.Font;
                 bs.normal.textColor = on ? Color.black : new Color(1, 1, 1, 0.8f); GUI.color = Color.white;
-                GUI.Label(r, i == 0 ? "▶▶" : i == 1 ? "AUTO" : "SAVE", bs);
+                GUI.Label(r, new[] { "▶▶", "AUTO", "MSG", "LOG", "SAVE" }[i], bs);
             }
             GUI.color = Color.white;
         }
@@ -177,7 +177,7 @@ namespace RPGAtelier
             var top = UI.Count > 0 ? UI[UI.Count - 1] : null;
             if (waiters.Count > 0 || UI.Count > 0 || busy || mode != "map")
             {
-                if (top != null && top.hit != null && waiters.Count > 0) { int r = top.hit(px, py); if (r == -3) { Press("right"); return; } if (r >= 0) { top.pick?.Invoke(r); top.fl = Time.unscaledTime; pendA = Time.unscaledTime + 0.12f; return; } if (r == -2) { Press("b"); return; } return; }
+                if (top != null && top.hit != null && waiters.Count > 0) { int r = top.hit(px, py); if (r == -3) { Press("right"); return; } if (r == -4) { Press("left"); return; } if (r >= 0) { top.pick?.Invoke(r); top.fl = Time.unscaledTime; pendA = Time.unscaledTime + 0.12f; return; } if (r == -2) { Press("b"); return; } return; }
                 Press("a"); return;
             }
             if (map == null) return;

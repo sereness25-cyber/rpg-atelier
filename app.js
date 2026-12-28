@@ -206,7 +206,7 @@ ${PLAY_HTML}<div id="sheets"></div><div id="toast"></div>
 const PLAY_HTML = `<div id="play" class="scr hide"><div id="gameBox"><canvas></canvas></div>
 <div id="pad"><div id="dpad"><div class="dp u">▲</div><div class="dp l">◀</div><div class="dp c"></div><div class="dp r">▶</div><div class="dp d">▼</div></div>
 <div id="ab"><button id="bB" class="abtn">B</button><button id="bA" class="abtn">A</button></div></div>
-<button id="playX" aria-label="終了">✕</button><button id="playDbg" aria-label="テスト用ツール">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playAuto" aria-label="オート戦闘">AUTO</button><button id="playQS" aria-label="クイックセーブ (長押しでクイックロード)">💾</button><button id="playMenu" aria-label="メニュー・戻る">≡</button><div id="stick"><i></i></div><div id="playHint">A=調べる・決定　B=メニュー・戻る</div></div>`;
+<button id="playX" aria-label="終了">✕</button><button id="playDbg" aria-label="テスト用ツール">🛠</button><button id="playFast" aria-label="早送り">⏩</button><button id="playAuto" aria-label="オート戦闘">AUTO</button><button id="playMsg" aria-label="会話のオート送り">MSG</button><button id="playLog" aria-label="会話ログ">LOG</button><button id="playQS" aria-label="クイックセーブ (長押しでクイックロード)">💾</button><button id="playMenu" aria-label="メニュー・戻る">≡</button><div id="stick"><i></i></div><div id="playHint">A=調べる・決定　B=メニュー・戻る</div></div>`;
 // 書き出したファイルでも このコードで うごく
 const PLAYER_JS = `(${(() => {
   const showScr = id => document.querySelectorAll('.scr').forEach(s => s.classList.toggle('hide', s.id !== id));
@@ -233,8 +233,8 @@ const PLAYER_JS = `(${(() => {
   if (gd) {   // 書き出したファイルのとき
     const P = JSON.parse(gd.textContent), el = document.getElementById('play');
     showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el); if (typeof padStyle === 'function') padStyle(el, P);
-    const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn(el.querySelector('#playQS'), P); const ab = el.querySelector('#playAuto'); ab.style.display = P.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto();
-    const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f), onAuto: f => ab.classList.toggle('on', f) }); };
+    const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn(el.querySelector('#playQS'), P); const ab = el.querySelector('#playAuto'); ab.style.display = P.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto(); const mb = el.querySelector('#playMsg'), lb = el.querySelector('#playLog'); mb.style.display = P.noAmsg ? 'none' : ''; mb.onclick = () => ENG.amsg(); lb.style.display = P.noLog ? 'none' : ''; lb.onclick = () => ENG.log();
+    const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f), onAuto: f => ab.classList.toggle('on', f), onAmsg: f => mb.classList.toggle('on', f) }); };
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
     const fh = () => document.documentElement.style.setProperty('--H', innerHeight + 'px'); addEventListener('resize', fh); fh();
   }
@@ -245,8 +245,8 @@ const Play = {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
     showScr('play'); padStyle(el, p); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
-    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn($('#playQS'), p); const ab = $('#playAuto'); ab.classList.remove('on'); ab.style.display = p.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto();
-    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f), onAuto: f => $('#playAuto').classList.toggle('on', f) }));
+    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn($('#playQS'), p); const ab = $('#playAuto'); ab.classList.remove('on'); ab.style.display = p.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto(); const mb = $('#playMsg'), lb = $('#playLog'); mb.style.display = p.noAmsg ? 'none' : ''; mb.onclick = () => ENG.amsg(); lb.style.display = p.noLog ? 'none' : ''; lb.onclick = () => ENG.log();
+    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f), onAuto: f => $('#playAuto').classList.toggle('on', f), onAmsg: f => $('#playMsg').classList.toggle('on', f) }));
   },
 };
 

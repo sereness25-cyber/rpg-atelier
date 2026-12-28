@@ -930,7 +930,10 @@ namespace RPGAtelier.Tools
             {
                 EditorGUILayout.LabelField("ウィンドウのデザイン (戦闘・メニュー・会話)", EditorStyles.miniBoldLabel);
                 PopupJV("ウィンドウの色", P, "winTheme", new List<(JV, string)> { ("", "紺 (標準)"), ("black", "黒"), ("wood", "木"), ("pink", "ピンク"), ("green", "緑"), ("sky", "空色"), ("gold", "金の縁取り") });
-                IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("AUTO (オート戦闘。Tab キー) を使わない", P, "noAuto"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
+                IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("AUTO (オート戦闘。Tab キー) を使わない", P, "noAuto");
+                BoolF("MSG 会話のオート送り (M キー) を使わない", P, "noAmsg"); BoolF("LOG 会話ログ (H キー) を使わない", P, "noLog"); BoolF("メニューの「オプション」を使わない", P, "noOpt"); BoolF("ダッシュを使わない", P, "noDash");
+                BoolF("メニューの「まとめて回復」を使わない", P, "noHealAll"); BoolF("そうびの「さいきょう そうび」を使わない", P, "noBest"); BoolF("どうぐの「ならびかえ」を使わない", P, "noSort"); BoolF("ショップのまとめ買い・まとめ売りを使わない", P, "noBulk");
+                BoolF("戦闘で見つけた弱点を表示しない", P, "noWeak"); BoolF("戦闘のカーソル記憶を使わない", P, "noCurMem"); BoolF("メニューに宝箱ののこりを表示しない", P, "noChest"); BoolF("💾 セーブの確認を省く (「セーブしますか？」と上書き確認)", P, "saveFast"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
                 EditorGUILayout.LabelField("ステータス名 (空欄なら標準の名前)", EditorStyles.miniBoldLabel);
                 if (!P["terms"].IsObj) P["terms"] = JV.Obj();
                 foreach (var (tk, tn) in new[] { ("hp", "HP"), ("mp", "MP"), ("atk", "攻撃力"), ("def", "防御力"), ("spd", "素早さ"), ("mat", "魔力"), ("mdf", "魔力防御"), ("lv", "レベル"), ("exp", "経験値"), ("gold", "通貨の単位 (G)") }) TextF(tn, P["terms"], tk);
