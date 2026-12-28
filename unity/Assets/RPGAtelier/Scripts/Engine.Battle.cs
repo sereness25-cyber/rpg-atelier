@@ -475,7 +475,7 @@ namespace RPGAtelier
         }
         // サイドビュー: 仲間を 右に ななめに ならべる (engine.js の sideLay / pose / drawSide と おなじ)
         bool SIDE => P["bview"].S == "side";
-        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood", "denimboy", "silvercape" };
+        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood", "denimboy", "silvercape", "karategirl", "flowerbell" };
         (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 42 : 28, sp = pt ? 19 : 14; return (Mathf.Round(W * 0.8f + i * 5 - (n - 1) * 2), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
         readonly Dictionary<JV, (int p, double t)> poses = new Dictionary<JV, (int, double)>();
         void Pose(JV m, int p, double ms) { if (B != null) poses[m] = (p, Now + ms); }
