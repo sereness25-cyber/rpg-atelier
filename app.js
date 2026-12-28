@@ -240,7 +240,7 @@ const PLAYER_JS = `(${(() => {
     const P = JSON.parse(gd.textContent), el = document.getElementById('play');
     showScr('play'); el.querySelector('#playX').style.display = 'none'; Pad(el); if (typeof padStyle === 'function') padStyle(el, P);
     const fb = el.querySelector('#playFast'); fb.style.display = P.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn(el.querySelector('#playQS'), P); const ab = el.querySelector('#playAuto'); ab.style.display = P.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto(); const mb = el.querySelector('#playMsg'), lb = el.querySelector('#playLog'); msgBtn(mb, P); lb.style.display = P.noLog ? 'none' : ''; lb.onclick = () => ENG.log();
-    const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f), onAuto: f => ab.classList.toggle('on', f), onAmsg: f => mb.classList.toggle('on', f) }); };
+    const go = () => { ENG.start(P, el.querySelector('#gameBox'), { onFast: f => fb.classList.toggle('on', f), onAuto: f => ab.classList.toggle('on', f), onAmsg: f => mb.classList.toggle('on', f), onBattle: f => el.querySelector('#playQS').classList.toggle('off', f) }); };
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
     const fh = () => document.documentElement.style.setProperty('--H', innerHeight + 'px'); addEventListener('resize', fh); fh();
   }
@@ -251,8 +251,8 @@ const Play = {
     const el = $('#play'); if (!Play.ready) { Pad(el); Play.ready = true; }
     showScr('play'); padStyle(el, p); const back = o.back || (() => Home.show());
     const quit = () => { ENG.stop(); back(); };
-    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn($('#playQS'), p); const ab = $('#playAuto'); ab.classList.remove('on'); ab.style.display = p.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto(); const mb = $('#playMsg'), lb = $('#playLog'); msgBtn(mb, p); lb.style.display = p.noLog ? 'none' : ''; lb.onclick = () => ENG.log();
-    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f), onAuto: f => $('#playAuto').classList.toggle('on', f), onAmsg: f => $('#playMsg').classList.toggle('on', f) }));
+    $('#playX').onclick = quit; const db = $('#playDbg'); db.style.display = o.test ? '' : 'none'; db.onclick = () => ENG.debug(); const fb = $('#playFast'); fb.classList.remove('on'); fb.style.display = p.noFast ? 'none' : ''; fb.onclick = () => ENG.fast(); qsBtn($('#playQS'), p); $('#playQS').classList.remove('off'); const ab = $('#playAuto'); ab.classList.remove('on'); ab.style.display = p.noAuto ? 'none' : ''; ab.onclick = () => ENG.auto(); const mb = $('#playMsg'), lb = $('#playLog'); msgBtn(mb, p); lb.style.display = p.noLog ? 'none' : ''; lb.onclick = () => ENG.log();
+    requestAnimationFrame(() => ENG.start(clone(p), $('#gameBox'), { ...o, onQuit: quit, onFast: f => $('#playFast').classList.toggle('on', f), onAuto: f => $('#playAuto').classList.toggle('on', f), onAmsg: f => $('#playMsg').classList.toggle('on', f), onBattle: f => $('#playQS').classList.toggle('off', f) }));
   },
 };
 

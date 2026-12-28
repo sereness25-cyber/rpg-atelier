@@ -1174,7 +1174,7 @@ const ENG = (() => {
     const SEEN = st.seen || (st.seen = {}); B.en.forEach(b => { SEEN[b.e.id] = 1; b.bk = b.e.brk | 0; });
     B.pre = o.pre || nextPre; nextPre = null;
     layoutEn();
-    mode = 'battle'; AU.bgm(o.bgm || (o.boss ? P.bossBgm || 'boss' : (map && map.bbgm) || P.bbgm || 'battle'));
+    mode = 'battle'; if (opts.onBattle) opts.onBattle(true); AU.bgm(o.bgm || (o.boss ? P.bossBgm || 'boss' : (map && map.bbgm) || P.bbgm || 'battle'));
     const pw = partyWin(true); UI.push(pw);
     const say = async (s, ms = 700) => { B.text = s; await sleepOrKey(ms); };
     let res = null;
@@ -1228,7 +1228,7 @@ const ENG = (() => {
       if (res === 'run' && !SIM) PS().run++;
     } finally { rmUI(pw); if (B && B.sum) { st.party = B.sum.saved; B.sum = null; } }
     st.party.forEach(m => { m.guard = false; delete m.ail; });
-    lastTurns = B ? B.turn | 0 : 0; B = null; mode = 'map'; if (res !== 'lose') AU.bgm(prev === 'battle' || prev === 'boss' ? map.bgm : prev);
+    lastTurns = B ? B.turn | 0 : 0; B = null; mode = 'map'; if (opts.onBattle) opts.onBattle(false); if (res !== 'lose') AU.bgm(prev === 'battle' || prev === 'boss' ? map.bgm : prev);
     if (retry) { st = JSON.parse(snap); st.ps = st.ps || {}; AU.bgm(prev); return battle(ids, o); }
     return res;
   };
@@ -1727,6 +1727,7 @@ const ENG = (() => {
   const qsNote = s => { qsMsg = s; qsT = performance.now(); };
   const quick = kind => {
     if (!alive || P.noQuick) return; const free = mode === 'map' && !busy && !UI.length && !waiters.length && pl && !pl.moving;
+    if (mode === 'battle') { AU.se('buzz'); return; }   // 戦闘中は クイックセーブ・ロード できない
     if (!free) { AU.se('buzz'); qsNote(kind === 'save' ? 'いまは クイックセーブ できない' : 'いまは クイックロード できない'); return; }
     if (kind === 'save') { try { localStorage.setItem(SAVE(4), JSON.stringify({ ...st, at: Date.now() })); } catch {} AU.se('save'); qsNote('💾 クイックセーブ しました'); return; }
     const d = readSlot(4); if (!d) { AU.se('buzz'); qsNote('クイックセーブが ありません'); return; }

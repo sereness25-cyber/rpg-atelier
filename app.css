@@ -290,6 +290,7 @@ body.solo #playLog { left: calc(var(--sl) + 152px); }
 #playMsg.on { background: #8cd8ff99; color: #000; }
 #playMsg { touch-action: none; -webkit-user-select: none; user-select: none; }
 #playMsg.skip { background: #ffb06099; color: #000; }
+#playQS.off { opacity: .3; pointer-events: none; }
 #playQS { position: absolute; bottom: calc(var(--sb) + 26px); left: calc(var(--sl) + 290px); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff2; color: #fffc; font-size: 15px; z-index: 5; touch-action: none; -webkit-user-select: none; user-select: none; }
 body.solo #playQS { left: calc(var(--sl) + 198px); }
 @media (orientation: landscape) { #playQS { bottom: auto; top: calc(var(--st) + 10px); left: auto; right: calc(var(--sr) + 290px); } body.solo #playQS { right: calc(var(--sr) + 198px); } }

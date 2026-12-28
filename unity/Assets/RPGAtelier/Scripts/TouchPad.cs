@@ -111,7 +111,7 @@ namespace RPGAtelier
             float u = PadU, d = 36 * u, off = (14 + 46 * i) * u;
             return Portrait ? new Rect(off, Screen.height - 26 * u - d, d, d) : new Rect(Screen.width - off - d, 10 * u, d, d);
         }
-        int QbAt(Vector2 p) { for (int i = 0; i < QB.Length; i++) if (QbOn(i) && QbR(i).Contains(p)) return i; return -1; }
+        int QbAt(Vector2 p) { for (int i = 0; i < QB.Length; i++) if (QbOn(i) && QbR(i).Contains(p)) return i == 4 && mode == "battle" ? -2 : i; return -1; }   // 戦闘中の SAVE は おせない (-2 = さわっても なにも しない)
         int qbDown = -1; float qbT; bool qbLong;
         void ReadQuickBtns()
         {
@@ -134,7 +134,7 @@ namespace RPGAtelier
                 if (!QbOn(i)) continue; var r = QbR(i); bool on = i == 0 ? fast : i == 1 ? autoBat : i == 2 ? AmsgOn || skipHold : i == 3 ? logU != null : qbDown == 4;
                 GUI.color = on ? (i == 1 ? new Color(0.55f, 1f, 0.6f, 0.6f) : i == 2 ? new Color(0.55f, 0.85f, 1f, 0.6f) : new Color(1f, 0.9f, 0.5f, 0.55f)) : new Color(1, 1, 1, 0.13f); GUI.DrawTexture(r, circleTex);
                 var bs = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(r.height * (i == 0 ? 0.36f : 0.25f)) }; if (i > 0) bs.font = Gfx.Font;
-                bs.normal.textColor = on ? Color.black : new Color(1, 1, 1, 0.8f); GUI.color = Color.white;
+                bs.normal.textColor = on ? Color.black : new Color(1, 1, 1, i == 4 && mode == "battle" ? 0.25f : 0.8f); GUI.color = Color.white;
                 GUI.Label(r, new[] { "▶▶", "AUTO", "MSG", "LOG", "SAVE" }[i], bs);
             }
             GUI.color = Color.white;
@@ -151,7 +151,7 @@ namespace RPGAtelier
                 var t = Input.GetTouch(i); var p = new Vector2(t.position.x, Screen.height - t.position.y);
                 if (t.phase == TouchPhase.Began)
                 {
-                    if (QbAt(p) >= 0) continue;   // ⏩・AUTO・SAVE ボタンは ReadQuickBtns で
+                    if (QbAt(p) != -1) continue;   // ⏩・AUTO・SAVE ボタンは ReadQuickBtns で
                     if (MenuBtnR.Contains(p)) { Press("b"); continue; }
                     if (Stick && StickBtn != "" && (BtnR(true).Contains(p) || StickBtn == "ab" && BtnR(false).Contains(p))) continue;
                     if (Stick && tch.Count == 0) { stkId = t.fingerId; stkO = stkP = p; stkDir = -1; stkMv = false; }

@@ -52,7 +52,8 @@ namespace RPGAtelier
         void QsNote(string s) { qsMsg = s; qsT = Now; }
         void Quick(string kind)
         {
-            if (!alive || P == null || P["noQuick"].B) return; bool free = mode == "map" && !busy && UI.Count == 0 && waiters.Count == 0 && pl != null && !pl.moving;
+            if (!alive || P == null || P["noQuick"].B) return; if (mode == "battle") { AU.SE("buzz"); return; }   // 戦闘中は クイックセーブ・ロード できない
+            bool free = mode == "map" && !busy && UI.Count == 0 && waiters.Count == 0 && pl != null && !pl.moving;
             if (!free) { AU.SE("buzz"); QsNote(kind == "save" ? "いまは クイックセーブ できない" : "いまは クイックロード できない"); return; }
             if (kind == "save") { try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath(4))); File.WriteAllText(SavePath(4), st.ToJson()); } catch (Exception e) { Debug.LogWarning("クイックセーブできませんでした: " + e.Message); } AU.SE("save"); QsNote("💾 クイックセーブ しました"); return; }
             var d = ReadSlot(4); if (d == null) { AU.SE("buzz"); QsNote("クイックセーブが ありません"); return; }
