@@ -148,7 +148,7 @@ namespace RPGAtelier
         readonly HashSet<string> padNow = new HashSet<string>(), padOld = new HashSet<string>();
         void PollPad()
         {
-            if (!P["noCtrl"].B) Pad.Read(padNow); ReadTouch(padNow); ReadGesture();
+            if (!P["noCtrl"].B) Pad.Read(padNow); ReadQuickBtns(); ReadTouch(padNow); ReadGesture();
             foreach (var k in padNow) if (!padOld.Contains(k)) { if (k == "fast") ToggleFast(); else Down(k); }
             foreach (var k in padOld) if (!padNow.Contains(k) && k != "fast") Up(k);
             padOld.Clear(); padOld.UnionWith(padNow);
@@ -319,7 +319,7 @@ namespace RPGAtelier
                 if (fadeA > 0) Gfx.Rect(-10, -10, W + 20, H + 20, new Color(0, 0, 0, fadeA));                if (simInfo != null) { Gfx.Rect(0, 0, W, H, new Color(0.06f, 0.07f, 0.12f, 1)); Gfx.Box(30, H / 2 - 14, W - 60, 28); Tx("📊 " + simInfo, W / 2, H / 2 - 5, "#ffffff", 10, 1); }
             }
             finally { GUI.EndClip(); Gfx.OX = bx; Gfx.OY = by; }
-            DrawTouchPad();
+            DrawTouchPad(); DrawQuickBtns();
         }
         void DrawMap()
         {

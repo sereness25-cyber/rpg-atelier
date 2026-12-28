@@ -102,6 +102,41 @@ namespace RPGAtelier
             GUI.color = new Color(0.9f, 0.93f, 1f, al); GUI.DrawTexture(new Rect(stkO.x + dv.x - r, stkO.y + dv.y - r, r * 2, r * 2), circleTex); GUI.color = Color.white;
         }
         float pendA = -1;
+        // ---------- ⏩ はやおくり・AUTO・SAVE ボタン (Web版と おなじ。キーボードの C / Tab / Q・L でも できる) ----------
+        // たて向きは 左下、よこ向きは 右上に ならぶ。SAVE は タップで クイックセーブ、長おしで クイックロード
+        static readonly string[] QB = { "fast", "auto", "save" };
+        bool QbOn(int i) => P != null && (i == 0 ? !P["noFast"].B : i == 1 ? !P["noAuto"].B : !P["noQuick"].B);
+        Rect QbR(int i)
+        {
+            float u = PadU, d = 36 * u, off = (14 + 46 * i) * u;
+            return Portrait ? new Rect(off, Screen.height - 26 * u - d, d, d) : new Rect(Screen.width - off - d, 10 * u, d, d);
+        }
+        int QbAt(Vector2 p) { for (int i = 0; i < QB.Length; i++) if (QbOn(i) && QbR(i).Contains(p)) return i; return -1; }
+        int qbDown = -1; float qbT; bool qbLong;
+        void ReadQuickBtns()
+        {
+            var p = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+            if (Input.GetMouseButtonDown(0)) { qbDown = QbAt(p); qbT = Time.unscaledTime; qbLong = false; }
+            if (qbDown == 2 && !qbLong && Input.GetMouseButton(0) && Time.unscaledTime - qbT > 0.6f) { qbLong = true; Quick("load"); }
+            if (Input.GetMouseButtonUp(0) && qbDown >= 0)
+            {
+                int i = qbDown; qbDown = -1;
+                if (QbAt(p) == i && !qbLong) { if (i == 0) ToggleFast(); else if (i == 1) ToggleAuto(); else Quick("save"); }
+            }
+        }
+        void DrawQuickBtns()
+        {
+            if (P == null || !alive) return; if (circleTex == null) MakeCircle();
+            for (int i = 0; i < QB.Length; i++)
+            {
+                if (!QbOn(i)) continue; var r = QbR(i); bool on = i == 0 ? fast : i == 1 ? autoBat : qbDown == 2;
+                GUI.color = on ? (i == 1 ? new Color(0.55f, 1f, 0.6f, 0.6f) : new Color(1f, 0.9f, 0.5f, 0.55f)) : new Color(1, 1, 1, 0.13f); GUI.DrawTexture(r, circleTex);
+                var bs = new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(r.height * (i == 0 ? 0.36f : 0.25f)) }; if (i > 0) bs.font = Gfx.Font;
+                bs.normal.textColor = on ? Color.black : new Color(1, 1, 1, 0.8f); GUI.color = Color.white;
+                GUI.Label(r, i == 0 ? "▶▶" : i == 1 ? "AUTO" : "SAVE", bs);
+            }
+            GUI.color = Color.white;
+        }
         void ReadGesture()
         {
             if (pendA > 0 && Time.unscaledTime >= pendA) { pendA = -1; Press("a"); }
@@ -114,6 +149,7 @@ namespace RPGAtelier
                 var t = Input.GetTouch(i); var p = new Vector2(t.position.x, Screen.height - t.position.y);
                 if (t.phase == TouchPhase.Began)
                 {
+                    if (QbAt(p) >= 0) continue;   // ⏩・AUTO・SAVE ボタンは ReadQuickBtns で
                     if (MenuBtnR.Contains(p)) { Press("b"); continue; }
                     if (Stick && StickBtn != "" && (BtnR(true).Contains(p) || StickBtn == "ab" && BtnR(false).Contains(p))) continue;
                     if (Stick && tch.Count == 0) { stkId = t.fingerId; stkO = stkP = p; stkDir = -1; stkMv = false; }
