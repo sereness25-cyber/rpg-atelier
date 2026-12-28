@@ -1377,7 +1377,7 @@ const ENG = (() => {
     st.party.forEach((m, i) => {
       const a = A(m.a) || {}, k = (a.spr || '').startsWith('pc:') ? a.spr.slice(3).split('#')[0] : '', L = sideLay(i, n), ps = B.pose && B.pose.get(m);
       let p = m.hp <= 0 ? 4 : ps && ps.t > now ? ps.p : 0, x = L.x, y = L.y; if (B.win && m.hp > 0) { p = -1; y -= Math.abs(Math.sin((now - B.win) / 160)) * 5; } else if (p > 0 && p < 3 || B.act === i || B.doer === m) x -= 16; if (p === 3) x += Math.sin(now / 25) * 2;
-      const bt = k && PBT.has(k) ? pcImg(k + '_bt', P) : null; c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      const bt = k && PBT.has(k) ? pcImg(a.btv && (PBTV[k] || []).some(v => v[0] === a.btv) ? a.btv : k + '_bt', P) : null; c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
       // p = -1 は 勝ちポーズ: 6コマめが あれば それ、なければ まほうの ポーズ
       if (p < 0) p = bt && bt.width >= 960 ? 5 : 2;
       if (bt) { const hh = L.hh * 1.25; c.drawImage(bt, p * 160, 0, 160, 160, x - hh / 2, y - hh, hh, hh); }

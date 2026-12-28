@@ -475,7 +475,9 @@ namespace RPGAtelier
         }
         // サイドビュー: 仲間を 右に ななめに ならべる (engine.js の sideLay / pose / drawSide と おなじ)
         bool SIDE => P["bview"].S == "side";
-        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood", "denimboy", "silvercape", "karategirl", "flowerbell", "ponygirl" };
+        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood", "denimboy", "silvercape", "karategirl", "flowerbell" };
+        // 戦闘の 絵を えらべる キャラ (actor の btv に ファイル名)
+        static readonly Dictionary<string, (string f, string n)[]> PBTV = new Dictionary<string, (string, string)[]> { ["karategirl"] = new[] { ("", "空手着"), ("karategirl_bt2", "制服") } };
         (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 42 : 28, sp = pt ? 19 : 14; return (Mathf.Round(W * 0.8f + i * 5 - (n - 1) * 2), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
         readonly Dictionary<JV, (int p, double t)> poses = new Dictionary<JV, (int, double)>();
         void Pose(JV m, int p, double ms) { if (B != null) poses[m] = (p, Now + ms); }
@@ -486,7 +488,7 @@ namespace RPGAtelier
             {
                 var m = Party[i]; var a = A(m["a"].S); string spr = a != null ? a["spr"].S : "", k = spr.StartsWith("pc:") ? spr.Substring(3).Split('#')[0] : ""; var L = SideLay(i, n);
                 int p = m["hp"].I <= 0 ? 4 : poses.TryGetValue(m, out var ps) && ps.t > now ? ps.p : 0; float x = L.x, y = L.y; if (B.win > 0 && m["hp"].I > 0) { p = -1; y -= Mathf.Abs(Mathf.Sin((float)(now - B.win) / 160)) * 5; } else if ((p > 0 && p < 3) || B.act == i || B.doer == (object)m) x -= 16; if (p == 3) x += Mathf.Sin((float)now / 25) * 2;
-                var bt = k != "" && PBT.Contains(k) ? G.PC(k + "_bt") : null; var wk = k != "" ? G.PC(k) : null;
+                var bt = k != "" && PBT.Contains(k) ? G.PC(a["btv"].S != "" && PBTV.TryGetValue(k, out var bvs) && bvs.Any(q => q.f == a["btv"].S) ? a["btv"].S : k + "_bt") : null; var wk = k != "" ? G.PC(k) : null;
                 if (p < 0) p = bt != null && bt.width >= 960 ? 5 : 2;   // 勝ちポーズ: 6コマめが あれば それ
                 if (bt != null) { float hh = L.hh * 1.25f; Gfx.Img(bt, p * 160, 0, 160, 160, x - hh / 2, y - hh, hh, hh, 1, false); }
                 else if (wk != null) { float hh = L.hh * 0.9f, ww = hh * 0.75f; Gfx.Img(wk, 96, 128, 96, 128, x - ww / 2, y - hh, ww, hh, p == 4 ? 0.5f : 1, false); }
