@@ -310,12 +310,14 @@ namespace RPGAtelier
             foreach (var kv in KV)
             {
                 var it = IT(kv.Key); if (kv.Value.I <= 0 || it == null || (filt != null && !filt(it))) continue;
-                r.Add(new CI { id = kv.Key, ic = it["icon"].S, t = it["name"].S, r = (!P["noNew"].B && st["seen"].IsObj && !st["seen"][kv.Key].B ? "NEW " : "") + "×" + kv.Value.I, h = it["desc"].S });
+                r.Add(new CI { id = kv.Key, ic = it["icon"].S, t = it["name"].S, r = (!P["noNew"].B && st["seenI"].IsObj && !st["seenI"][kv.Key].B ? "NEW " : "") + "×" + kv.Value.I, h = it["desc"].S });
             }
             return r;
         }
         // NEW の しるし: 見た どうぐを おぼえる
-        void SeeAll() { if (!st["seen"].IsObj) st["seen"] = JV.Obj(); foreach (var kv in st["items"].Pairs.ToList()) if (kv.Value.I > 0) st["seen"][kv.Key] = true; }
+        void SeeAll() { if (!st["seenI"].IsObj) st["seenI"] = JV.Obj(); foreach (var kv in st["items"].Pairs.ToList()) if (kv.Value.I > 0) st["seenI"][kv.Key] = true; }
+        // むかしの セーブで 敵ずかん (seen) に まざった どうぐの id を とりのぞく
+        void FixSeen() { if (!st["seen"].IsObj) return; var en = new HashSet<string>(P["enemies"].Items.Select(e => e["id"].S)); var bad = P["items"].Items.Select(it => it["id"].S).Where(id => !en.Contains(id) && st["seen"].Has(id)).ToList(); if (bad.Count == 0) return; var nw = JV.Obj(); foreach (var kv in st["seen"].Pairs.ToList()) if (!bad.Contains(kv.Key)) nw[kv.Key] = kv.Value; st["seen"] = nw; }
         // ならびかえ (engine.js の orderMenu と おなじ): パーティの じゅんばんを かえる。あずけている なかまとも いれかえ・くわえる・あずける
         async Task OrderMenu()
         {

@@ -933,7 +933,7 @@ namespace RPGAtelier.Tools
                 IntF("ウィンドウの不透明度 (%)  0で標準", P, "winA", 0, 100); BoolF("ウィンドウの角を四角にする", P, "winSq"); BoolF("💾 マップ移動時にオートセーブ", P, "autoSave"); BoolF("⏩ 早送り (C キー・R ボタン) を使わない", P, "noFast"); BoolF("💾 クイックセーブ (Q キー / L キーでロード) を使わない", P, "noQuick"); BoolF("AUTO (オート戦闘。Tab キー) を使わない", P, "noAuto");
                 BoolF("MSG 会話のオート送り (M キー) を使わない", P, "noAmsg"); BoolF("LOG 会話ログ (H キー) を使わない", P, "noLog"); BoolF("メニューの「オプション」を使わない", P, "noOpt"); BoolF("ダッシュを使わない", P, "noDash");
                 BoolF("メニューの「まとめて回復」を使わない", P, "noHealAll"); BoolF("そうびの「さいきょう そうび」を使わない", P, "noBest"); BoolF("どうぐの「ならびかえ」を使わない", P, "noSort"); BoolF("ショップのまとめ買い・まとめ売りを使わない", P, "noBulk");
-                BoolF("戦闘で見つけた弱点を表示しない", P, "noWeak"); BoolF("戦闘のカーソル記憶を使わない", P, "noCurMem"); BoolF("メニューに宝箱ののこりを表示しない", P, "noChest"); BoolF("💾 セーブの確認を省く (「セーブしますか？」と上書き確認)", P, "saveFast");
+                BoolF("戦闘で見つけた弱点を表示しない", P, "noWeak"); BoolF("戦闘で敵の HP バーを表示しない (いちど倒した敵だけ出ます)", P, "noEhp"); BoolF("戦闘で行動の順番を表示しない", P, "noOrder"); BoolF("レベルアップの くわしい能力の上がり方を表示しない", P, "noLvDetail"); BoolF("戦闘のカーソル記憶を使わない", P, "noCurMem"); BoolF("メニューに宝箱ののこりを表示しない", P, "noChest"); BoolF("💾 セーブの確認を省く (「セーブしますか？」と上書き確認)", P, "saveFast");
                 BoolF("メニューの「ちず」(マップの全体図) を使わない", P, "noMapView"); BoolF("メニューの「プレイデータ」を使わない", P, "noStats"); BoolF("オプションの「むずかしさ」を使わない", P, "noDiff"); BoolF("全滅したときの「やりなおす」を使わない", P, "noRetry");
                 BoolF("新しい どうぐの NEW を表示しない", P, "noNew"); BoolF("よんだ会話のスキップ (Ctrl キー・MSG 長押し) を使わない", P, "noSkip"); BoolF("ショップの「いらないものを うる」を使わない", P, "noJunk"); BoolF("🏆 勝利時のリザルト画面を使わない (メッセージで表示)", P, "noResult");
                 EditorGUILayout.LabelField("ステータス名 (空欄なら標準の名前)", EditorStyles.miniBoldLabel);

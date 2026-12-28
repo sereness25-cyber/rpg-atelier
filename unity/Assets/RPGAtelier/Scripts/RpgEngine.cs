@@ -128,7 +128,7 @@ namespace RPGAtelier
             }
             await FadeTo(1, 400); Begin(st["map"].S, st["x"].I, st["y"].I); await FadeTo(0, 400);
         }
-        void Begin(string id, int x, int y) { if (!st["seen"].IsObj) SeeAll(); mode = "map"; busy = false; LoadMap(id, x, y, st["dir"].I); Guard(AutoLater()); }
+        void Begin(string id, int x, int y) { FixSeen(); if (!st["seenI"].IsObj) SeeAll(); mode = "map"; busy = false; LoadMap(id, x, y, st["dir"].I); Guard(AutoLater()); }
         async Task AutoLater() { await Sleep(50); AutoCheck(); }
         async Task GameOver()
         {
@@ -393,6 +393,30 @@ namespace RPGAtelier
                 Gfx.Box(W - 52, 4, 48, 18); Tx($"{sec / 60}:{sec % 60:00}", W - 28, 8, "#ffffff", 10, 1);
             }
         }
+        // 行動の 順番: いま 動く ひとは 黄色、おわった ひとは うすく。ゲージ式では つぎに 動く 順の 予想
+        void DrawOrder()
+        {
+            if (P["noOrder"].B || B.win > 0) return; List<object> O; int oi;
+            if (B.ord != null) { O = B.ord; oi = B.ordI; }
+            else if (B.atb != null && B.spdOf != null)
+            {
+                O = B.atb.Keys.Where(x => HpOf(x) > 0 && x != B.atbCur && (x is BEn be ? B.en.Contains(be) : Party.Contains((JV)x))).OrderBy(x => (1 - B.atb[x]) / B.spdOf(x)).ToList();
+                if (B.atbCur != null && HpOf(B.atbCur) > 0) O.Insert(0, B.atbCur); oi = B.atbCur != null ? 0 : -1;
+            }
+            else return;
+            if (O.Count == 0) return;
+            float lw = Mw("じゅん", 8) + 8; int ml = 5; List<string> L; List<float> sw; float tot;
+            do { int mlc = ml; L = O.Select(x => { var s = (x is BEn be ? be.name : StatOf((JV)x).name).Replace(" ", "").Replace("　", ""); return s.Length > mlc ? s.Substring(0, mlc) : s; }).ToList(); sw = L.Select(s => Mw(s, 8) + 9).ToList(); tot = sw.Sum() + lw + 4; } while (tot > W - 8 && --ml > 2);
+            float oy2 = (SIDE ? 40 : 46) + (B.sum != null ? 17 : 0), bw = Mathf.Min(W - 8, tot), xx = W - 4 - bw + lw;
+            Gfx.Rect(W - 4 - bw, oy2, bw, 13, "#000000", 0.6f); Tx("じゅん", W - bw, oy2 + 2, "#a8b0d8", 8);
+            for (int i = 0; i < O.Count; i++)
+            {
+                if (xx > W - 6) break; bool dead = HpOf(O[i]) <= 0, cur = i == oi;
+                string col = cur ? "#ffe680" : (i < oi && B.ord != null) || dead ? "#6a6f8a" : O[i] is BEn ? "#ff9a8a" : "#ffffff";
+                if (cur) Gfx.Rect(xx - 2, oy2 + 1, sw[i] - 4, 11, "#ffe680", 0.18f);
+                Tx(L[i], xx, oy2 + 2, col, 8); if (i < O.Count - 1) Tx("›", xx + sw[i] - 6, oy2 + 2, "#6a6f8a", 8); xx += sw[i];
+            }
+        }
         void DrawBattle()
         {
             var g = BBG.TryGetValue(B.bg, out var gg) ? gg : BBG["field"];
@@ -413,9 +437,11 @@ namespace RPGAtelier
                 if (b.fl > 0 && now - b.fl < 300 && Math.Floor((now - b.fl) / 50) % 2 == 1) continue;
                 float lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
                 Gfx.Img(img, b.x - w / 2 + dx, y + lunge + Mathf.Sin(t * 2 + i) * 1.2f, w, h, a, false);
+                bool hpb = !P["noEhp"].B && b.hp > 0 && b.dead <= 0 && st["book"][b.e["id"].S].I > 0;   // いちど たおした 敵だけ HP バー
+                if (hpb) { float hbw = Mathf.Max(24, Mathf.Min(48, w * 0.8f)), hbx = b.x - hbw / 2 + dx, hby = y - 6, hf = Mathf.Clamp01(b.hp / (float)Math.Max(1, b.e["hp"].I)); Gfx.Rect(hbx - 1, hby - 1, hbw + 2, 5, "#18161f"); Gfx.Rect(hbx, hby, hbw, 3, "#3a2a2a"); Gfx.Rect(hbx, hby, hbw * hf, 3, hf > 0.5f ? "#6ae07a" : hf > 0.2f ? "#ffd040" : "#ff5a4a"); }
                 if (B.sel == i)
                 {
-                    Tx("▼", b.x, y - 10 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
+                    Tx("▼", b.x, y - 10 - (hpb ? 5 : 0) + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1);
                     var wk = !P["noWeak"].B && st["weak"].IsObj ? st["weak"][b.e["id"].S] : null;
                     if (wk != null && wk.IsArr && wk.Count > 0) { var nm = new List<string>(); for (int wq = 0; wq < wk.Count; wq++) nm.Add(ElName(wk[wq].S)); string ws = "じゃくてん " + string.Join("・", nm); float wbw = Mw(ws, 8) + 8, wbx = Mathf.Max(2, Mathf.Min(W - wbw - 2, b.x - wbw / 2)); Gfx.Rect(wbx, y - 24, wbw, 12, new Color(0, 0, 0, 0.65f)); Tx(ws, wbx + 4, y - 22, "#ffb060", 8); }
                 }
@@ -423,6 +449,7 @@ namespace RPGAtelier
                 if (b.hp > 0 && b.e["brk"].I > 0) { float bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT > 0) { if (Mathf.FloorToInt(t * 4) % 2 == 1) Tx("BREAK", b.x, by0 - 2, "#ffa040", 9, 1); } else { Gfx.Rect(bx0 - 0.5f, by0 + 1.5f, 13, 11, "#18161f"); Gfx.Rect(bx0, by0 + 2, 12, 10, "#4a8ad8"); Tx(b.bk.ToString(), bx0 + 6, by0 + 3, "#ffffff", 8, 1); } }
             }
             if (SIDE) DrawSide();
+            DrawOrder();
             if (B.sum != null) { string sl = $"🔮 {B.sum.name} あと{B.sum.t}ターン"; Gfx.Box(4, 45, Mathf.Min(W - 8, Gfx.Measure(sl, 8) + 16), 15); Tx(sl, 9, 48, "#a0ffa0", 8); }
             if (B.ally >= 0 && SIDE) { var L = SideLay(B.ally, Party.Count); Tx("▶", L.x - L.hh * 0.6f + Mathf.Sin(t * 8) * 1.5f, L.y - L.hh * 0.6f, "#ffe680", 10, 1); }
             else if (B.ally >= 0) { var (w, x0) = PwLay(Party.Count, true); Tx("▲", x0 + B.ally * w + w / 2, 44 + Mathf.Sin(t * 8) * 1.5f, "#ffe680", 10, 1); }

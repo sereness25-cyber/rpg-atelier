@@ -905,9 +905,11 @@ const ENG = (() => {
   const itemList = filt => { const L = Object.entries(st.items).filter(([id, n]) => n > 0 && IT(id) && (!filt || filt(IT(id)))), so = st.isort || 'get';
     if (so === 'kind') { const ix = id => P.items.findIndex(q => q.id === id), ko = it => { const k = IK_ORD.indexOf(it.kind); return k < 0 ? 99 : k; }; L.sort((a, b) => ko(IT(a[0])) - ko(IT(b[0])) || ix(a[0]) - ix(b[0])); }
     else if (so === 'name') L.sort((a, b) => IT(a[0]).name.localeCompare(IT(b[0]).name, 'ja'));
-    if (!st.seen) { st.seen = {}; Object.keys(st.items).forEach(k => { if (st.items[k] > 0) st.seen[k] = 1; }); }
-    return L.map(([id, n]) => ({ id, ic: IT(id).icon, t: IT(id).name, r: (!P.noNew && !st.seen[id] ? 'NEW ' : '') + '×' + n, h: IT(id).desc })); };
-  const seeAll = () => { const S = st.seen || (st.seen = {}); Object.keys(st.items).forEach(k => { if (st.items[k] > 0) S[k] = 1; }); };
+    if (!st.seenI) seeAll();
+    return L.map(([id, n]) => ({ id, ic: IT(id).icon, t: IT(id).name, r: (!P.noNew && !st.seenI[id] ? 'NEW ' : '') + '×' + n, h: IT(id).desc })); };
+  // むかしの セーブで 敵ずかん (st.seen) に まざった どうぐの id を とりのぞく
+  const fixSeen = () => { const S = st.seen; if (!S) return; const en = new Set((P.enemies || []).map(e => e.id)); (P.items || []).forEach(it => { if (!en.has(it.id) && S[it.id]) delete S[it.id]; }); };
+  const seeAll = () => { const S = st.seenI || (st.seenI = {}); Object.keys(st.items).forEach(k => { if (st.items[k] > 0) S[k] = 1; }); };
   // さいきょう そうび: 欄ごとに 能力の 合計が いちばん 高く なる ものに かえる (のろいは さわらない)
   const eqScore = x => { const s = stat(x); return s.atk + s.def + s.mat + s.mdf + s.spd + (s.hp + s.mp) / 5; };
   const bestEquip = m => { const S = slotsM(m), E = eqOf(m); let ch = 0;
@@ -1125,6 +1127,7 @@ const ENG = (() => {
   const atbLoop = async (pw, say, canRun) => {
     const G = B.atb = new Map(), all = () => [...st.party.filter(m => m.hp > 0), ...B.en.filter(b => b.hp > 0)], isE = x => B.en.includes(x);
     const spdOf = x => Math.max(1, isE(x) ? (x.e.spd || 1) * bm(x, 'spd') : stat(x).spd * bm(x, 'spd'));
+    B.spdOf = spdOf; B.atbCur = null;
     st.party.forEach(m => G.set(m, B.pre === 'p' ? 1 : B.pre === 'e' ? 0 : 0.2 + Math.random() * 0.5));
     B.en.forEach(b => G.set(b, B.pre === 'e' ? 1 : B.pre === 'p' ? 0 : Math.random() * 0.4));
     B.turn = 1; let acts = 0;
@@ -1138,7 +1141,7 @@ const ENG = (() => {
         if (SIM) { const need = Math.min(...L.map(x => (1 - (G.get(x) || 0)) / rate(x))); L.forEach(x => G.set(x, Math.min(1, (G.get(x) || 0) + need * rate(x)))); ready = L.reduce((a, x) => ((1 - (G.get(x) || 0)) < (1 - (G.get(a) || 0)) ? x : a)); }
         else { B.text = ''; let last = performance.now(); while (!ready) { await sleep(30); const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000) * (fast ? 3 : 1); last = now; L = all(); L.forEach(x => G.set(x, Math.min(1, (G.get(x) || 0) + dt * rate(x)))); ready = L.find(x => G.get(x) >= 1); } }
       }
-      G.set(ready, 0);
+      G.set(ready, 0); B.atbCur = ready;
       if (!isE(ready)) {
         const m = ready, i = st.party.indexOf(m); m.guard = false; let a;
         if (autoBat || (m.tac && m.tac !== 'manual')) a = { t: 'auto' };
@@ -1150,7 +1153,7 @@ const ENG = (() => {
         const b = ready; if (b.brkT) await say(`${b.name}は くずれて うごけない！`, 450); else if (await ailBefore(b, say)) await enemyAct(b, say);
         await ailAfter(b, say);
       }
-      await autoTrans(say);
+      B.atbCur = null; await autoTrans(say);
       if (B.en.every(b => b.hp <= 0)) return 'win';
       if (dbg.god) st.party.forEach(m => { if (m.hp <= 0) m.hp = 1; });
       if (st.party.every(m => m.hp <= 0)) { if (B.sum) await endSum(say); if (st.party.every(m => m.hp <= 0)) return 'lose'; }
@@ -1198,15 +1201,16 @@ const ENG = (() => {
           if (a.t === 'run') { B.act = -1; await say(`${leader()}たちは にげだした！`, 500); if (dbg.run || Math.random() < 0.6) { AU.se('run'); await say('うまく にげきれた！', 700); res = 'run'; } else await say('しかし まわりこまれてしまった！', 800); ran = true; break; }
           acts[i] = a; i++;
         }
-        B.act = -1; pw.hi = -1; if (res) break;
+        B.ord = null; B.act = -1; pw.hi = -1; if (res) break;
         B.turn = (B.turn || 0) + 1; if (SIM && B.turn > 60) { res = 'draw'; break; }
         // じゅんばん
         const order = [];
         if (!ran) st.party.forEach((m, k) => { if (acts[k]) order.push({ who: 'p', k, m, a: acts[k], sp: stat(m).spd * bm(m, 'spd') * rnd(0.8, 1.2) }); });
         if (!(B.pre === 'p' && B.turn === 1)) B.en.forEach((b, k) => { if (b.hp > 0) order.push({ who: 'e', k, sp: b.e.spd * bm(b, 'spd') * rnd(0.8, 1.2) }); });
-        order.sort((a, b) => b.sp - a.sp);
+        order.sort((a, b) => b.sp - a.sp); B.ord = P.noOrder ? null : order.map(x => x.who === 'p' ? { p: 1, o: x.m } : { o: B.en[x.k] }); B.ordI = 0;
         st.party.forEach(m => (m.guard = false)); order.forEach(x => { if (x.who === 'p' && x.a.t === 'guard') st.party[x.k].guard = true; });
         for (const x of order) {
+          if (B.ord) B.ordI = order.indexOf(x);
           const who = x.who === 'p' ? x.m : B.en[x.k]; if (who.hp <= 0 || (x.who === 'p' && !st.party.includes(who))) continue;
           if (x.who === 'e' && who.brkT) { await say(`${who.name}は くずれて うごけない！`, 450); continue; }
           if (await ailBefore(who, say)) { if (x.who === 'p') await doAct(who, x.a, say); else await enemyAct(who, say); }
@@ -1660,6 +1664,20 @@ const ENG = (() => {
   const endSum = async say => { const S = B && B.sum; if (!S) return; st.party = S.saved; B.sum = null; B.sts.delete(S.m); B.form.delete(S.m); AU.se('door'); await say(`${S.name}は かえっていった。\nなかまが もどってきた！`, 900); };
   // 勝ったとき: けいけんち・お金・おとした アイテムを くばり、リザルト画面に まとめて 出す (P.noResult で むかしの メッセージ)
   const expFrac = m => { if (m.lv >= 99) return 1; const a = expFor(m.lv, m), b = expFor(m.lv + 1, m); return Math.max(0, Math.min(1, (m.exp - a) / Math.max(1, b - a))); };
+  // レベルアップの くわしい 能力の まど: まえ → あと (+ふえた ぶん)
+  const LVK = () => [['hp', TM('hp')], ['mp', TM('mp')], ['atk', TSN('atk')], ['def', TSN('def')], ['mat', TSN('mat')], ['mdf', TSN('mdf')], ['spd', TSN('spd')]];
+  const TSN = k => String((P.terms || {})[k] || '').trim() || { atk: 'こうげき', def: 'ぼうぎょ', mat: 'まりょく', mdf: 'まほうぼうぎょ', spd: 'すばやさ' }[k];
+  const lvDetail = async r => {
+    const K = LVK(), s = r.sb, bw = Math.min(W - 16, 220), bh = 36 + K.length * 13 + 6, bx = (W - bw) / 2, by = Math.max(4, (H - bh) / 2 - 10), t0 = performance.now(); AU.se('lvup');
+    const u = { type: 'res', draw: c => {
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(-10, -10, W + 20, FH + 20); winBox(c, bx, by, bw, bh);
+      tx(c, `${s.name}`, bx + 10, by + 6, '#ffffff', 10); tx(c, `${TM('lv')} ${r.lv0} → ${r.m.lv}`, bx + bw - 10, by + 6, '#ffe680', 10, 'right');
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(bx + 8, by + 21, bw - 16, 1);
+      K.forEach(([k, n], i) => { const yy = by + 27 + i * 13, d = s[k] - r.sa[k], show = performance.now() - t0 > 120 + i * 70; tx(c, n, bx + 12, yy, '#a8b0d8', 9); tx(c, String(r.sa[k]), bx + bw - 92, yy, '#ffffff', 9, 'right'); tx(c, '→', bx + bw - 80, yy, '#a8b0d8', 9, 'center');
+        if (show) { tx(c, String(s[k]), bx + bw - 46, yy, d > 0 ? '#ffe680' : '#ffffff', 9, 'right'); if (d) tx(c, (d > 0 ? '+' : '') + d, bx + bw - 10, yy, d > 0 ? '#8cff9a' : '#ff8a8a', 9, 'right'); } });
+    } };
+    UI.push(u); await sleep(300); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('ok');
+  };
   const victory = async () => {
     AU.bgm(P.winBgm || 'victory'); B.text = ''; const BK = st.book || (st.book = {}); B.en.forEach(b => { BK[b.e.id] = (BK[b.e.id] || 0) + 1; });
     const up = k => 1 + Math.max(0, ...st.party.filter(m => m.hp > 0).map(m => tsum(m, k))) / 100;
@@ -1673,12 +1691,12 @@ const ENG = (() => {
       const r = { m, lv0: m.lv, f0: expFrac(m), up: '', dead: m.hp <= 0 }; rows.push(r); if (r.dead) { r.f1 = r.f0; continue; }
       m.exp += exp; const s0 = skillsAll(m).map(s => s.id), a = stat(m);
       while (m.exp >= expFor(m.lv + 1, m) && m.lv < 99) { const x = stat(m); m.lv++; const y = stat(m); m.hp += y.hp - x.hp; m.mp += y.mp - x.mp; }
-      const b = stat(m); if (m.lv > r.lv0) r.up = `${TM('hp')}+${b.hp - a.hp} ${TS1('atk')}+${b.atk - a.atk} ${TS1('def')}+${b.def - a.def}`; r.f1 = expFrac(m);
+      const b = stat(m); r.sa = a; r.sb = b; if (m.lv > r.lv0) r.up = `${TM('hp')}+${b.hp - a.hp} ${TS1('atk')}+${b.atk - a.atk} ${TS1('def')}+${b.def - a.def}`; r.f1 = expFrac(m);
       for (const s of skillsAll(m)) if (!s0.includes(s.id)) { s0.push(s.id); learn.push(`${b.name}は ${s.name}を おぼえた！`); }
     }
     if (P.noResult) {
       await message(`まものたちを やっつけた！\n${exp}ポイントの ${TM('exp')}を かくとく。\n${gold}${GN()}を てにいれた！`);
-      for (const r of rows) if (r.up) { AU.se('lvup'); await message(`${stat(r.m).name}は ${TM('lv')}${r.m.lv}に あがった！\n${r.up}`); }
+      for (const r of rows) if (r.up) { AU.se('lvup'); await message(`${stat(r.m).name}は ${TM('lv')}${r.m.lv}に あがった！\n${P.noLvDetail ? r.up : LVK().map(([k, n]) => `${n}+${r.sb[k] - r.sa[k]}`).join(' ')}`); }
       for (const l of learn) await message(l);
       for (const g of got) { AU.se('item'); await message(`${g.who}は ${g.it.name}を おとしていった！`); }
     } else {
@@ -1701,6 +1719,7 @@ const ENG = (() => {
         if (k >= 1 && Math.floor(t * 2) % 2) tx(c, 'A ▶', x0 + ww - 10, y0 + hh - 11, '#a8b0d8', 7, 'right');
       } };
       UI.push(u); await sleep(350); for (;;) { const kk = await key(); if (kk === 'a' || kk === 'b') break; } rmUI(u); AU.se('ok');
+      if (!P.noLvDetail) for (const r of rows) if (r.up) await lvDetail(r);
       for (const l of learn) await message(l);
     }
     st.wins = (st.wins | 0) + 1;
@@ -1787,7 +1806,7 @@ const ENG = (() => {
       if (k !== 0) return opts.onQuit && opts.onQuit();
     }
   };
-  const start = (id, x, y) => { if (!st.seen) { st.seen = {}; Object.keys(st.items || {}).forEach(k => { if (st.items[k] > 0) st.seen[k] = 1; }); } mode = 'map'; busy = false; loadMap(id, x, y, st.dir); setTimeout(autoCheck, 50); };
+  const start = (id, x, y) => { fixSeen(); if (!st.seenI) seeAll(); mode = 'map'; busy = false; loadMap(id, x, y, st.dir); setTimeout(autoCheck, 50); };
   const gameOver = async () => { mode = 'gameover'; busy = true; UI = []; AU.bgm('sad'); await sleep(600); for (;;) { const k = await key(); if (k === 'a' || k === 'b') break; } return opts.test && opts.onQuit ? opts.onQuit() : title(); };
   const ending = async text => { await fadeTo(1, 800); mode = 'end'; busy = true; UI = []; endT = performance.now(); endText = fill(text || 'おわり'); fadeA = 0; AU.bgm('title'); await sleep(2500); for (;;) { const k = await key(); if (k === 'a' || k === 'b') break; } return opts.test && opts.onQuit ? opts.onQuit() : title(); };
   let endT = 0, endText = '';
@@ -1817,11 +1836,22 @@ const ENG = (() => {
       if (b.fl > 0 && now - b.fl < 300 && Math.floor((now - b.fl) / 50) % 2) return;
       const lunge = b.fl < 0 && now + b.fl < 200 ? 4 : 0;
       c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = img.width > 64; c.imageSmoothingQuality = 'high'; c.drawImage(img, b.x - w / 2 + dx, y + lunge + Math.sin(t * 2 + i) * 1.2, w, h); if (b.dead && !b.rise) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(b.x - w / 2 + dx, y, w, h); } c.restore();
-      if (B.sel === i) { tx(c, '▼', b.x, y - 10 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); const wk = !P.noWeak && st.weak && st.weak[b.e.id]; if (wk && wk.length) { const s = 'じゃくてん ' + wk.map(q => (allEls(P).find(x => x[0] === q) || [0, q])[1]).join('・'); c.font = FONT(8); const bw = mw(s) + 8, bx = Math.max(2, Math.min(W - bw - 2, b.x - bw / 2)); c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(bx, y - 24, bw, 12); tx(c, s, bx + 4, y - 22, '#ffb060', 8); } }
+      const hpb = !P.noEhp && b.hp > 0 && !b.dead && ((st.book || {})[b.e.id] | 0) > 0;
+      if (hpb) { const bw = Math.max(24, Math.min(48, w * 0.8)), bx = b.x - bw / 2 + dx, by = y - 6, f = Math.max(0, Math.min(1, b.hp / Math.max(1, b.e.hp))); c.fillStyle = '#18161f'; c.fillRect(bx - 1, by - 1, bw + 2, 5); c.fillStyle = '#3a2a2a'; c.fillRect(bx, by, bw, 3); c.fillStyle = f > 0.5 ? '#6ae07a' : f > 0.2 ? '#ffd040' : '#ff5a4a'; c.fillRect(bx, by, bw * f, 3); }
+      if (B.sel === i) { tx(c, '▼', b.x, y - 10 - (hpb ? 5 : 0) + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); const wk = !P.noWeak && st.weak && st.weak[b.e.id]; if (wk && wk.length) { const s = 'じゃくてん ' + wk.map(q => (allEls(P).find(x => x[0] === q) || [0, q])[1]).join('・'); c.font = FONT(8); const bw = mw(s) + 8, bx = Math.max(2, Math.min(W - bw - 2, b.x - bw / 2)); c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(bx, y - 24, bw, 12); tx(c, s, bx + 4, y - 22, '#ffb060', 8); } }
       if (b.hp > 0) { const L = stIcons(b); if (L.length) drawIcons(c, L, b.x, fy, 'center'); }
       if (b.hp > 0 && b.e.brk > 0) { const bx0 = b.x - b.w / 2, by0 = fy - b.w; if (b.brkT) { if (Math.floor(t * 4) % 2) tx(c, 'BREAK', b.x, by0 - 2, '#ffa040', 9, 'center'); } else { c.fillStyle = '#18161f'; rr(c, bx0 - 0.5, by0 + 1.5, 13, 11, 3); c.fill(); c.fillStyle = '#4a8ad8'; rr(c, bx0, by0 + 2, 12, 10, 3); c.fill(); tx(c, String(b.bk), bx0 + 6, by0 + 3, '#ffffff', 8, 'center'); } }
     });
     if (SIDE()) drawSide(c);
+    // 行動の 順番: いま 動く ひとは 黄色、おわった ひとは うすく。ゲージ式の 戦闘では つぎに 動く 順の 予想
+    const ORD = P.noOrder || B.win ? null : B.ord ? B.ord : B.atb && B.spdOf ? (() => { const L = [...B.atb.keys()].filter(x => x.hp > 0 && x !== B.atbCur && (B.en.includes(x) || st.party.includes(x))).sort((a, b) => (1 - B.atb.get(a)) / B.spdOf(a) - (1 - B.atb.get(b)) / B.spdOf(b)); if (B.atbCur && B.atbCur.hp > 0) L.unshift(B.atbCur); return L.map(x => ({ p: st.party.includes(x) ? 1 : 0, o: x })); })() : null, ORI = B.ord ? B.ordI : B.atbCur ? 0 : -1;
+    if (ORD && ORD.length) {
+      c.font = FONT(8); const lw = mw('じゅん') + 8; let ml = 5, L, sw, tot; do { L = ORD.map(q => [...(q.p ? stat(q.o).name : q.o.name).replace(/\s+/g, '')].slice(0, ml).join('')); sw = L.map(s => mw(s) + 9); tot = sw.reduce((a, b) => a + b, 0) + lw + 4; } while (tot > W - 8 && --ml > 2);
+      const oy2 = (SIDE() ? 40 : 46) + (B.sum ? 17 : 0), bw = Math.min(W - 8, tot); let xx = W - 4 - bw + lw; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(W - 4 - bw, oy2, bw, 13); tx(c, 'じゅん', W - bw, oy2 + 2, '#a8b0d8', 8);
+      c.save(); c.beginPath(); c.rect(W - 4 - bw, oy2, bw, 13); c.clip();
+      ORD.forEach((q, i) => { const dead = q.o.hp <= 0, cur = i === ORI, col = cur ? '#ffe680' : i < ORI && B.ord || dead ? '#6a6f8a' : q.p ? '#ffffff' : '#ff9a8a'; if (cur) { c.fillStyle = 'rgba(255,230,128,.18)'; c.fillRect(xx - 2, oy2 + 1, sw[i] - 4, 11); } tx(c, L[i], xx, oy2 + 2, col, 8); if (i < L.length - 1) tx(c, '›', xx + sw[i] - 6, oy2 + 2, '#6a6f8a', 8); xx += sw[i]; });
+      c.restore();
+    }
     if (B.sum) { const sl = `🔮 ${B.sum.name} あと${B.sum.t}ターン`; c.font = FONT(8); winBox(c, 4, 45, Math.min(W - 8, c.measureText(sl).width + 16), 15); tx(c, sl, 9, 48, '#a0ffa0', 8); }
     if (B.ally != null && B.ally >= 0 && SIDE()) { const m = st.party[B.ally]; if (m) { const L = sideLay(B.ally, st.party.length); tx(c, '▶', L.x - L.hh * 0.6 + Math.sin(t * 8) * 1.5, L.y - L.hh * 0.6, '#ffe680', 10, 'center'); } }
     else if (B.ally != null && B.ally >= 0) { const { w, x0 } = pwLay(st.party.length, true); tx(c, '▲', x0 + B.ally * w + w / 2, 44 + Math.sin(t * 8) * 1.5, '#ffe680', 10, 'center'); }

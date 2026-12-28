@@ -41,7 +41,7 @@ namespace RPGAtelier
         class Pop { public float x, y; public string s, col, kind; public double t0; }
         static readonly Dictionary<string, string> POPC = new Dictionary<string, string> { ["dmg"] = "#ffffff", ["crit"] = "#ffe040", ["heal"] = "#6aff8a", ["mp"] = "#6ac8ff", ["hurt"] = "#ff9a8a", ["dot"] = "#c07aff" };
         class Summon { public JV m, saved; public int t, tn; public string name; }
-        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; public Dictionary<object, double> atb; public object doer; public double win; }
+        class BattleState { public Func<JV, int> lvOf; public float cw; public string pre; public Summon sum; public Dictionary<JV, (int hp, int mp)> lastHp = new Dictionary<JV, (int, int)>(); public bool join; public int turn; public List<BEn> en = new List<BEn>(); public List<Pop> pop = new List<Pop>(); public string text = "", bg = "field"; public int act = -1, sel = -1, hurt = -1, ally = -1; public List<Fx> fx = new List<Fx>(); public Dictionary<JV, Ail> mAil = new Dictionary<JV, Ail>(); public double it0, itD = 350; public bool boss; public Dictionary<object, double> atb; public object doer; public double win; public List<object> ord; public int ordI; public object atbCur; public Func<object, double> spdOf; }
         BattleState B;
         // つよさ アップ・ダウン (engine.js の bm / addBuff / buffTick と おなじ)
         class Bf { public int n, t; }
@@ -136,17 +136,18 @@ namespace RPGAtelier
                         }
                         acts[i] = a; i++;
                     }
-                    B.act = -1; pw.hi = -1; if (res != null) break;
+                    B.ord = null; B.act = -1; pw.hi = -1; if (res != null) break;
                     B.turn++; if (SIM && B.turn > 60) { res = "draw"; break; }
                     // じゅんばん
                     var order = new List<(bool p, int k, Act a, double sp)>(); var pm = Party.ToList();
                     if (!ran) for (int k = 0; k < Party.Count; k++) if (acts[k] != null) order.Add((true, k, acts[k], StatOf(Party[k]).spd * Bm(Party[k], "spd") * Rnd(0.8, 1.2)));
                     if (!(B.pre == "p" && B.turn == 1)) for (int k = 0; k < B.en.Count; k++) if (B.en[k].hp > 0) order.Add((false, k, null, B.en[k].e["spd"].D * Bm(B.en[k], "spd") * Rnd(0.8, 1.2)));
-                    order.Sort((x, y) => y.sp.CompareTo(x.sp));
+                    order.Sort((x, y) => y.sp.CompareTo(x.sp)); B.ord = P["noOrder"].B ? null : order.Select(x => x.p ? (object)pm[x.k] : B.en[x.k]).ToList(); B.ordI = 0;
                     foreach (var m in Party) m["guard"] = false;
                     foreach (var x in order) if (x.p && x.a.t == "guard") Party[x.k]["guard"] = true;
                     foreach (var x in order)
                     {
+                        if (B.ord != null) B.ordI = order.IndexOf(x);
                         object who = x.p ? (object)pm[x.k] : B.en[x.k]; if (HpOf(who) <= 0 || (x.p && !Party.Contains(pm[x.k]))) continue;
                         if (!x.p && B.en[x.k].brkT > 0) { await Say($"{B.en[x.k].name}は くずれて うごけない！", 450); continue; }
                         if (await AilBefore(who, Say)) { if (x.p) await DoAct(pm[x.k], x.a, Say); else await EnemyAct(B.en[x.k], Say); }
@@ -474,7 +475,7 @@ namespace RPGAtelier
         }
         // サイドビュー: 仲間を 右に ななめに ならべる (engine.js の sideLay / pose / drawSide と おなじ)
         bool SIDE => P["bview"].S == "side";
-        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood" };
+        static readonly HashSet<string> PBT = new HashSet<string> { "ren", "mizuki", "hayato", "himari", "rei", "kotone", "tsubaki", "sora", "yamato", "luna", "bartender", "fairy", "rosewitch", "maskman", "darkangel", "ponyschool", "bobreader", "gyaru", "cafegirl", "detective", "violetglass", "redhood", "denimboy" };
         (float x, float y, float hh) SideLay(int i, int n) { bool pt = BPort; float hh = pt ? 42 : 28, sp = pt ? 19 : 14; return (Mathf.Round(W * 0.8f + i * 5 - (n - 1) * 2), Mathf.Round(BFY + 2 - (n - 1 - i) * sp), hh); }
         readonly Dictionary<JV, (int p, double t)> poses = new Dictionary<JV, (int, double)>();
         void Pose(JV m, int p, double ms) { if (B != null) poses[m] = (p, Now + ms); }
@@ -523,6 +524,7 @@ namespace RPGAtelier
             List<object> All() { var l = new List<object>(); foreach (var m in Party) if (m["hp"].I > 0) l.Add(m); foreach (var b in B.en) if (b.hp > 0) l.Add(b); return l; }
             double SpdOf(object x) => Math.Max(1, x is BEn be ? Math.Max(1, be.e["spd"].D) * Bm(be, "spd") : StatOf((JV)x).spd * Bm(x, "spd"));
             double Gv(object x) => G.TryGetValue(x, out var v) ? v : 0;
+            B.spdOf = SpdOf; B.atbCur = null;
             foreach (var m in Party) G[m] = B.pre == "p" ? 1 : B.pre == "e" ? 0 : 0.2 + Rand() * 0.5;
             foreach (var b in B.en) G[b] = B.pre == "e" ? 1 : B.pre == "p" ? 0 : Rand() * 0.4;
             B.turn = 1; int acts = 0;
@@ -542,7 +544,7 @@ namespace RPGAtelier
                         while (ready == null) { await Sleep(30); double now = Now, dt = Math.Min(0.1, (now - last) / 1000) * (fast ? 3 : 1); last = now; L = All(); foreach (var x in L) G[x] = Math.Min(1, Gv(x) + dt * Rate(x)); ready = L.FirstOrDefault(x => Gv(x) >= 1); }
                     }
                 }
-                G[ready] = 0;
+                G[ready] = 0; B.atbCur = ready;
                 if (ready is JV m)
                 {
                     int i = Party.IndexOf(m); m["guard"] = false; Act a;
@@ -557,7 +559,7 @@ namespace RPGAtelier
                     var b = (BEn)ready; if (b.brkT > 0) await say($"{b.name}は くずれて うごけない！", 450); else if (await AilBefore(b, say)) await EnemyAct(b, say);
                     await AilAfter(b, say);
                 }
-                await AutoTrans(say);
+                B.atbCur = null; await AutoTrans(say);
                 if (B.en.All(b => b.hp <= 0)) return "win";
                 if (dbgGod) foreach (var m0 in Party) if (m0["hp"].I <= 0) m0["hp"] = 1;
                 if (Party.All(x => x["hp"].I <= 0)) { if (B.sum != null) await EndSum(say); if (Party.All(x => x["hp"].I <= 0)) return "lose"; }
@@ -1029,7 +1031,31 @@ namespace RPGAtelier
         }
         // 勝ったとき: けいけんち・お金・おとした アイテムを くばり、リザルト画面に まとめて 出す (P.noResult で むかしの メッセージ)
         double ExpFrac(JV m) { int lv = m["lv"].I; if (lv >= 99) return 1; int a = ExpFor(lv, m), b = ExpFor(lv + 1, m); return Math.Max(0, Math.Min(1, (m["exp"].I - a) / (double)Math.Max(1, b - a))); }
-        class ResRow { public JV m; public int lv0; public double f0, f1; public string up = ""; public bool dead; }
+        // レベルアップの くわしい 能力の まど: まえ → あと (+ふえた ぶん)
+        (string k, string n)[] LvK() => new[] { ("hp", TM("hp")), ("mp", TM("mp")), ("atk", TSN("atk")), ("def", TSN("def")), ("mat", TSN("mat")), ("mdf", TSN("mdf")), ("spd", TSN("spd")) };
+        string TSN(string k) { var c = P["terms"][k].S.Trim(); return c != "" ? c : k == "atk" ? "こうげき" : k == "def" ? "ぼうぎょ" : k == "mat" ? "まりょく" : k == "mdf" ? "まほうぼうぎょ" : "すばやさ"; }
+        static int SV(Stat s, string k) => k == "hp" ? s.hp : k == "mp" ? s.mp : k == "atk" ? s.atk : k == "def" ? s.def : k == "mat" ? s.mat : k == "mdf" ? s.mdf : s.spd;
+        async Task LvDetail(ResRow r)
+        {
+            var K = LvK(); var s = r.sb; float bw = Mathf.Min(W - 16, 220), bh = 36 + K.Length * 13 + 6, bx = (W - bw) / 2, by = Mathf.Max(4, (H - bh) / 2 - 10); double t0 = Now; AU.SE("lvup");
+            var u = new UIEl
+            {
+                draw = () =>
+                {
+                    Gfx.Rect(-10, -10, W + 20, H + 20, "#000000", 0.45f); Gfx.Box(bx, by, bw, bh);
+                    Tx(s.name, bx + 10, by + 6, "#ffffff", 10); Tx($"{TM("lv")} {r.lv0} → {r.m["lv"].I}", bx + bw - 10, by + 6, "#ffe680", 10, 2);
+                    Gfx.Rect(bx + 8, by + 21, bw - 16, 1, "#ffffff", 0.25f);
+                    for (int i = 0; i < K.Length; i++)
+                    {
+                        float yy = by + 27 + i * 13; int v0 = SV(r.sa, K[i].k), v1 = SV(s, K[i].k), d = v1 - v0; bool show = Now - t0 > 120 + i * 70;
+                        Tx(K[i].n, bx + 12, yy, "#a8b0d8", 9); Tx(v0.ToString(), bx + bw - 92, yy, "#ffffff", 9, 2); Tx("→", bx + bw - 80, yy, "#a8b0d8", 9, 1);
+                        if (show) { Tx(v1.ToString(), bx + bw - 46, yy, d > 0 ? "#ffe680" : "#ffffff", 9, 2); if (d != 0) Tx((d > 0 ? "+" : "") + d, bx + bw - 10, yy, d > 0 ? "#8cff9a" : "#ff8a8a", 9, 2); }
+                    }
+                }
+            };
+            UI.Add(u); await Sleep(300); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("ok");
+        }
+        class ResRow { public JV m; public int lv0; public double f0, f1; public string up = ""; public bool dead; public Stat sa, sb; }
         async Task Victory()
         {
             AU.BGM(P["winBgm"].S != "" ? P["winBgm"].S : "victory"); B.text = "";
@@ -1047,13 +1073,13 @@ namespace RPGAtelier
                 var r = new ResRow { m = m, lv0 = m["lv"].I, f0 = ExpFrac(m), dead = m["hp"].I <= 0 }; rows.Add(r); if (r.dead) { r.f1 = r.f0; continue; }
                 m["exp"] = m["exp"].I + exp; var s0 = SkillsAll(m).Select(s => s["id"].S).ToList(); var a = StatOf(m);
                 while (m["exp"].I >= ExpFor(m["lv"].I + 1, m) && m["lv"].I < 99) { var x = StatOf(m); m["lv"] = m["lv"].I + 1; var y = StatOf(m); m["hp"] = m["hp"].I + y.hp - x.hp; m["mp"] = m["mp"].I + y.mp - x.mp; }
-                var b2 = StatOf(m); if (m["lv"].I > r.lv0) r.up = $"{TM("hp")}+{b2.hp - a.hp} {TS1("atk")}+{b2.atk - a.atk} {TS1("def")}+{b2.def - a.def}"; r.f1 = ExpFrac(m);
+                var b2 = StatOf(m); r.sa = a; r.sb = b2; if (m["lv"].I > r.lv0) r.up = $"{TM("hp")}+{b2.hp - a.hp} {TS1("atk")}+{b2.atk - a.atk} {TS1("def")}+{b2.def - a.def}"; r.f1 = ExpFrac(m);
                 foreach (var s in SkillsAll(m)) if (!s0.Contains(s["id"].S)) { s0.Add(s["id"].S); learn.Add($"{b2.name}は {s["name"].S}を おぼえた！"); }
             }
             if (P["noResult"].B)
             {
                 await Message($"まものたちを やっつけた！\n{exp}ポイントの {TM("exp")}を かくとく。\n{gold}{GN()}を てにいれた！");
-                foreach (var r in rows) if (r.up != "") { AU.SE("lvup"); await Message($"{StatOf(r.m).name}は {TM("lv")}{r.m["lv"].I}に あがった！\n{r.up}"); }
+                foreach (var r in rows) if (r.up != "") { AU.SE("lvup"); await Message($"{StatOf(r.m).name}は {TM("lv")}{r.m["lv"].I}に あがった！\n{(P["noLvDetail"].B ? r.up : string.Join(" ", LvK().Select(q => $"{q.n}+{SV(r.sb, q.k) - SV(r.sa, q.k)}")))}"); }
                 foreach (var l in learn) await Message(l);
                 foreach (var g in got) { AU.SE("item"); await Message($"{g.who}は {g.it["name"].S}を おとしていった！"); }
             }
@@ -1084,6 +1110,7 @@ namespace RPGAtelier
                     }
                 };
                 UI.Add(u); await Sleep(350); for (;;) { var kk = await Key(); if (kk == "a" || kk == "b") break; } RmUI(u); AU.SE("ok");
+                if (!P["noLvDetail"].B) foreach (var r in rows) if (r.up != "") await LvDetail(r);
                 foreach (var l in learn) await Message(l);
             }
             st["wins"] = st["wins"].I + 1;
