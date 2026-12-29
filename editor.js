@@ -347,9 +347,11 @@ const pickFace = (P, cur, forMsg) => new Promise(ok => {
   Object.keys(P.images).filter(k => k.startsWith('f')).forEach(k => { const b = h(`<button class="scell ${cur === k ? 'on' : ''}"><img src="${P.images[k]}" alt=""><small>顔</small></button>`); b.onclick = () => { done = true; ok(k); s.close(); }; g.append(b); });
   const pg2 = h('<div class="sgrid fgrid"></div>'); body.insertBefore(h('<div class="sgrp">キャラクターの顔</div>'), body.querySelector('.note')); body.insertBefore(pg2, body.querySelector('.note'));
   // 顔を おすと 表情の 絵が 出て、そこから えらべる (会話の 顔のとき)
-  const exSheet = (k, n) => { const id = 'pc:' + k, bx = h('<div><p class="note">表情を選択してください</p><div class="exg exbig"></div></div>'), ss = sheet({ title: `${n} の表情`, body: bx });
-    EXN.forEach((en, i) => { if (!exHas(k, i)) return; const b = h(`<button class="exb"><img src="${faceSrc(id, P, i)}" alt="" draggable="false"><small>${en}</small></button>`); b.onclick = () => { done = true; if (forMsg) { pickFace.ex = i; ok(id); } else ok(i ? id + '#' + i : id); ss.close(); s.close(); }; $('.exg', bx).append(b); }); };
-  [...PCHARS.filter(pvShow), ...PFONLY].forEach(([k, n]) => { const id = 'pc:' + k, b = h(`<button class="scell ${fbase(cur) === id ? 'on' : ''}"><img src="${pcSrc(k + '_face', P)}" alt="" loading="lazy" draggable="false"><small>${esc(n)}</small></button>`); b.onclick = () => { if (hasEx(id)) return exSheet(k, n); done = true; ok(id); s.close(); }; pg2.append(b); });
+  // 服を えらべる キャラは、服ごとに 表情を ならべる
+  const exSheet = (k, n) => { const bx = h('<div><p class="note">表情を選択してください</p></div>'), ss = sheet({ title: `${n} の表情`, body: bx });
+    (PVAR[k] || [[k, '']]).forEach(([vk, vn]) => { const id = 'pc:' + vk, gx = h('<div class="exg exbig"></div>'); if (vn) bx.append(h(`<div class="sgrp">${esc(vn)}</div>`)); bx.append(gx);
+      EXN.forEach((en, i) => { if (!exHas(vk, i)) return; const b = h(`<button class="exb"><img src="${faceSrc(id, P, i)}" alt="" draggable="false"><small>${en}</small></button>`); b.onclick = () => { done = true; if (forMsg) { pickFace.ex = i; ok(id); } else ok(i ? id + '#' + i : id); ss.close(); s.close(); }; gx.append(b); }); }); };
+  [...PCHARS.filter(pvShow), ...PFONLY].forEach(([k, n]) => { const id = 'pc:' + k, b = h(`<button class="scell ${fbase(cur) === id || PVARB[pcKeyOf(fbase(cur))] === k ? 'on' : ''}"><img src="${pcSrc(k + '_face', P)}" alt="" loading="lazy" draggable="false"><small>${esc(n)}</small></button>`); b.onclick = () => { if (hasEx(id)) return exSheet(k, n); done = true; ok(id); s.close(); }; pg2.append(b); });
   add.onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { const im = await readImg(f), id = 'f' + uid(); P.images[id] = faceFromImg(im); await loadImgs(P); done = true; ok(id); s.close(); } catch { toast('画像を読み込めませんでした'); } };
 });
 

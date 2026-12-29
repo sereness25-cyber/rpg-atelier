@@ -289,12 +289,14 @@ namespace RPGAtelier.Tools
             // 会話の 顔: イラストの キャラを えらぶと、表情の 絵が 出て そこから えらべる (Web版と おなじ)
             void PickEx(string v)
             {
+                // 服を えらべる キャラは、服ごとに 表情を ならべる (値は "キャラ|表情")
                 var names = L("ex").Items.Select(x => x.S).ToList(); var key = v.Substring(3);
-                var idx = Enumerable.Range(0, names.Count).Where(i => i == 0 || g.PC(key + "_e" + i) != null).ToList();
-                if (idx.Count <= 1) { Set(o, k, v); return; }
-                var ex = idx.Select(i => new PickWindow.Item { label = names[i], value = i.ToString(), group = SprName(v) + " の表情", tex = () => g.Face(v, i) }).ToList();
-                if (auto) PickWindow.Open("表情を選択", ex, o[k].S == v ? o["ex"].I.ToString() : "0", e => Do(() => { o[k] = v; o["ex"] = int.Parse(e); dirty = true; }));
-                else PickWindow.Open("表情を選択", ex, "0", e => Do(() => { int ei = int.Parse(e); o[k] = ei > 0 ? v + "#" + ei : v; dirty = true; }));
+                var vks = key == "officelady" ? new[] { "officelady", "officeladyu" } : new[] { key };
+                var ex = new List<PickWindow.Item>();
+                foreach (var vk in vks) { var vv = "pc:" + vk; foreach (var i in Enumerable.Range(0, names.Count).Where(i => i == 0 || g.PC(vk + "_e" + i) != null)) { int ii = i; ex.Add(new PickWindow.Item { label = names[ii], value = vk + "|" + ii, group = SprName(vv) + " の表情", tex = () => g.Face(vv, ii) }); } }
+                if (ex.Count <= 1) { Set(o, k, v); return; }
+                if (auto) PickWindow.Open("表情を選択", ex, o[k].S.StartsWith("pc:") ? o[k].S.Substring(3) + "|" + o["ex"].I : key + "|0", e => Do(() => { var q = e.Split('|'); o[k] = "pc:" + q[0]; o["ex"] = int.Parse(q[1]); dirty = true; }));
+                else PickWindow.Open("表情を選択", ex, key + "|0", e => Do(() => { var q = e.Split('|'); int ei = int.Parse(q[1]); o[k] = ei > 0 ? "pc:" + q[0] + "#" + ei : "pc:" + q[0]; dirty = true; }));
             }
             PickWindow.Open("顔を選択", items, cur, v => { if (v.StartsWith("pc:")) PickEx(v); else Set(o, k, v); },
                 new List<(string, Action)> { ("＋ 画像ファイルから追加…", () => Do(() => { var key = AddImage("f"); if (key != null) o[k] = key; })) });
