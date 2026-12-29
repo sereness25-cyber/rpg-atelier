@@ -105,6 +105,7 @@ namespace RPGAtelier.Tools
                 TextF("名前", a, "name");
                 IntF("初期レベル", a, "lv", 1, 99);
                 SpriteField("歩行グラフィック", a, "spr");
+                { string vk = a["spr"].S.StartsWith("pc:") ? a["spr"].S.Substring(3).Split('#')[0] : ""; if (vk == "officelady" || vk == "officeladyu") { var vo = new[] { ("officelady", "スーツ"), ("officeladyu", "下着") }; int vi = Math.Max(0, Array.FindIndex(vo, q => q.Item1 == vk)), vn = EditorGUILayout.Popup("服", vi, vo.Select(q => q.Item2).ToArray()); if (vn != vi) { Set(a, "spr", "pc:" + vo[vn].Item1); } } }
                 { string bk = a["spr"].S.StartsWith("pc:") ? a["spr"].S.Substring(3).Split('#')[0] : ""; if (bk == "karategirl") { var bo = new[] { ("", "空手着"), ("karategirl_bt2", "制服") }; int bi = Math.Max(0, Array.FindIndex(bo, q => q.Item1 == a["btv"].S)), bn = EditorGUILayout.Popup("戦闘の絵 (サイドビュー)", bi, bo.Select(q => q.Item2).ToArray()); if (bn != bi) { Set(a, "btv", bo[bn].Item1); } } }
                 PopupJV("初期の作戦", a, "tac", Pairs(L("tacs")));
                 EditorGUILayout.Space(6);

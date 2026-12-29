@@ -261,7 +261,7 @@ namespace RPGAtelier.Tools
             var pcUV = new Rect(96f / 288, 1 - 128f / 512, 96f / 288, 128f / 512); var dotUV = new Rect(0, 1 - 16f / 64, 0.5f, 16f / 64);
             items.Add(new PickWindow.Item { label = "なし (透明)", value = "none", group = "" });
             foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(x => x.StartsWith("s"))) { var v = "img:" + key; items.Add(new PickWindow.Item { label = key, value = v, group = "オリジナル画像", tex = () => g.Sprite(v), uv = dotUV }); }
-            foreach (var x in L("pcChars").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストのキャラ", tex = () => g.PC(nm), uv = pcUV }); }
+            foreach (var x in L("pcChars").Items) { var nm = x[0].S; if (nm == "officeladyu") continue; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "イラストのキャラ", tex = () => g.PC(nm), uv = pcUV }); }
             foreach (var x in L("monw").Items) { var nm = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = "pc:" + nm, group = "モンスター", tex = () => g.PC(nm), uv = pcUV }); }
             foreach (var x in L("chars").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "ドットのキャラ", tex = () => g.Sprite(v), uv = dotUV }); }
             foreach (var x in L("objs").Items) { var v = x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "オブジェクト", tex = () => g.Sprite(v), uv = dotUV }); }
@@ -285,7 +285,7 @@ namespace RPGAtelier.Tools
             if (auto) { items.Add(new PickWindow.Item { label = "(自動)", value = "", group = "" }); items.Add(new PickWindow.Item { label = "(なし)", value = "-", group = "" }); }
             else items.Add(new PickWindow.Item { label = "(なし)", value = "", group = "" });
             foreach (var key in P["images"].Pairs.Select(p => p.Key).Where(s => s.StartsWith("f"))) { var kk = key; items.Add(new PickWindow.Item { label = key, value = key, group = "オリジナル画像", tex = () => g.Face(kk, 0) }); }
-            foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストのキャラ", tex = () => g.Face(v, 0) }); }
+            foreach (var gname in new[] { "pcChars", "pcFace" }) foreach (var x in L(gname).Items) { var v = "pc:" + x[0].S; if (x[0].S == "officeladyu") continue; items.Add(new PickWindow.Item { label = x[1].S, value = v, group = "イラストのキャラ", tex = () => g.Face(v, 0) }); }
             // 会話の 顔: イラストの キャラを えらぶと、表情の 絵が 出て そこから えらべる (Web版と おなじ)
             void PickEx(string v)
             {

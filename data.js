@@ -278,6 +278,10 @@ const pcFaceFile = (k, ex) => k + (ex > 0 && exHas(k, ex) ? '_e' + ex : '_face')
 // サイドビュー戦闘の 絵 (<key>_bt.png: 待機・こうげき・まほう・ダメージ・たおれ の 5コマ)
 // 戦闘の 絵を えらべる キャラ: [ファイル名 (空 = ふつうの _bt), 表示名]
 const PBTV = { karategirl: [['', '空手着'], ['karategirl_bt2', '制服']] };
+// 服を えらべる キャラ (歩く絵・顔・戦闘の絵が まとめて かわる)。えらぶ画面には 先頭の キャラだけ 出す
+const PVAR = { officelady: [['officelady', 'スーツ'], ['officeladyu', '下着']] };
+const PVARB = Object.fromEntries(Object.entries(PVAR).flatMap(([b, l]) => l.map(([k]) => [k, b])));
+const pvShow = ([k]) => !PVARB[k] || PVARB[k] === k;
 const PBT = new Set(['ren', 'mizuki', 'hayato', 'himari', 'rei', 'kotone', 'tsubaki', 'sora', 'yamato', 'luna', 'bartender', 'fairy', 'rosewitch', 'maskman', 'darkangel', 'ponyschool', 'bobreader', 'gyaru', 'cafegirl', 'detective', 'violetglass', 'redhood', 'denimboy', 'silvercape', 'karategirl', 'flowerbell', 'elfarcher', 'drillojou', 'fudaboy', 'lockgoggle', 'deerhealer', 'dragonpost', 'demonqueen', 'monoclebutler', 'sunknight', 'daisyarcher', 'sparrowpunk', 'richmerchant', 'clockdoll', 'bearshield', 'peacockdancer', 'sakuragasa', 'micsinger', 'officelady', 'officeladyu']);
 // 戦闘の 見え方
 const BVIEWS = [['', '正面 (敵だけ 見える)'], ['side', 'サイドビュー (仲間が 右に ならび、時間ゲージで 行動)']];
